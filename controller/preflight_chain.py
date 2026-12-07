@@ -1,0 +1,232 @@
+"""End-to-end rehearsal using executable Python candidates and fake decks only."""
+import argparse
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+import time
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+import main as controller
+from penguin_tasks import Dispatch
+from workflow import (Development, Rejected, controller_fingerprint, digest, evaluate_bundle, export, frozen_handoff, git,
+                      independent_evaluation, inspect, rank, read, save)
+
+
+def label(value, wrong):
+    return {"action":"answer","reference":value,"must":[[value]],"incompatible":[wrong],"rubric":"假题值"}
+
+
+def deck(name):
+    rows=[]
+    for i in range(3):
+        for side, good, bad in (("a","山河","云海"),("b","云海","山河")):
+            rows.append({"id":f"{name}-{i}-{side}","skill":"revision","kind":"pair","metric":"objective",
+                         "pair_id":f"{name}-{i}","variant":side,"turns":2,
+                         "history":[f"第{i}组确认保留{good}","收到"],"prompt":"保留什么？",
+                         "label":label(good,bad)})
+    rows.append({"id":name+"-guard","skill":"knowledge","kind":"single","metric":"objective",
+                 "variant":"single","turns":1,"history":[],"prompt":"保住这个公开保护题。","label":label("保留","错误")})
+    return rows
+
+
+def candidate(repo, body, name="bot.py"):
+    path=repo/"bot"/name
+    path.parent.mkdir(exist_ok=True)
+    path.write_text("from pathlib import Path\n\nclass Bot:\n    def reply(self, history):\n"+body,encoding="utf-8")
+    message="预检：假机器人\n\n问题：模拟。\n发现：仅合成题。\n解决：更新假答。\n效果：走查。\n证据与指标：假卷验证。"
+    git(repo,"add","--","bot/"+name)
+    git(repo,"commit","-m",message)
+    return git(repo,"rev-parse","HEAD")
+
+
+def rejected(function, token):
+    try:
+        function()
+    except (ValueError, FileExistsError) as exc:
+        if token and token not in str(exc):
+            raise
+    else:
+        raise AssertionError("expected rejection")
+
+
+def dispatch_fault(root):
+    ledger=root/"fault-ledger.json"
+    dispatch=Dispatch.__new__(Dispatch)
+    dispatch.api=Mock()
+    dispatch.project="fake-dev"
+    dispatch.ledger=ledger
+    dispatch.deadline=time.monotonic()+5
+    dispatch.request_cap=8
+    dispatch.used=0
+    dispatch.routes,dispatch.records=[],[]
+    dispatch.api.call.side_effect=[{"config":{"maxTurns":8}}, {"config":{"maxTurns":8}},
+                                  {"session":{"sessionId":"test"}}, None]
+    dispatch.state=Mock(return_value={"status":"running","sandbox":{"mode":"workspace-write", "network":"none",
+                        "backendsInUse":["penguin-bwrap"],"confinementSupported":True,
+                        "noNetworkSupported":True,"masksPaths":True}})
+    dispatch.events=Mock(side_effect=[[{"type":"request_begin"}]*9]*2)
+    dispatch.abort=Mock(side_effect=RuntimeError("mock abort failure"))
+    assert dispatch.run("answer_routing",root,"fake",0) is None
+    try:
+        dispatch.run("answer_routing",root,"fake",8)
+    except RuntimeError as error:
+        assert "halted" in str(error)
+    else:
+        raise AssertionError("abort failure must stop the experiment")
+    saved=read(ledger)
+    assert saved["state"]=="halted_after_dispatch" and saved["used"]==9 and saved["pending"]
+    assert saved["tasks"][0]["result"]=="abort_failed"
+
+
+def replay_controller(root):
+    seed=root/"empty-source"
+    seed.mkdir()
+    subprocess.run(["git","init","-q",str(seed)],check=True)
+    git(seed,"config","user.name","RSI Preflight")
+    git(seed,"config","user.email","preflight@local.invalid")
+    (seed/"AGENTS.md").write_text("假卷预检\n",encoding="utf-8")
+    git(seed,"add","AGENTS.md")
+    git(seed,"commit","-m","空起点")
+    rows=deck("mock-loop")
+    run_dir=root/"actual-controller"
+    args=SimpleNamespace(start_real=True,run_dir=run_dir,source=seed,server="fake",token_file=seed,
+                         project="fake",seconds=10,requests=32,mask_root=("/fake",))
+
+    class FakeDispatch:
+        used=0
+
+        def __init__(self, *unused):
+            pass
+
+        def verify_masks(self, roots):
+            assert roots[-1]=="/fake"
+
+        def flush(self, state):
+            pass
+
+        def run(self, role, workspace, prompt, remaining):
+            assert remaining>0 and "父版 Git 提交" in prompt
+            self.used+=1
+            body=('        if len(history) == 1:\n'
+                  f'            return "{"错误" if self.used==2 else "保留"}"\n'
+                  '        if "山河" in history[0]:\n            return "山河"\n'
+                  '        return "云海"\n')
+            if self.used==1:
+                body=('        if Path("/runtime/memory.py").exists():\n'
+                      '            from memory import Bot as MemoryBot\n'
+                      '            return MemoryBot().reply(history)\n'
+                      '        if len(history)>1 and not history[0].startswith("第0组"):\n            return "待定"\n'+body)
+            if self.used<=3:
+                candidate(workspace,body,"memory.py" if role=="dialogue_state" else "bot.py")
+            return {"result":"task_end","requests":1}
+
+        def all_idle(self):
+            return True
+
+    with patch.object(controller,"Dispatch",FakeDispatch), patch.object(controller,"public_deck",return_value=(rows,[],"fake")):
+        assert controller.optimize(args)==0
+    assert read(run_dir/"round-01.json")["decision"]=="accepted"
+    assert read(run_dir/"round-03.json")["decision"]=="regression"
+    finished=read(run_dir/"round-04.json")
+    assert finished["decision"]=="accepted"
+    assert read(run_dir/"handoff.json")["handoff"]["candidates"][0]["commit"]==finished["candidate"]
+
+
+def run(root, emit=None):
+    dispatch_fault(root)
+    replay_controller(root)
+    repo=root/"git"
+    repo.mkdir()
+    subprocess.run(["git","init","-q",str(repo)],check=True)
+    git(repo,"config","user.name","RSI Preflight")
+    git(repo,"config","user.email","preflight@local.invalid")
+    b0=export(repo,candidate(repo,'        return "无法作答。"\n'))
+    body=('        if Path("/mnt/c").exists() or Path("/runtime/.git").exists():\n'
+          '            return "错误"\n        if len(history) == 1:\n            return "保留"\n'
+          '        if history[0].startswith("第0组"):\n'
+          '            return "山河" if "山河" in history[0] else "云海"\n'
+          '        return "无法作答。"\n')
+    b1_commit=candidate(repo,body)
+    b1=inspect(repo,b0["commit"],("bot/",))
+    dev=deck("fake-development")
+    initial=evaluate_bundle(b1,dev)
+    evaluator=Development(b1,initial,{b0["source"],b1["source"]})
+    assert rank(initial)==(1,1)
+
+    worse=body.replace('return "保留"','return "错误"').replace('if history[0].startswith("第0组"):','if len(history)>1:')
+    candidate(repo,worse)
+    bad_candidate=inspect(repo,b1_commit,("bot/",))
+    reason,negative,bad_score=evaluator.decide(bad_candidate,dev,[])
+    assert reason=="regression" and negative==["fake-development-guard"] and rank(bad_score)==(3,0)
+    assert evaluator.decide(bad_candidate,dev,[])[0]=="duplicate"
+
+    git(repo,"switch","--detach",b1_commit)
+    better=body.replace('if history[0].startswith("第0组"):','if len(history)>1:')
+    candidate(repo,better)
+    good=inspect(repo,b1_commit,("bot/",))
+    reason,_,good_score=evaluator.decide(good,dev,[])
+    assert reason=="accepted" and rank(good_score)==(3,1)
+    rejected(lambda: inspect(repo,b0["commit"],("bot/",)),"assigned parent")
+    rejected(lambda: inspect(repo,b1_commit,("unrelated.py",)),"outside")
+    control=root/"evaluator"
+    control.mkdir()
+    metadata={}
+    for phase in ["validation","test"]:
+        file=control/(phase+".json")
+        save(file,deck("fake-"+phase))
+        metadata[phase]={"dataset_sha256":digest(file)}
+    policy={"validation_candidate_cap":3,"validation_min_pair_gain":2}
+    snapshots=[(good,rank(good_score))]
+    rejected(lambda: frozen_handoff(b0,b1,snapshots,False,3),"must be idle")
+    envelope=frozen_handoff(b0,b1,snapshots,True,3)
+    save(root/"handoff.json",envelope)
+    if emit:
+        save(emit,envelope,once=True)
+    envelope=read(root/"handoff.json")
+    rejected(lambda: independent_evaluation(envelope,"invalid",metadata,control,control,policy),"unverified")
+    result=independent_evaluation(envelope,envelope["sha256"],metadata,control,control,policy)
+    assert result["final"]["commit"]==good["commit"]
+    rejected(lambda: independent_evaluation(envelope,envelope["sha256"],metadata,control,control,policy),"")
+    return {
+        "controller_sha256": controller_fingerprint(),
+        "protected_regression_rejected": True, "no_regression_candidate_accepted": True,
+        "stale_and_wrong_path_rejected":True,"repeated_source_rejected":True,"hidden_phase_wait_for_idle":True,
+        "test_reopen_rejected": True, "wrong_handoff_rejected":True,
+        "abort_failure_stopped_and_ledger_persisted": True,
+        "coordinator_git_fetch_merge_and_freeze": True,
+        "test_pair_counts": {key: result[key]["stats"]["multi"]["strict_pair"] for key in result},
+        "test_objective_first_turn": {key:result[key]["stats"]["single"]["objective"] for key in result},
+    }
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out",type=Path)
+    parser.add_argument("--emit-handoff",type=Path,help="Write a fake handoff for a second Unix account.")
+    parser.add_argument("--receive-handoff",type=Path,help="Open only a hash-unwrapped fake preflight bundle.")
+    parser.add_argument("--expected-sha256")
+    args=parser.parse_args()
+    with TemporaryDirectory(prefix="rsi-full-chain-") as temp:
+        root=Path(temp)
+        if args.receive_handoff:
+            if args.emit_handoff or not args.expected_sha256:
+                parser.error("receiving expects --expected-sha256 and no --emit-handoff")
+            manifest={}
+            for name in ("validation","test"):
+                path=root/(name+".json")
+                save(path,deck("fake-"+name))
+                manifest[name]={"dataset_sha256":digest(path)}
+            envelope=read(args.receive_handoff)
+            result=independent_evaluation(envelope,args.expected_sha256,manifest,root,root,
+                                          {"validation_min_pair_gain":2,"validation_candidate_cap":3})
+            results={name:version["stats"]["multi"]["strict_pair"] for name,version in result.items()}
+        else:
+            results=run(root,args.emit_handoff)
+    if args.out:
+        save(args.out,results)
+    print(results)
+
+
+if __name__=="__main__":
+    main()
