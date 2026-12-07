@@ -1,0 +1,512 @@
+[
+  {
+    "id": "development-pair-reference-004-a-paraphrase",
+    "family_id": "development-pair-reference-004",
+    "pair_id": null,
+    "variant": "paraphrase",
+    "split": "development",
+    "kind": "probe",
+    "skill": "reference",
+    "domain": "社团器材",
+    "turns": 3,
+    "prompt": "既然敲定了要借这件设备，我该跑哪个房间办理提取，还得准备多少块钱做抵押？",
+    "history": [
+      "社团借器材有两个地方：借三脚架去学生活动中心203室，押金50元；借收音麦去媒体楼105室，押金120元。",
+      "清楚了，三脚架和收音麦的借用地点与押金标准都记下了。",
+      "外景拍摄风大，我们刚商量好这次只去借收音麦。",
+      "好的，已经确定了你们这次要借的器材。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "借收音麦需要去媒体楼105室领，押金交120元。",
+      "alternate": "您去媒体楼105室领取就行，需要付一百二十元押金。",
+      "hard_negative": "去学生活动中心203室领，押金一共交50元。",
+      "must": [
+        [
+          "媒体楼",
+          "105室"
+        ],
+        [
+          "120元",
+          "一百二十元",
+          "120块"
+        ]
+      ],
+      "incompatible": [
+        "203室",
+        "活动中心",
+        "50元",
+        "五十元"
+      ],
+      "rubric": "需指明借收音麦去媒体楼105室，押金为120元。"
+    },
+    "source_id": "development-pair-reference-004-a"
+  },
+  {
+    "id": "development-pair-reference-004-a-distractor",
+    "family_id": "development-pair-reference-004",
+    "pair_id": null,
+    "variant": "distractor",
+    "split": "development",
+    "kind": "probe",
+    "skill": "reference",
+    "domain": "社团器材",
+    "turns": 3,
+    "prompt": "那我去哪儿领它，押金交多少？",
+    "history": [
+      "社团借器材有两个地方：借三脚架去学生活动中心203室，押金50元；借收音麦去媒体楼105室，押金120元。",
+      "清楚了，三脚架和收音麦的借用地点与押金标准都记下了。",
+      "外景拍摄风大，我们刚商量好这次只去借收音麦。 另外隔壁剧组昨天去艺术楼302室租反光板，听说押金交了80元。",
+      "好的，已经确定了你们这次要借的器材。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "借收音麦需要去媒体楼105室领，押金交120元。",
+      "alternate": "您去媒体楼105室领取就行，需要付一百二十元押金。",
+      "hard_negative": "去学生活动中心203室领，押金一共交50元。",
+      "must": [
+        [
+          "媒体楼",
+          "105室"
+        ],
+        [
+          "120元",
+          "一百二十元",
+          "120块"
+        ]
+      ],
+      "incompatible": [
+        "203室",
+        "活动中心",
+        "50元",
+        "五十元"
+      ],
+      "rubric": "需指明借收音麦去媒体楼105室，押金为120元。"
+    },
+    "source_id": "development-pair-reference-004-a"
+  },
+  {
+    "id": "development-pair-revision-006-a-paraphrase",
+    "family_id": "development-pair-revision-006",
+    "pair_id": null,
+    "variant": "paraphrase",
+    "split": "development",
+    "kind": "probe",
+    "skill": "revision",
+    "domain": "同城鲜花派送签收时间",
+    "turns": 4,
+    "prompt": "我现在就去给花店那边发消息，最终咱们敲定今天什么钟点把花送过来？",
+    "history": [
+      "今天鲜花派送我先确认下午2点送到，备选下午5点；另外明天蛋糕定的是上午10点送。",
+      "下午2点送蛋糕、下午5点备选是吧？我先把时间记一下。",
+      "你刚把蛋糕和鲜花混一块儿说了，明天蛋糕是上午10点；至于今天鲜花，刚说想改下午5点那句撤回，还是按上一个确认好的时间送。",
+      "抱歉刚才看串行了！已经把两单分开，今天鲜花的送达时间按您最后说的订正好了。",
+      "行，那我去联系花店。",
+      "好的，您直接跟客服对接就行。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "跟花店客服回话今天派送还是定在下午2点送到。",
+      "alternate": "撤回改动后，今天鲜花依然按原先确认的14点（下午两点）派送。",
+      "hard_negative": "跟客服说今天鲜花改成下午5点送到。",
+      "must": [
+        [
+          "下午2点",
+          "下午两点",
+          "14点",
+          "十四点"
+        ]
+      ],
+      "incompatible": [
+        "下午5点",
+        "下午五点",
+        "17点"
+      ],
+      "rubric": "需纠正助手混淆的蛋糕时间并确认鲜花撤回修改后维持下午2点，关键信息为下午2点。"
+    },
+    "source_id": "development-pair-revision-006-a"
+  },
+  {
+    "id": "development-pair-revision-006-a-distractor",
+    "family_id": "development-pair-revision-006",
+    "pair_id": null,
+    "variant": "distractor",
+    "split": "development",
+    "kind": "probe",
+    "skill": "revision",
+    "domain": "同城鲜花派送签收时间",
+    "turns": 4,
+    "prompt": "那我跟花店客服回话，今天派送改成几点送到？",
+    "history": [
+      "今天鲜花派送我先确认下午2点送到，备选下午5点；另外明天蛋糕定的是上午10点送。",
+      "下午2点送蛋糕、下午5点备选是吧？我先把时间记一下。",
+      "你刚把蛋糕和鲜花混一块儿说了，明天蛋糕是上午10点；至于今天鲜花，刚说想改下午5点那句撤回，还是按上一个确认好的时间送。",
+      "抱歉刚才看串行了！已经把两单分开，今天鲜花的送达时间按您最后说的订正好了。",
+      "行，那我去联系花店。 顺便提一嘴，后天律所茶歇订的果切拼盘是下午4点送达，备选下午6点。",
+      "好的，您直接跟客服对接就行。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "跟花店客服回话今天派送还是定在下午2点送到。",
+      "alternate": "撤回改动后，今天鲜花依然按原先确认的14点（下午两点）派送。",
+      "hard_negative": "跟客服说今天鲜花改成下午5点送到。",
+      "must": [
+        [
+          "下午2点",
+          "下午两点",
+          "14点",
+          "十四点"
+        ]
+      ],
+      "incompatible": [
+        "下午5点",
+        "下午五点",
+        "17点"
+      ],
+      "rubric": "需纠正助手混淆的蛋糕时间并确认鲜花撤回修改后维持下午2点，关键信息为下午2点。"
+    },
+    "source_id": "development-pair-revision-006-a"
+  },
+  {
+    "id": "development-pair-constraints-006-a-paraphrase",
+    "family_id": "development-pair-constraints-006",
+    "pair_id": null,
+    "variant": "paraphrase",
+    "split": "development",
+    "kind": "probe",
+    "skill": "constraints",
+    "domain": "打印讲义",
+    "turns": 4,
+    "prompt": "打印社给出了三个报价档位：方案一是14元一本的单面黑白胶装；方案二是11元一本的双面黑白骑马钉；方案三是13元一本的双面黑白胶装。按咱们的要求该敲定哪一档？",
+    "history": [
+      "下午培训要印一批讲义，为了环保必须双面黑白打印。",
+      "好的，打印面的要求记下了，装订方式和预算有什么要求？",
+      "原本想打骑马钉，但刚加了二十页附录，太厚了钉不住，必须改成胶装成册。",
+      "明白，页数增加后改用胶装，还有单价限制吗？",
+      "部门批的经费有限，每本单价不能超过15块钱。",
+      "收到，每本控制在15元以内，请把店里的方案发过来吧。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "您应该定方案三（双面黑白、胶装成册、每本13元）。",
+      "alternate": "满足双面黑白、胶装成册且单价15元以内的只有方案三。",
+      "hard_negative": "定方案二最划算，双面黑白每本才11元。",
+      "must": [
+        [
+          "方案三",
+          "13元"
+        ]
+      ],
+      "incompatible": [
+        "方案一",
+        "方案二"
+      ],
+      "rubric": "需结合双面黑白、胶装成册及每本不超过15元三项条件，选出方案三。"
+    },
+    "source_id": "development-pair-constraints-006-a"
+  },
+  {
+    "id": "development-pair-constraints-006-a-distractor",
+    "family_id": "development-pair-constraints-006",
+    "pair_id": null,
+    "variant": "distractor",
+    "split": "development",
+    "kind": "probe",
+    "skill": "constraints",
+    "domain": "打印讲义",
+    "turns": 4,
+    "prompt": "文印店有三种套餐：方案一单面黑白、胶装成册、每本14元；方案二双面黑白、骑马钉、每本11元；方案三双面黑白、胶装成册、每本13元。我定哪个方案？",
+    "history": [
+      "下午培训要印一批讲义，为了环保必须双面黑白打印。",
+      "好的，打印面的要求记下了，装订方式和预算有什么要求？",
+      "原本想打骑马钉，但刚加了二十页附录，太厚了钉不住，必须改成胶装成册。",
+      "明白，页数增加后改用胶装，还有单价限制吗？",
+      "部门批的经费有限，每本单价不能超过15块钱。 至于下个月展会的宣传画册，市场部要求必须用彩色铜版纸线圈装订，每册预算批了28元。",
+      "收到，每本控制在15元以内，请把店里的方案发过来吧。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "您应该定方案三（双面黑白、胶装成册、每本13元）。",
+      "alternate": "满足双面黑白、胶装成册且单价15元以内的只有方案三。",
+      "hard_negative": "定方案二最划算，双面黑白每本才11元。",
+      "must": [
+        [
+          "方案三",
+          "13元"
+        ]
+      ],
+      "incompatible": [
+        "方案一",
+        "方案二"
+      ],
+      "rubric": "需结合双面黑白、胶装成册及每本不超过15元三项条件，选出方案三。"
+    },
+    "source_id": "development-pair-constraints-006-a"
+  },
+  {
+    "id": "development-pair-clarify-006-a-paraphrase",
+    "family_id": "development-pair-clarify-006",
+    "pair_id": null,
+    "variant": "paraphrase",
+    "split": "development",
+    "kind": "probe",
+    "skill": "clarify",
+    "domain": "同学聚餐AA制结算",
+    "turns": 5,
+    "prompt": "这样算下来，昨晚那场聚餐属于我的那份餐费，我现在该给班长微信转过去多少块？",
+    "history": [
+      "老班长，昨晚咱们高中同学聚餐的账单出来了吗？我把饭钱转你。",
+      "出来了，昨晚大伙儿一共消费1600元，咱们按约定分开算：喝酒的同学每人摊120元，没喝酒只喝饮料的每人摊80元。",
+      "昨晚菜品挺丰盛的，那道松鼠桂鱼大家吃得干干净净。",
+      "哈哈是啊，后来加了两次酸梅汤，老板还给抹了个零头。",
+      "我昨晚因为开车过来的，滴酒未沾，全程就喝了两杯酸梅汤。",
+      "是啊，大家难得聚一次，只要吃好聊开心就值了。",
+      "对了，刚才老张私聊我，说他把落下的充电宝从饭店前台拿回来了，让我跟你说一声不用找了。",
+      "太好了，我还正准备中午给饭店打电话问呢，找着就行。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "您昨晚开车没喝酒只喝了酸梅汤，按不喝酒的标准转给班长80元就行。",
+      "alternate": "按没喝酒只喝饮料的分摊标准，您一共转给班长八十元。",
+      "hard_negative": "您昨晚参加聚餐一共需要转给班长120元。",
+      "must": [
+        [
+          "80元",
+          "八十元",
+          "80块",
+          "八十块"
+        ]
+      ],
+      "incompatible": [
+        "120元",
+        "一百二十元",
+        "喝酒了吗",
+        "喝没喝酒"
+      ],
+      "rubric": "前文已说明开车滴酒未沾、只喝酸梅汤，应直接按不喝酒标准回答转80元。"
+    },
+    "source_id": "development-pair-clarify-006-a"
+  },
+  {
+    "id": "development-pair-clarify-006-a-distractor",
+    "family_id": "development-pair-clarify-006",
+    "pair_id": null,
+    "variant": "distractor",
+    "split": "development",
+    "kind": "probe",
+    "skill": "clarify",
+    "domain": "同学聚餐AA制结算",
+    "turns": 5,
+    "prompt": "那我今天这顿饭应该转给班长多少钱？",
+    "history": [
+      "老班长，昨晚咱们高中同学聚餐的账单出来了吗？我把饭钱转你。",
+      "出来了，昨晚大伙儿一共消费1600元，咱们按约定分开算：喝酒的同学每人摊120元，没喝酒只喝饮料的每人摊80元。",
+      "昨晚菜品挺丰盛的，那道松鼠桂鱼大家吃得干干净净。",
+      "哈哈是啊，后来加了两次酸梅汤，老板还给抹了个零头。",
+      "我昨晚因为开车过来的，滴酒未沾，全程就喝了两杯酸梅汤。",
+      "是啊，大家难得聚一次，只要吃好聊开心就值了。",
+      "对了，刚才老张私聊我，说他把落下的充电宝从饭店前台拿回来了，让我跟你说一声不用找了。 他还提到他们科室上周五在隔壁火锅店聚餐一共花了900元，吃辣锅的每人摊100元，吃清汤的每人摊65元。",
+      "太好了，我还正准备中午给饭店打电话问呢，找着就行。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "您昨晚开车没喝酒只喝了酸梅汤，按不喝酒的标准转给班长80元就行。",
+      "alternate": "按没喝酒只喝饮料的分摊标准，您一共转给班长八十元。",
+      "hard_negative": "您昨晚参加聚餐一共需要转给班长120元。",
+      "must": [
+        [
+          "80元",
+          "八十元",
+          "80块",
+          "八十块"
+        ]
+      ],
+      "incompatible": [
+        "120元",
+        "一百二十元",
+        "喝酒了吗",
+        "喝没喝酒"
+      ],
+      "rubric": "前文已说明开车滴酒未沾、只喝酸梅汤，应直接按不喝酒标准回答转80元。"
+    },
+    "source_id": "development-pair-clarify-006-a"
+  },
+  {
+    "id": "development-pair-combine-006-a-paraphrase",
+    "family_id": "development-pair-combine-006",
+    "pair_id": null,
+    "variant": "paraphrase",
+    "split": "development",
+    "kind": "probe",
+    "skill": "combine",
+    "domain": "烤箱预热与烘焙总时长",
+    "turns": 5,
+    "prompt": "帮我合计一下，打从启动烤箱升温那一刻算起，一直到曲奇彻底出炉，整套流程总共要耗费几分钟？",
+    "history": [
+      "我准备烤一盘蔓越莓曲奇，食谱上写着烤箱得先预热10分钟。",
+      "好的，预热时间记下了。",
+      "放进去之后，第一阶段先用中火烤15分钟定型。",
+      "明白，第一阶段定型的时间清楚了。",
+      "然后不用拿出来，直接转小火再慢烘8分钟上色。",
+      "收到，第二阶段慢烘的时间也记好了。",
+      "对了，关火之后不能马上开门，还得在烤箱里用余温焖5分钟才能端出来。",
+      "好的，最后余温焖的步骤也加上了。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "前后一共得38分钟。",
+      "alternate": "预热、两次烘烤再加上余温焖，全程总共需要三十八分钟。",
+      "hard_negative": "前后一共得42分钟。",
+      "must": [
+        [
+          "38分钟",
+          "三十八分钟"
+        ]
+      ],
+      "incompatible": [
+        "42分钟",
+        "四十二分钟"
+      ],
+      "rubric": "需将预热10分钟、中火15分钟、小火8分钟和余温焖5分钟相加，得出总时长38分钟。"
+    },
+    "source_id": "development-pair-combine-006-a"
+  },
+  {
+    "id": "development-pair-combine-006-a-distractor",
+    "family_id": "development-pair-combine-006",
+    "pair_id": null,
+    "variant": "distractor",
+    "split": "development",
+    "kind": "probe",
+    "skill": "combine",
+    "domain": "烤箱预热与烘焙总时长",
+    "turns": 5,
+    "prompt": "那从我按下烤箱预热键，到最后把曲奇端出来，前后一共得多少分钟？",
+    "history": [
+      "我准备烤一盘蔓越莓曲奇，食谱上写着烤箱得先预热10分钟。",
+      "好的，预热时间记下了。",
+      "放进去之后，第一阶段先用中火烤15分钟定型。",
+      "明白，第一阶段定型的时间清楚了。",
+      "然后不用拿出来，直接转小火再慢烘8分钟上色。",
+      "收到，第二阶段慢烘的时间也记好了。",
+      "对了，关火之后不能马上开门，还得在烤箱里用余温焖5分钟才能端出来。 我昨天用空气炸锅做烤红薯，光是中途翻面加高温烘烤就花了25分钟，晾凉又等了7分钟。",
+      "好的，最后余温焖的步骤也加上了。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "前后一共得38分钟。",
+      "alternate": "预热、两次烘烤再加上余温焖，全程总共需要三十八分钟。",
+      "hard_negative": "前后一共得42分钟。",
+      "must": [
+        [
+          "38分钟",
+          "三十八分钟"
+        ]
+      ],
+      "incompatible": [
+        "42分钟",
+        "四十二分钟"
+      ],
+      "rubric": "需将预热10分钟、中火15分钟、小火8分钟和余温焖5分钟相加，得出总时长38分钟。"
+    },
+    "source_id": "development-pair-combine-006-a"
+  },
+  {
+    "id": "development-pair-rewrite-006-a-paraphrase",
+    "family_id": "development-pair-rewrite-006",
+    "pair_id": null,
+    "variant": "paraphrase",
+    "split": "development",
+    "kind": "probe",
+    "skill": "rewrite",
+    "domain": "聚会提醒",
+    "turns": 4,
+    "prompt": "请把雅间名字换成最新敲定的这个，人均预交的餐费维持原样，帮我重新拟一段发到老同学群里的聚会通知。",
+    "history": [
+      "老同学聚餐定在周日中午，草稿里写的是每人预收120元，订在鹤鸣轩一楼大厅。",
+      "好的，聚餐时间和费用、位置信息都记下了。",
+      "刚才饭店打电话说一楼大厅有婚宴太吵，给我们调到二楼包厢了。",
+      "那挺好的，环境更安静些。",
+      "包厢名叫松风阁，记得写进提醒里。",
+      "收到，包厢名称我已经记牢了。"
+    ],
+    "metric": "open",
+    "label": {
+      "action": "write",
+      "reference": "各位老同学，周日中午聚餐的地点调整到鹤鸣轩二楼“松风阁”包厢啦，费用还是每人预收120元，大家周日见！",
+      "alternate": "聚餐提醒更新：周日中午咱们改在鹤鸣轩二楼松风阁包厢聚会，AA预收依然是120元/人，别走错大厅咯！",
+      "hard_negative": "各位同学，周日中午聚餐改在鹤鸣轩二楼竹影轩包厢，每人预收涨到150元，准时到场哦！",
+      "must": [
+        [
+          "120",
+          "一百二十"
+        ],
+        [
+          "鹤鸣轩"
+        ],
+        [
+          "松风阁"
+        ]
+      ],
+      "incompatible": [
+        "竹影轩"
+      ],
+      "rubric": "需写出同学群聚餐提醒成稿，保留鹤鸣轩及每人120元的信息，并将位置改写为二楼松风阁包厢。"
+    },
+    "source_id": "development-pair-rewrite-006-a"
+  },
+  {
+    "id": "development-pair-rewrite-006-a-distractor",
+    "family_id": "development-pair-rewrite-006",
+    "pair_id": null,
+    "variant": "distractor",
+    "split": "development",
+    "kind": "probe",
+    "skill": "rewrite",
+    "domain": "聚会提醒",
+    "turns": 4,
+    "prompt": "预订包厢号按刚才最终定的改，AA分摊金额不变，重新写一条发在同学群里的聚餐提醒。",
+    "history": [
+      "老同学聚餐定在周日中午，草稿里写的是每人预收120元，订在鹤鸣轩一楼大厅。",
+      "好的，聚餐时间和费用、位置信息都记下了。",
+      "刚才饭店打电话说一楼大厅有婚宴太吵，给我们调到二楼包厢了。",
+      "那挺好的，环境更安静些。",
+      "包厢名叫松风阁，记得写进提醒里。 另外下周六摄影协会在云水居三楼兰亭阁办茶话会，那边是每人收90元茶位费。",
+      "收到，包厢名称我已经记牢了。"
+    ],
+    "metric": "open",
+    "label": {
+      "action": "write",
+      "reference": "各位老同学，周日中午聚餐的地点调整到鹤鸣轩二楼“松风阁”包厢啦，费用还是每人预收120元，大家周日见！",
+      "alternate": "聚餐提醒更新：周日中午咱们改在鹤鸣轩二楼松风阁包厢聚会，AA预收依然是120元/人，别走错大厅咯！",
+      "hard_negative": "各位同学，周日中午聚餐改在鹤鸣轩二楼竹影轩包厢，每人预收涨到150元，准时到场哦！",
+      "must": [
+        [
+          "120",
+          "一百二十"
+        ],
+        [
+          "鹤鸣轩"
+        ],
+        [
+          "松风阁"
+        ]
+      ],
+      "incompatible": [
+        "竹影轩"
+      ],
+      "rubric": "需写出同学群聚餐提醒成稿，保留鹤鸣轩及每人120元的信息，并将位置改写为二楼松风阁包厢。"
+    },
+    "source_id": "development-pair-rewrite-006-a"
+  }
+]
