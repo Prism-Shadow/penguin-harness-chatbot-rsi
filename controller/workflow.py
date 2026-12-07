@@ -1,0 +1,326 @@
+"""Git candidate export, sandbox scoring, durable state, and independent evaluation gates."""
+import base64
+from contextlib import contextmanager
+from dataclasses import dataclass
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import resource
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "benchmark"))
+from metrics import judge_packet, score
+from rule_score import digest, grade, read
+
+HEX = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
+CAPABILITY_PATHS = {
+    "dialogue_state": ("bot/state.py", "bot/memory.py", "bot/memory/"),
+    "answer_routing": ("bot/bot.py", "bot/answers.py", "bot/answers/", "bot/knowledge/"),
+}
+PREFIXES = ("问题：", "发现：", "解决：", "效果：", "证据与指标：")
+MAX_SOURCE_BYTES = 4_000_000
+MAX_REPLY_BYTES = 6_000_000
+
+
+class Rejected(ValueError):
+    pass
+
+
+def stable(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def sha(value):
+    return hashlib.sha256(stable(value)).hexdigest()
+
+
+def controller_fingerprint():
+    files=sorted((ROOT/"controller").glob("*.py")) + [ROOT/"benchmark/public-checkpoints.json"]
+    return sha({file.relative_to(ROOT).as_posix():digest(file) for file in files})
+
+
+def save(path, value, *, once=False):
+    """Commit a small JSON record atomically, or claim it with exclusive creation."""
+    if once:
+        with path.open("xb") as f:
+            f.write(stable(value) + b"\n")
+            f.flush()
+            os.fsync(f.fileno())
+        return
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    with temporary.open("wb") as f:
+        f.write(stable(value) + b"\n")
+        f.flush()
+        os.fsync(f.fileno())
+    temporary.replace(path)
+
+
+@contextmanager
+def lock(directory):
+    with (directory / "controller.lock").open("a") as lockfile:
+        try:
+            fcntl.flock(lockfile.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SystemExit("A controller is already using this run directory") from None
+        yield
+
+
+def git_bytes(repo, *args):
+    return subprocess.check_output(
+        ["git", "-c", "core.hooksPath=/dev/null", "-C", str(repo), *args],
+        stderr=subprocess.PIPE, timeout=35,
+    )
+
+
+def git(repo, *args):
+    return git_bytes(repo, *args).decode("utf-8").strip()
+
+
+def clone_local(source, destination, parent=None):
+    subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "clone", "--no-hardlinks", "--quiet",
+                    str(source), str(destination)], check=True, timeout=45)
+    git(destination, "remote", "remove", "origin")
+    git(destination, "config", "--local", "push.default", "nothing")
+    git(destination, "config", "--local", "user.name", "PenguinHarness")
+    git(destination, "config", "--local", "user.email", "penguin-rsi@local.invalid")
+    if parent:
+        git(destination, "switch", "--detach", parent)
+
+
+def check_path(name):
+    path = PurePosixPath(name)
+    if not path.parts or path.parts[0] != "bot" or len(path.parts) < 2 or path.as_posix() != name:
+        raise Rejected("unexpected runtime path")
+    if ".." in path.parts or any(part.startswith(".") for part in path.parts) or "\\" in name:
+        raise Rejected("unsafe runtime path")
+    return path
+
+
+def export(repo, commit):
+    if not HEX.fullmatch(commit):
+        raise Rejected("not a full Git commit ID")
+    entries = git_bytes(repo, "ls-tree", "-rz", "-l", commit, "--", "bot").split(b"\0")
+    files = {}
+    running_size = 0
+    for item in entries:
+        if not item:
+            continue
+        meta, raw_path = item.decode("utf-8").split("\t", 1)
+        mode, kind, blob, size = meta.split()
+        if kind != "blob" or mode not in {"100644", "100755"}:
+            raise Rejected("only regular bot files may run")
+        check_path(raw_path)
+        running_size += int(size)
+        if running_size > MAX_SOURCE_BYTES:
+            raise Rejected("runtime export exceeds its file-size budget")
+        files[raw_path] = base64.b64encode(git_bytes(repo, "cat-file", "blob", blob)).decode("ascii")
+    if "bot/bot.py" not in files:
+        raise Rejected("candidate must provide bot/bot.py")
+    return {"commit": commit, "source": sha(files), "files": files}
+
+
+def inspect(repo, parent, allowed):
+    head = git(repo, "rev-parse", "HEAD")
+    if head == parent:
+        raise Rejected("no candidate commit")
+    if git(repo, "rev-list", "--parents", "-n", "1", head).split() != [head, parent]:
+        raise Rejected("candidate must be one commit directly on its assigned parent")
+    paths = git_bytes(repo, "diff-tree", "--no-commit-id", "--no-renames", "--name-only", "-r", "-z", parent, head)
+    names = [raw.decode("utf-8") for raw in paths.split(b"\0") if raw]
+    if not names or any(not any(name == p or p.endswith("/") and name.startswith(p) for p in allowed) for name in names):
+        raise Rejected("candidate modifies paths outside its work order")
+    message = git(repo, "show", "-s", "--format=%B", head)
+    lines = message.splitlines()
+    sections = [line for line in lines if line.startswith(PREFIXES)]
+    if (len(sections) != len(PREFIXES)
+            or any(not line.startswith(prefix) or not line[len(prefix):].strip()
+                   for prefix, line in zip(PREFIXES, sections, strict=True))):
+        raise Rejected("candidate commit is missing required Chinese evidence sections")
+    return {**export(repo, head), "changed": len(names)}
+
+
+def materialize(bundle, folder):
+    files = bundle["files"]
+    if sha(files) != bundle["source"] or not HEX.fullmatch(bundle["commit"]) or "bot/bot.py" not in files:
+        raise Rejected("runtime bundle fingerprint or entrypoint is invalid")
+    total = 0
+    for name, payload in files.items():
+        target = folder / check_path(name)
+        content = base64.b64decode(payload, validate=True)
+        total += len(content)
+        if total > MAX_SOURCE_BYTES:
+            raise Rejected("runtime export exceeds its file-size budget")
+        target.parent.mkdir(exist_ok=True, parents=True)
+        with target.open("xb") as f:
+            f.write(content)
+
+
+def limit_output():
+    resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_REPLY_BYTES, MAX_REPLY_BYTES))
+
+
+def execute(bundle, rows, checkpoints):
+    request = {"fixed": [row["history"] + [row["prompt"]] for row in rows],
+               "live": [item["users"] for item in checkpoints]}
+    with TemporaryDirectory(prefix="dialogue-candidate-") as tmp:
+        directory = Path(tmp)
+        materialize(bundle, directory)
+        # The directory mounted below contains only exported bot files, no Git, credentials or grades.
+        args = ["bwrap", "--unshare-all", "--die-with-parent", "--new-session",
+                "--ro-bind", "/usr", "/usr", "--ro-bind-try", "/lib", "/lib",
+                "--ro-bind-try", "/lib64", "/lib64", "--dev", "/dev", "--proc", "/proc",
+                "--tmpfs", "/tmp", "--ro-bind", str(directory / "bot"), "/runtime",
+                "--ro-bind", str(ROOT / "controller/worker.py"), "/runtime_worker.py",
+                "--clearenv", "--setenv", "PATH", "/usr/bin", "--setenv", "PYTHONHASHSEED", "0",
+                "--setenv", "PYTHONPATH", "/runtime", "--chdir", "/runtime",
+                "/usr/bin/python3", "-B", "-X", "utf8", "/runtime_worker.py"]
+        with TemporaryDirectory(prefix="dialogue-result-") as output:
+            out, err = Path(output) / "out", Path(output) / "err"
+            with out.open("wb") as stdout, err.open("wb") as stderr:
+                proc = subprocess.run(args, input=stable(request), stdout=stdout, stderr=stderr,
+                                      timeout=40, preexec_fn=limit_output)
+            if proc.returncode:
+                raise Rejected("isolated candidate failed to execute")
+            try:
+                result = read(out)
+            except (json.JSONDecodeError, UnicodeError):
+                raise Rejected("isolated candidate emitted invalid JSON") from None
+    if (not isinstance(result, dict)
+            or not isinstance(result.get("fixed"), list) or len(rows) != len(result["fixed"])
+            or not isinstance(result.get("live"), list) or len(checkpoints) != len(result["live"])):
+        raise Rejected("isolated reply count or type mismatch")
+    for check, answers in zip(checkpoints, result["live"], strict=True):
+        if not isinstance(answers, list) or len(answers) != len(check["users"]):
+            raise Rejected("isolated live reply count mismatch")
+    replies = result["fixed"] + [text for turns in result["live"] for text in turns]
+    if not all(isinstance(text, str) and len(text) <= 1500 for text in replies):
+        raise Rejected("isolated reply type or length mismatch")
+    return result
+
+
+def evaluate_bundle(bundle, rows, checkpoints=()):
+    replies = execute(bundle, rows, checkpoints)
+    summary = score(rows, replies["fixed"])
+    summary["answers"] = replies["fixed"]
+    summary["checks"] = {}
+    for item, outputs in zip(checkpoints, replies["live"], strict=True):
+        for check in item["checks"]:
+            turn = check["turn"]
+            case = {"prompt": item["users"][turn - 1], "skill": item["skill"], "label": check["label"]}
+            passed, reason = grade(case, outputs[turn - 1])
+            summary["checks"][f'{item["id"]}:{turn}'] = {"pass": passed, "reason": reason,
+                                                          "answer": outputs[turn - 1]}
+    return summary
+
+
+def rank(outcome):
+    stats = outcome["stats"]
+    return (stats["multi"].get("strict_pair", {}).get("passed", 0),
+            stats["single"].get("objective", {}).get("passed", 0))
+
+
+def regression(before, after):
+    if list(row["id"] for row in before["rows"]) != list(row["id"] for row in after["rows"]):
+        raise ValueError("cannot compare different frozen decks")
+    protected = [a["id"] for a,b in zip(before["rows"], after["rows"], strict=True) if a["pass"] and not b["pass"]]
+    protected.extend(key for key, item in before["checks"].items()
+                     if item["pass"] and not after["checks"][key]["pass"])
+    return protected
+
+
+@dataclass
+class Development:
+    bundle: dict
+    outcome: dict
+    seen: set
+
+    def decide(self, candidate, rows, checkpoints):
+        candidate_id = candidate["source"]
+        if candidate_id in self.seen:
+            return "duplicate", [], None
+        self.seen.add(candidate_id)
+        outcome = evaluate_bundle(candidate, rows, checkpoints)
+        failures = regression(self.outcome, outcome)
+        if failures:
+            return "regression", failures, outcome
+        after, before = rank(outcome), rank(self.outcome)
+        if not (all(a >= b for a,b in zip(after,before,strict=True)) and after != before):
+            return "no_improvement", [], outcome
+        self.bundle = candidate
+        self.outcome = outcome
+        return "accepted", [], outcome
+
+
+def frozen_handoff(b0, b1, snapshots, stopped, cap):
+    if not stopped:
+        raise ValueError("all optimizer tasks must be idle before handoff")
+    unique = {b0["source"], b1["source"]}
+    approved = []
+    for bundle, ranking in sorted(snapshots, key=lambda item: (-item[1][0], -item[1][1])):
+        if bundle["source"] not in unique:
+            unique.add(bundle["source"])
+            approved.append(bundle)
+    payload = {"b0": b0, "b1": b1, "candidates": approved[:cap], "optimizer_idle": True}
+    return {"handoff": payload, "sha256": sha(payload)}
+
+
+def read_deck(root, split, expected):
+    path = root / (split+".json")
+    if digest(path) != expected[split]["dataset_sha256"]:
+        raise ValueError(f"sealed {split} fingerprint changed")
+    return read(path)
+
+
+def independent_evaluation(envelope, trusted_hash, expected, source, result, policy,
+                           supplied_robustness=False):
+    payload = envelope["handoff"]
+    if not payload["optimizer_idle"] or envelope["sha256"] != trusted_hash or sha(payload) != trusted_hash:
+        raise ValueError("unverified optimization handoff")
+    cap = policy["validation_candidate_cap"]
+    b0, b1, candidates = payload["b0"],payload["b1"],payload["candidates"]
+    active = (b0, b1, *candidates)
+    if len(candidates) > cap or len({v["source"] for v in active}) != len(active):
+        raise ValueError("invalid locked candidate list")
+    # A new invocation cannot re-open this run, even if the process dies during scoring.
+    save(result / "validation-started.json", {"sha256": trusted_hash}, once=True)
+    validation = read_deck(source, "validation", expected)
+    baseline = evaluate_bundle(b1, validation)
+    kept = []
+    validation_scores = {b1["commit"]: baseline["stats"]}
+    minimum = policy["validation_min_pair_gain"]
+    base_pair, base_single = rank(baseline)
+    for index, candidate in enumerate(candidates):
+        answer = evaluate_bundle(candidate, validation)
+        validation_scores[candidate["commit"]] = answer["stats"]
+        pair, single = rank(answer)
+        if pair >= base_pair + minimum and single >= base_single and not regression(baseline, answer):
+            kept.append((-pair, -single, candidate["changed"], index, candidate))
+    final = min(kept, default=(0, 0, 0, 0, b1))[-1]
+    save(result / "validation-scores.json", validation_scores)
+    save(result / "final-lock.json", {"commit": final["commit"], "source": final["source"]}, once=True)
+    save(result / "test-started.json", {"source": final["source"]}, once=True)
+    testing = read_deck(source, "test", expected)
+    probes = []
+    if supplied_robustness:
+        path = source / "test-robustness.json"
+        if digest(path) != expected["test"]["robustness_sha256"]:
+            raise ValueError("test probe fingerprint changed")
+        probes = read(path)
+    board = {}
+    for name, bundle in (("B0", b0), ("B1", b1), ("final", final)):
+        scorecard = evaluate_bundle(bundle, testing + probes)
+        ballots, keys = judge_packet(testing, scorecard["answers"][:len(testing)])
+        if ballots:
+            save(result / f"{name}-judge-first.json", ballots[::2])
+            save(result / f"{name}-judge-swapped.json", ballots[1::2])
+            save(result / f"{name}-judge-key.json", keys)
+        save(result / f"{name}-answers.json", scorecard)
+        board[name] = {"commit": bundle["commit"], "stats": scorecard["stats"]}
+    save(result / "test-summary.json", board, once=True)
+    return board
