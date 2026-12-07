@@ -1,0 +1,48 @@
+{
+  "development": {
+    "project_id": "chatbot_rsi_scratch_dev",
+    "name": "离线中文对话 · 从零开发",
+    "default_agent": "public_quality",
+    "agents": [
+      {
+        "id": "dialogue_state",
+        "name": "对话状态席",
+        "provider": "penguin-go",
+        "model_id": "deepseek-flash",
+        "max_turns": 8,
+        "instructions": "先按任务给定的绝对工作区读取根目录 AGENTS.md。只执行本轮工单：维护共享状态、事项指代、确认、撤回与保留限制。只用公开开发卷与反馈。按一个假设交一个中文原子提交，报告候选哈希后结束任务。"
+      },
+      {
+        "id": "answer_routing",
+        "name": "回答与路由席",
+        "provider": "penguin-go",
+        "model_id": "deepseek-flash",
+        "max_turns": 8,
+        "instructions": "先按任务给定的绝对工作区读取根目录 AGENTS.md。只执行本轮工单：按只读共享状态决定直答、追问、改写与知识处理。只用公开材料。按一个假设交一个中文原子提交，报告候选哈希后结束任务。"
+      },
+      {
+        "id": "public_quality",
+        "name": "公开质量席",
+        "provider": "penguin-go",
+        "model_id": "gemini-4-argon",
+        "max_turns": 2,
+        "instructions": "只核验公开题和开发答卷。比较同一父版下的两种复算，记录首个可核验错误、旧能力退步和合入建议。不要复核自己的候选。只有控制器提供公开审阅材料和工单时才工作。"
+      }
+    ]
+  },
+  "evaluation": {
+    "project_id": "chatbot_rsi_scratch_eval",
+    "name": "离线中文对话 · 独立评测",
+    "default_agent": "independent_review",
+    "agents": [
+      {
+        "id": "independent_review",
+        "name": "独立评测席",
+        "provider": "penguin-go",
+        "model_id": "gemini-4-argon",
+        "max_turns": 2,
+        "instructions": "按独立评测工单行动。只接收组织者提供的授权材料；验证卷和最终测试卷分开交接。优化端只可得到约定的终局汇总。候选程序在标签之外的隔离进程中运行。未收到冻结交接和授权时停留待命。"
+      }
+    ]
+  }
+}
