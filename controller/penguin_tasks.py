@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import sys
 import time
 from urllib.request import Request
+from urllib.parse import urlencode
 
 from workflow import ROOT, save
 from roster import LANES, MAX_TASK_REQUESTS
@@ -57,6 +58,17 @@ class Dispatch:
     def all_idle(self):
         return all(self.state(route)["status"]=="idle" for route in self.routes)
 
+    def recover_routes(self, ledger):
+        routes=set(ledger["sessions"])
+        if ledger["state"]=="creating_session":
+            pending=ledger["pending"]
+            base=f'/api/projects/{pending["project"]}/agents/{pending["agent"]}/sessions'
+            query=urlencode({"workspaceGroup":pending["workspace"]})
+            sessions=self.api.call("GET",base+"?"+query)["sessions"]
+            routes.update("/api/sessions/"+row["sessionId"] for row in sessions
+                          if row.get("workspace")==pending["workspace"])
+        return routes
+
     def child(self, ledger):
         return Dispatch(self.server, self.token_file, self.project, ledger, self.task_stall_seconds,
                         self.task_hard_seconds, MAX_TASK_REQUESTS)
@@ -105,13 +117,16 @@ class Dispatch:
             raise ValueError("unexpected developer role")
         path=f"/api/projects/{self.project}/agents/{role}"
         turns=self.api.call("GET",path+"/config")["config"]["maxTurns"]
-        if type(turns) is not int or not 1<=turns<=MAX_TASK_REQUESTS:
+        lane=LANES[role]
+        if type(turns) is not int or turns!=lane["max_turns"] or not 1<=turns<=MAX_TASK_REQUESTS:
             self.flush("halted_before_dispatch",stop_reason="invalid_turn_limit")
-            raise RuntimeError("Optimizer task request limit must be between 1 and 8")
+            raise RuntimeError("Optimizer task request limit differs from the frozen roster")
         if turns>min(remaining_phase_requests,self.request_cap-self.used):
             return None
+        self.flush("creating_session",{"reserved":turns,"workspace":str(workspace),
+                                       "agent":role,"project":self.project})
         route="/api/sessions/"+self.api.call("POST",path+"/sessions",{
-            "provider":"penguin-go","modelId":"deepseek-flash","workspace":str(workspace),"client":"cli",
+            "provider":lane["provider"],"modelId":lane["model_id"],"workspace":str(workspace),"client":"cli",
             "approvalMode":"allow-all","sandbox":{"mode":"workspace-write","network":"none"},
         })["session"]["sessionId"]
         self.routes.append(route)

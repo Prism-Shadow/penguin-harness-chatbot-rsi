@@ -98,6 +98,21 @@ def dispatch_fault(root):
     saved=read(ledger)
     assert saved["state"]=="session_created" and saved["sessions"]==["/api/sessions/created"]
     assert dispatch.api.call.call_args.args[:2]==("POST","/api/projects/fake-dev/agents/answer_routing/sessions")
+    dispatch.routes.clear()
+    dispatch.api.call.side_effect=[{"config":{"maxTurns":8}},ConnectionError("lost response")]
+    with patch.object(dispatch,"state",return_value={"status":"idle"}):
+        try:
+            dispatch.run("answer_routing",root,"fake",8)
+        except ConnectionError:
+            pass
+        else:
+            raise AssertionError("expected session creation response to fail")
+    saved=read(ledger)
+    assert saved["state"]=="creating_session" and not saved["sessions"]
+    dispatch.api.call.side_effect=None
+    dispatch.api.call.return_value={"sessions":[{"sessionId":"found","workspace":str(root)},
+                                                {"sessionId":"other","workspace":"/other"}]}
+    assert dispatch.recover_routes(saved)=={"/api/sessions/found"}
 
 
 def watchdogs(root):
@@ -132,6 +147,16 @@ def watchdogs(root):
         saved=read(ledger)
         assert saved["used"]==used and saved["tasks"][0]["result"]==expected
         assert saved["state"]==("halted_after_dispatch" if expected=="request_overrun" else "idle")
+
+
+def wave_budget(root):
+    with patch("penguin_tasks.Client"):
+        dispatch=Dispatch("fake",root,"fake-dev",root/"wave-budget.json",5,10,15)
+    jobs=[SimpleNamespace(index=index,role="formatting",workspace=root,message="fake") for index in (1,2)]
+    with patch.object(dispatch,"child") as child:
+        rejected(lambda: dispatch.wave(jobs),"reservation")
+    child.assert_not_called()
+    assert read(dispatch.ledger)["used"]==0
 
 
 def no_b1_exit(root):
@@ -323,6 +348,7 @@ def replay_controller(root, emit_public_history=None):
 def run(root, emit=None, emit_public_history=None):
     dispatch_fault(root)
     watchdogs(root)
+    wave_budget(root)
     no_b1_exit(root)
     bootstrap_work_orders()
     publication=replay_controller(root,emit_public_history)
