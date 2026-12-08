@@ -143,6 +143,17 @@ def no_b1_exit(root):
     transfer.assert_not_called()
 
 
+def bootstrap_work_orders():
+    rows, _, _=controller.public_deck()
+    by_id={row["id"]:row for row in rows}
+    for number, (example_id, focus) in enumerate(controller.BOOTSTRAP_FOCUS,start=1):
+        message=controller.bootstrap_order("fake-parent",number,rows)
+        example=by_id[example_id]
+        assert focus in message and example["prompt"] in message and example["label"]["reference"] in message
+        assert "换过数据" in message and "提交一个 Git commit" in message
+    assert controller.bootstrap_order("fake-parent",1,rows)!=controller.bootstrap_order("fake-parent",2,rows)
+
+
 def replay_controller(root, emit_public_history=None):
     seed=root/"empty-source"
     seed.mkdir()
@@ -293,6 +304,7 @@ def run(root, emit=None, emit_public_history=None):
     dispatch_fault(root)
     watchdogs(root)
     no_b1_exit(root)
+    bootstrap_work_orders()
     publication=replay_controller(root,emit_public_history)
     repo=root/"git"
     repo.mkdir()
@@ -371,6 +383,7 @@ def run(root, emit=None, emit_public_history=None):
         "validation_probe_regression_rejected": True,
         "created_session_recoverable": True,
         "no_b1_stops_before_evaluation": True,
+        "bootstrap_orders_use_distinct_public_tasks": True,
         "task_watchdogs_and_reservation_verified": True,
         "read_only_observation_verified": True,
         "public_history":publication,
