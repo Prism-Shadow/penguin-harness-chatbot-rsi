@@ -68,7 +68,7 @@ def bootstrap_order(parent, attempt, rows, self_check=True):
             "整机开发评测由控制器负责。交候选哈希后结束本轮。")
 
 
-def work_order(parent, role, previous, current, guards=(), role_note=None, self_check=True):
+def work_order(parent, role, previous, current, guards=(), role_note=None, self_check=True, *, has_memory=False):
     lane=LANES[role]
     feedback=[{key:row[key] for key in ("role","decision","rank","regressed","intercepted") if key in row}
               for row in previous]
@@ -82,20 +82,34 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
         draft_rel=f".local/drafts/{draft_name}"
     draft_hint=(f"；本席上一轮有未提交完整代码草稿已保存在 {draft_rel}，可直接读取或复制回 {lane['path']} 继续修补，无需从零重写"
                 if draft_rel else "")
+    use_mem=bool(has_memory and role!="dialogue_state")
+    mem_read="、bot/memory.py" if use_mem else ""
+    mem_except="（共享记忆 bot/memory.py 除外）" if use_mem else ""
+    if use_mem:
+        mem_step2=(
+            "本单所有错例聚焦同一核心能力的不同场景，请优先消费共享记忆参数 memory['facts'] 与 memory['topic']"
+            "（下方公开错例已内联展示当前 bot/memory.py 提取的 memory_observed 快照），"
+            "提炼跨场景通用规则，严禁针对单题特定名词（如特定商品名、房间号、歌名）硬编码窄分支！"
+        )
+    else:
+        mem_step2=(
+            "本单所有错例聚焦同一核心能力的不同场景，请提炼跨场景通用规则（多轮配对题必须用同一套逻辑同时覆盖 -a 与 -b 正反条件），"
+            "严禁针对单题特定名词（如特定商品名、房间号、歌名）硬编码窄分支！"
+        )
     if self_check:
         check_step=(f"请严格按三步闭环在 {MAX_TASK_REQUESTS} 次请求内完成交付（硬性限制：超过第 {MAX_TASK_REQUESTS} 次请求会话立即强制中断）：\n"
-                    f"第一步（合并读取与定位）：用第 1 次工具调用一并读取 AGENTS.md、bot/bot.py、{lane['path']}（如存在）{board_hint}{draft_hint}，"
+                    f"第一步（合并读取与定位）：用第 1 次工具调用一并读取 AGENTS.md、bot/bot.py{mem_read}、{lane['path']}（如存在）{board_hint}{draft_hint}，"
                     "结合下方公开错例（已含完整 label 判分条件）、公开保护题与本席上次尝试定位问题；"
-                    "严禁读取或用脚本解析 .local/cases.json、.local/rule_score.py、.local/self_check.py 源码，严禁跨席读取其他席位的 bot/*.py 文件（探查无关文件会耗尽轮次导致无法提交）；\n"
-                    f"第二步（编写最小可用规则）：本席主入口为 {lane['path']}，如需拆分辅助子模块可放在专属子目录 {subdir} 下，编写最小可用规则；严禁手写复杂的 /tmp 临时测试脚本或多余 heredoc；\n"
+                    f"严禁读取或用脚本解析 .local/cases.json、.local/rule_score.py、.local/self_check.py 源码，严禁跨席读取其他席位的 bot/*.py 文件{mem_except}（探查无关文件会耗尽轮次导致无法提交）；\n"
+                    f"第二步（编写最小可用规则）：本席主入口为 {lane['path']}，如需拆分辅助子模块可放在专属子目录 {subdir} 下，编写最小可用规则；{mem_step2}严禁手写复杂的 /tmp 临时测试脚本或多余 heredoc；\n"
                     f"第三步（保底提交或限次修正）：写完代码直接运行 python3 -B .local/self_check.py，且必须在同一条 exec_command 中用 && 串联 git add -- {lane['path']}（若使用了 {subdir} 则一并 git add）和 git commit 保底交付，"
                     "使自测通过（退出码 0）的当轮直接完成提交，绝不要把运行 self_check.py 和执行 git commit 拆成两次模型请求！"
                     "若 self_check.py 报保护题退步或目标题未过（退出码非 0），&& 后的提交不会执行，请在剩余请求额度内最多修正 1～2 次并再次用“自测 && git commit”串联命令提交（若同轮内第二次提交必须使用 git commit --amend），"
                     "切勿在未提交状态下耗尽 8 次请求。\n")
     else:
         check_step=(f"请严格按三步闭环在 {MAX_TASK_REQUESTS} 次请求内完成交付（硬性限制：超过第 {MAX_TASK_REQUESTS} 次请求会话立即强制中断）：\n"
-                    f"第一步（合并读取与定位）：用第 1 次工具调用一并读取 AGENTS.md、bot/bot.py 与 {lane['path']}（如存在），定位公开错例问题；严禁跨席读取其他席位的 bot/*.py 文件；\n"
-                    f"第二步（编写最小可用规则）：本席主入口为 {lane['path']}，如需拆分辅助子模块可放在专属子目录 {subdir} 下，编写最小可用规则；严禁手写复杂的 /tmp 临时测试脚本或多余 heredoc；\n"
+                    f"第一步（合并读取与定位）：用第 1 次工具调用一并读取 AGENTS.md、bot/bot.py{mem_read} 与 {lane['path']}（如存在），定位公开错例问题；严禁跨席读取其他席位的 bot/*.py 文件{mem_except}；\n"
+                    f"第二步（编写最小可用规则）：本席主入口为 {lane['path']}，如需拆分辅助子模块可放在专属子目录 {subdir} 下，编写最小可用规则；{mem_step2}严禁手写复杂的 /tmp 临时测试脚本或多余 heredoc；\n"
                     f"第三步（保底提交或限次修正）：用 python3 -B 检查换过数据的输入时，在同一条命令中用 && 串联 git add -- {lane['path']}（若使用了 {subdir} 则一并 git add）和 git commit 保底交付（若同轮内第二次提交必须使用 git commit --amend），"
                     "切勿在未提交状态下耗尽 8 次请求。\n")
     extra=""
@@ -117,8 +131,9 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
             f"上一批公开决定：{json.dumps(feedback,ensure_ascii=False)}\n{PROMPT}")
 
 
-def choose_cases(outcome, deck, attempt, role, limit=2, role_note=None):
+def choose_cases(outcome, deck, attempt, role, limit=2, role_note=None, *, paired_capability=False):
     byid={r["id"]:r for r in deck}
+    verdicts={v["id"]:(v,ans) for v,ans in zip(outcome["rows"],outcome["answers"],strict=True)}
     skills=list(LANES[role]["skills"])
     notes=[role_note] if isinstance(role_note,dict) else list(role_note or ())
     tried_ids={
@@ -138,7 +153,53 @@ def choose_cases(outcome, deck, attempt, role, limit=2, role_note=None):
                 item={"id":row["id"],"prompt":row["prompt"],"skill":skill,
                       "history":row["history"],"reply":reply[:250],"reason":verdict["reason"],
                       "reference":row["label"]["reference"],"label":row["label"]}
+                if paired_capability or row.get("pair_id"):
+                    item["pair_id"]=row.get("pair_id")
                 (judge_only if row.get("metric")=="judge_only" else scored)[skill].append(item)
+    if paired_capability:
+        for tier in (scored, judge_only):
+            raw_buckets=[tier[skill] for skill in skills if tier[skill]]
+            if not raw_buckets:
+                continue
+            rot_idx=attempt+len(notes)
+            bucket=raw_buckets[rot_idx%len(raw_buckets)]
+            if any(item.get("pair_id") for item in bucket):
+                pair_ids=list(dict.fromkeys(item["pair_id"] for item in bucket if item.get("pair_id")))
+                tried_pids={byid[cid].get("pair_id") for cid in tried_ids if cid in byid and byid[cid].get("pair_id")}
+                fresh_pids=[pid for pid in pair_ids if pid not in tried_pids]
+                fresh_singles=[item for item in bucket if not item.get("pair_id") and item["id"] not in tried_ids]
+                if fresh_pids or not fresh_singles:
+                    stale_pids=[pid for pid in pair_ids if pid in tried_pids]
+                    fresh_rot=(fresh_pids[rot_idx%len(fresh_pids):]+fresh_pids[:rot_idx%len(fresh_pids)]) if fresh_pids else []
+                    stale_rot=(stale_pids[rot_idx%len(stale_pids):]+stale_pids[:rot_idx%len(stale_pids)]) if stale_pids else []
+                    chosen_pids=(fresh_rot+stale_rot)[:2]
+                    paired_items=[]
+                    for pid in chosen_pids:
+                        pair_rows=sorted(
+                            (r for r in deck if r.get("pair_id")==pid and r.get("kind")!="probe"),
+                            key=lambda r:(r.get("variant")!="a",r.get("variant",""),r["id"]),
+                        )
+                        for r in pair_rows:
+                            v,ans=verdicts.get(r["id"],({"reason":None},""))
+                            paired_items.append({
+                                "id":r["id"],
+                                "pair_id":r.get("pair_id"),
+                                "prompt":r["prompt"],
+                                "skill":r["skill"],
+                                "history":r["history"],
+                                "reply":ans[:250],
+                                "reason":v.get("reason"),
+                                "reference":r["label"]["reference"],
+                                "label":r["label"],
+                            })
+                    return paired_items
+                bucket=[item for item in bucket if not item.get("pair_id")]
+            fresh=[item for item in bucket if item["id"] not in tried_ids]
+            tried=[item for item in bucket if item["id"] in tried_ids]
+            fresh_rot=(fresh[rot_idx%len(fresh):]+fresh[:rot_idx%len(fresh)]) if fresh else []
+            tried_rot=(tried[rot_idx%len(tried):]+tried[:rot_idx%len(tried)]) if tried else []
+            return (fresh_rot+tried_rot)[:3]
+        return []
     chosen, seen=[], set()
     for tier in (scored, judge_only):
         raw_buckets=[tier[skill] for skill in skills if tier[skill]]
@@ -240,7 +301,8 @@ def write_self_check(workspace, role, targets, guards, outcome, deck, checkpoint
     local.mkdir(exist_ok=True)
     (local/"rule_score.py").write_bytes((ROOT/"benchmark/rule_score.py").read_bytes())
     (local/"self_check.py").write_bytes((ROOT/"controller/self_check.py").read_bytes())
-    target_specs=[{k:byid[item["id"]][k] for k in ("id","prompt","skill","history","label")}
+    target_specs=[{**{k:byid[item["id"]][k] for k in ("id","prompt","skill","history","label")},
+                   "pair_id":byid[item["id"]].get("pair_id")}
                   for item in targets if item["id"] in byid]
     guard_specs=[]
     seen_guards=set()
@@ -543,6 +605,51 @@ class Job:
     target_ids: tuple = ()
 
 
+def _attach_memory_preview(workspace, targets):
+    ws_bot=Path(workspace)/"bot"
+    if not targets or not (ws_bot/"memory.py").is_file():
+        return targets
+    dialogues=[list(item.get("history",()))+[item.get("prompt","")] for item in targets]
+    probe_code=(
+        "import json, sys\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "from memory import observe\n"
+        "out = []\n"
+        "for turns in json.loads(sys.stdin.read()):\n"
+        "    try:\n"
+        "        obs = observe(tuple(turns))\n"
+        "    except Exception:\n"
+        "        obs = None\n"
+        "    if isinstance(obs, dict) and (obs.get('topic') or obs.get('facts')):\n"
+        "        topic = obs.get('topic')\n"
+        "        facts = obs.get('facts')\n"
+        "        if isinstance(facts, dict):\n"
+        "            facts = {str(k)[:40]: (v if isinstance(v, (int, float, bool)) else str(v)[:120])\n"
+        "                     for k, v in list(facts.items())[:12]}\n"
+        "        elif facts is not None:\n"
+        "            facts = str(facts)[:240]\n"
+        "        out.append({'topic': str(topic)[:80] if topic is not None else None, 'facts': facts})\n"
+        "    else:\n"
+        "        out.append(None)\n"
+        "print(json.dumps(out, ensure_ascii=False, default=str))\n"
+    )
+    try:
+        proc=subprocess.run([sys.executable,"-B","-c",probe_code,str(ws_bot)],
+                            input=json.dumps(dialogues,ensure_ascii=False),
+                            capture_output=True,text=True,timeout=5)
+        if proc.returncode!=0:
+            return targets
+        previews=json.loads(proc.stdout)
+    except (subprocess.TimeoutExpired,OSError,json.JSONDecodeError,UnicodeError):
+        return targets
+    if not isinstance(previews,list) or len(previews)!=len(targets):
+        return targets
+    for item,preview in zip(targets,previews,strict=True):
+        if isinstance(preview,dict) and (preview.get("topic") or preview.get("facts")):
+            item["memory_observed"]=preview
+    return targets
+
+
 def prepare_task(index, role, control, run, development, rows, bootstrap, previous,
                  checkpoints=(), role_note=None, *, self_check=True):
     parent=development.bundle["commit"]
@@ -555,9 +662,13 @@ def prepare_task(index, role, control, run, development, rows, bootstrap, previo
         guards=choose_guards(development.outcome,rows,role) if self_check else []
         message=bootstrap_order(parent,index,rows,self_check=self_check)
     else:
-        targets=choose_cases(development.outcome,rows,index,role,role_note=role_note)
+        targets=choose_cases(development.outcome,rows,index,role,role_note=role_note,paired_capability=True)
+        has_memory=(workspace/"bot/memory.py").is_file()
+        if has_memory and role!="dialogue_state":
+            targets=_attach_memory_preview(workspace,targets)
         guards=choose_guards(development.outcome,rows,role) if self_check else []
-        message=work_order(parent,role,previous,targets,guards=guards,role_note=role_note,self_check=self_check)
+        message=work_order(parent,role,previous,targets,guards=guards,role_note=role_note,
+                           self_check=self_check,has_memory=has_memory)
     if self_check:
         write_self_check(workspace,role,targets,guards,development.outcome,rows,checkpoints)
         if not bootstrap and role_note:

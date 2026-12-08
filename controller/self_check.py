@@ -150,12 +150,16 @@ def main():
             if not passed:
                 regressed.append({"id": key, "reason": reason, "reply": str(reply)[:160]})
     has_target_error = False
+    raw_pairs = {}
     for case in spec.get("targets", ()):
         dialogue = case["history"] + [case["prompt"]]
         reply, module, valid, err, last_err = run_dialogue(dialogue)
         passed, reason = grade(case, reply) if valid else (False, err)
         entry = {"id": case["id"], "pass": passed, "reason": reason,
                  "module": module, "reply": str(reply)[:160]}
+        if case.get("pair_id"):
+            entry["pair_id"] = case["pair_id"]
+            raw_pairs.setdefault(case["pair_id"], []).append(entry)
         if not passed and isinstance(reply, str):
             label = case.get("label") or {}
             entry["missing_must"] = [group for group in label.get("must", ()) if not any(tok in reply for tok in group)]
@@ -165,18 +169,39 @@ def main():
             entry["module_error"] = mod_err
             has_target_error = True
         targets.append(entry)
+    pair_groups = {pid: grp for pid, grp in raw_pairs.items() if len(grp) >= 2}
+    pairs_total = len(pair_groups)
+    pairs_passed = sum(1 for grp in pair_groups.values() if all(t["pass"] for t in grp))
     guards_total = len(spec.get("guards", ())) + len(passed_checks)
     targets_passed = sum(1 for item in targets if item["pass"])
     uncalled_helpers = _find_uncalled_helpers(role) if targets_passed < len(targets) else []
+    target_gate_reason = None
     if role == "dialogue_state":
         ok = memory_ok and memory_active and not regressed
+    elif not targets:
+        ok = memory_ok and not regressed
+    elif pairs_total > 0:
+        ok = memory_ok and not regressed and pairs_passed >= 1
+        if memory_ok and not regressed and pairs_passed < 1:
+            target_gate_reason = (
+                f"FAILED: 多轮配对题需至少完整通过 1 对 (a,b) 正反配对（当前 pairs_passed={pairs_passed}/{pairs_total}），"
+                "请用通用规则同时覆盖正反条件，切勿针对单题硬编码"
+            )
+    elif len(targets) >= 3:
+        ok = memory_ok and not regressed and targets_passed >= 2
+        if memory_ok and not regressed and targets_passed < 2:
+            target_gate_reason = (
+                f"FAILED: 单轮同能力多场景工单需至少跨 2 个场景通过目标题（当前 targets_passed={targets_passed}/{len(targets)}），"
+                "请提炼跨场景通用规则，切勿针对单题硬编码"
+            )
     else:
-        ok = memory_ok and not regressed and (not targets or targets_passed > 0)
-    next_step = (
-        "PASSED: 若本轮尚未提交，请立即执行 git add 与 git commit 完成候选交付（切勿继续空转耗尽 8 次请求上限）"
-        if ok else
-        "FAILED: 请修复上述问题后，在同一条命令中串联 python3 -B .local/self_check.py && git add ... && git commit 提交"
-    )
+        ok = memory_ok and not regressed and targets_passed >= 1
+    if ok:
+        next_step = "PASSED: 若本轮尚未提交，请立即执行 git add 与 git commit 完成候选交付（切勿继续空转耗尽 8 次请求上限）"
+    elif target_gate_reason:
+        next_step = f"{target_gate_reason}；修复后在同一条命令中串联 python3 -B .local/self_check.py && git add ... && git commit 提交"
+    else:
+        next_step = "FAILED: 请修复上述问题后，在同一条命令中串联 python3 -B .local/self_check.py && git add ... && git commit 提交"
     if uncalled_helpers:
         next_step += f"；注意：检测到已定义但未在 answer() 中调用的辅助函数 {uncalled_helpers}，请检查是否漏挂载"
     if has_target_error or guard_errors or memory_error:
@@ -189,6 +214,8 @@ def main():
         "guards_total": guards_total,
         "targets_passed": targets_passed,
         "targets_total": len(targets),
+        "pairs_passed": pairs_passed,
+        "pairs_total": pairs_total,
         "regressed": regressed,
         "intercepted": intercepted,
         "targets": targets,
