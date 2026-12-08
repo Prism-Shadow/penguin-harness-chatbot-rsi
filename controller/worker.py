@@ -1,14 +1,42 @@
 """Execute exported candidate code with only a dialogue stream and an isolated Python runtime."""
+from importlib import import_module
+from importlib.util import find_spec
 import json
 import sys
 
 from bot import Bot
 
 
+def _is_memory_active(obs):
+    if not isinstance(obs, dict):
+        return False
+    if bool(obs.get("topic")):
+        return True
+    facts = obs.get("facts")
+    if isinstance(facts, dict) and any(bool(v) for v in facts.values()):
+        return True
+    return any(k not in {"turns", "topic", "facts"} and bool(v) for k, v in obs.items())
+
+
 def main():
     request = json.load(sys.stdin)
     answers, routed = [], []
+    memory_active = False
+    has_memory = find_spec("memory") is not None
+    mem_mod = None
+    if has_memory:
+        try:
+            mem_mod = import_module("memory")
+        except Exception:
+            mem_mod = None
     for history in request["fixed"]:
+        if mem_mod is not None and not memory_active:
+            try:
+                observed = mem_mod.observe(tuple(history))
+            except Exception:
+                observed = None
+            if _is_memory_active(observed):
+                memory_active = True
         bot = Bot()
         answers.append(bot.reply(history.copy()))
         routed.append(getattr(bot, "last_module", "bot"))
@@ -25,7 +53,8 @@ def main():
         raise ValueError("Malformed or excessive reply")
     if any(not isinstance(name, str) or not name or len(name) > 64 for name in routed):
         raise ValueError("Malformed route attribution")
-    json.dump({"fixed": answers, "live": live, "routed": routed}, sys.stdout, ensure_ascii=False)
+    json.dump({"fixed": answers, "live": live, "routed": routed, "memory_active": memory_active},
+              sys.stdout, ensure_ascii=False)
 
 
 if __name__ == "__main__":

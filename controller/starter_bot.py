@@ -37,22 +37,34 @@ def _unpack(raw):
 class Bot:
     last_module = "fallback"
     last_score = 0.0
+    last_error = None
 
     def reply(self, history):
         self.last_module = "fallback"
         self.last_score = 0.0
+        self.last_error = None
         turns = tuple(history)
         if not turns:
             return "暂时无法作答。"
         memory = {"turns": turns, "topic": None, "facts": {}}
         if find_spec("memory") is not None:
-            memory.update(import_module("memory").observe(turns))
+            try:
+                observed = import_module("memory").observe(turns)
+            except Exception as exc:
+                self.last_error = f"memory: {type(exc).__name__}: {exc}"
+                observed = None
+            if isinstance(observed, dict):
+                memory.update(observed)
         memory["turns"] = turns
         view = MappingProxyType(memory)
         candidates = []
         for index, name in enumerate(ORDER):
             if find_spec(name) is not None:
-                parsed = _unpack(import_module(name).answer(turns, view))
+                try:
+                    parsed = _unpack(import_module(name).answer(turns, view))
+                except Exception as exc:
+                    self.last_error = f"{name}: {type(exc).__name__}: {exc}"
+                    parsed = None
                 if parsed is not None:
                     score, text = parsed
                     candidates.append((score, -index, name, text))

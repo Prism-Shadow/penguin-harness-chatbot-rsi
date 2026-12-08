@@ -11,9 +11,9 @@ from penguin_tasks import DEFAULT_TASK_HARD_SECONDS, DEFAULT_TASK_STALL_SECONDS,
 from public_history import PublicHistory
 from roster import DEFAULT_PARALLEL, DEFAULT_REQUESTS, FAST_LANES, HEAVY_LANES, LANES, MAX_TASK_REQUESTS, PROMPT
 from starter_bot import ORDER
-from workflow import (ROOT, CAPABILITY_PATHS, Development, Rejected, clone_local, development_rank, digest, evaluate_bundle,
-                      export, frozen_handoff, git, git_bytes, independent_evaluation, inspect, interceptions, lock, rank,
-                      read, regression, save)
+from workflow import (ROOT, CAPABILITY_PATHS, PREFIXES, Development, Rejected, clone_local, development_rank, digest,
+                      evaluate_bundle, export, frozen_handoff, git, git_bytes, independent_evaluation, inspect,
+                      interceptions, lock, rank, read, regression, save)
 
 
 MAX_BOOTSTRAP_TASKS = 2
@@ -76,29 +76,37 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
     latest_note=notes[-1] if notes else None
     board_hint=f"及 .local/lane-notes/{role}.md（如有）" if self_check else ""
     subdir=f"bot/lanes/{role}/"
+    draft_rel=None
+    if self_check and latest_note and latest_note.get("uncommitted_draft"):
+        draft_name=Path(latest_note.get("uncommitted_draft_file") or lane["path"]).name
+        draft_rel=f".local/drafts/{draft_name}"
+    draft_hint=(f"；本席上一轮有未提交完整代码草稿已保存在 {draft_rel}，可直接读取或复制回 {lane['path']} 继续修补，无需从零重写"
+                if draft_rel else "")
     if self_check:
         check_step=(f"请严格按三步闭环在 {MAX_TASK_REQUESTS} 次请求内完成交付（硬性限制：超过第 {MAX_TASK_REQUESTS} 次请求会话立即强制中断）：\n"
-                    f"第一步（合并读取与定位）：用第 1 次工具调用一并读取 AGENTS.md、bot/bot.py、{lane['path']}（如存在）{board_hint}，"
+                    f"第一步（合并读取与定位）：用第 1 次工具调用一并读取 AGENTS.md、bot/bot.py、{lane['path']}（如存在）{board_hint}{draft_hint}，"
                     "结合下方公开错例（已含完整 label 判分条件）、公开保护题与本席上次尝试定位问题；"
-                    "严禁读取或用脚本解析 .local/cases.json、.local/rule_score.py、.local/self_check.py 源码（探查 .local/ 内部文件会耗尽轮次导致无法提交）；\n"
-                    f"第二步（编写最小可用规则）：本席主入口为 {lane['path']}，如需拆分辅助子模块可放在专属子目录 {subdir} 下，编写最小可用规则；\n"
-                    f"第三步（保底提交或限次修正）：运行 python3 -B .local/self_check.py 时，必须在同一条 exec_command 中用 && 串联 git add -- {lane['path']}（若使用了 {subdir} 则一并 git add）和 git commit 保底交付，"
+                    "严禁读取或用脚本解析 .local/cases.json、.local/rule_score.py、.local/self_check.py 源码，严禁跨席读取其他席位的 bot/*.py 文件（探查无关文件会耗尽轮次导致无法提交）；\n"
+                    f"第二步（编写最小可用规则）：本席主入口为 {lane['path']}，如需拆分辅助子模块可放在专属子目录 {subdir} 下，编写最小可用规则；严禁手写复杂的 /tmp 临时测试脚本或多余 heredoc；\n"
+                    f"第三步（保底提交或限次修正）：写完代码直接运行 python3 -B .local/self_check.py，且必须在同一条 exec_command 中用 && 串联 git add -- {lane['path']}（若使用了 {subdir} 则一并 git add）和 git commit 保底交付，"
                     "使自测通过（退出码 0）的当轮直接完成提交，绝不要把运行 self_check.py 和执行 git commit 拆成两次模型请求！"
-                    "若 self_check.py 报保护题退步或目标题未过（退出码非 0），&& 后的提交不会执行，请在剩余请求额度内最多修正 1～2 次并再次用“自测 && git commit”串联命令提交，"
+                    "若 self_check.py 报保护题退步或目标题未过（退出码非 0），&& 后的提交不会执行，请在剩余请求额度内最多修正 1～2 次并再次用“自测 && git commit”串联命令提交（若同轮内第二次提交必须使用 git commit --amend），"
                     "切勿在未提交状态下耗尽 8 次请求。\n")
     else:
         check_step=(f"请严格按三步闭环在 {MAX_TASK_REQUESTS} 次请求内完成交付（硬性限制：超过第 {MAX_TASK_REQUESTS} 次请求会话立即强制中断）：\n"
-                    f"第一步（合并读取与定位）：用第 1 次工具调用一并读取 AGENTS.md、bot/bot.py 与 {lane['path']}（如存在），定位公开错例问题；\n"
-                    f"第二步（编写最小可用规则）：本席主入口为 {lane['path']}，如需拆分辅助子模块可放在专属子目录 {subdir} 下，编写最小可用规则；\n"
-                    f"第三步（保底提交或限次修正）：用 python3 -B 检查换过数据的输入时，在同一条命令中用 && 串联 git add -- {lane['path']}（若使用了 {subdir} 则一并 git add）和 git commit 保底交付，"
+                    f"第一步（合并读取与定位）：用第 1 次工具调用一并读取 AGENTS.md、bot/bot.py 与 {lane['path']}（如存在），定位公开错例问题；严禁跨席读取其他席位的 bot/*.py 文件；\n"
+                    f"第二步（编写最小可用规则）：本席主入口为 {lane['path']}，如需拆分辅助子模块可放在专属子目录 {subdir} 下，编写最小可用规则；严禁手写复杂的 /tmp 临时测试脚本或多余 heredoc；\n"
+                    f"第三步（保底提交或限次修正）：用 python3 -B 检查换过数据的输入时，在同一条命令中用 && 串联 git add -- {lane['path']}（若使用了 {subdir} 则一并 git add）和 git commit 保底交付（若同轮内第二次提交必须使用 git commit --amend），"
                     "切勿在未提交状态下耗尽 8 次请求。\n")
     extra=""
     if self_check:
         extra+=f"公开保护题：{json.dumps(guards,ensure_ascii=False)}\n"
         if latest_note is not None:
             extra+=f"本席历史黑板：.local/lane-notes/{role}.md（累计 {len(notes)} 次尝试，可查看历次退步、抢答与未提交提醒）\n"
+        if draft_rel is not None:
+            extra+=f"本席未提交完整草稿：{draft_rel}（可直接复用修补并串联 python3 -B .local/self_check.py && git add -- {lane['path']} && git commit 提交）\n"
     if latest_note is not None:
-        brief_note={k:v for k,v in latest_note.items() if k!="uncommitted_draft"}
+        brief_note={k:v for k,v in latest_note.items() if k not in {"uncommitted_draft","uncommitted_draft_file"}}
         extra+=f"本席上次尝试：{json.dumps(brief_note,ensure_ascii=False)}\n"
     return (f"本轮席位：{lane['name']}。本席主入口为 {lane['path']}，如需拆分辅助子模块可放在专属子目录 {subdir} 下（提交时一并 git add）。已核对父版 Git 提交 {parent}。\n"
             "工作区内只有必要的本地源码和约定，分离 HEAD 可直接提交。\n"
@@ -109,9 +117,17 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
             f"上一批公开决定：{json.dumps(feedback,ensure_ascii=False)}\n{PROMPT}")
 
 
-def choose_cases(outcome, deck, attempt, role, limit=2):
+def choose_cases(outcome, deck, attempt, role, limit=2, role_note=None):
     byid={r["id"]:r for r in deck}
     skills=list(LANES[role]["skills"])
+    notes=[role_note] if isinstance(role_note,dict) else list(role_note or ())
+    tried_ids={
+        cid
+        for note in notes if isinstance(note,dict)
+        for cid in (*note.get("target_ids",()),
+                    *(c.get("id") for c in note.get("cases",()) if isinstance(c,dict) and c.get("id")))
+        if cid
+    }
     scored={skill:[] for skill in skills}
     judge_only={skill:[] for skill in skills}
     for verdict, reply in zip(outcome["rows"], outcome["answers"], strict=True):
@@ -125,15 +141,26 @@ def choose_cases(outcome, deck, attempt, role, limit=2):
                 (judge_only if row.get("metric")=="judge_only" else scored)[skill].append(item)
     chosen, seen=[], set()
     for tier in (scored, judge_only):
-        buckets=[tier[skill] for skill in skills if tier[skill]]
-        if not buckets:
+        raw_buckets=[tier[skill] for skill in skills if tier[skill]]
+        if not raw_buckets:
             continue
+        buckets=[]
+        for bucket in raw_buckets:
+            if not tried_ids:
+                rot=attempt%len(bucket)
+                buckets.append(bucket[rot:]+bucket[:rot])
+            else:
+                fresh=[item for item in bucket if item["id"] not in tried_ids]
+                tried=[item for item in bucket if item["id"] in tried_ids]
+                fresh_rot=(fresh[attempt%len(fresh):]+fresh[:attempt%len(fresh)]) if fresh else []
+                tried_rot=(tried[attempt%len(tried):]+tried[:attempt%len(tried)]) if tried else []
+                buckets.append(fresh_rot+tried_rot)
         shift=attempt%len(buckets)
         rotated=buckets[shift:]+buckets[:shift]
         max_len=max(len(bucket) for bucket in rotated)
         for step in range(max_len):
             for bucket in rotated:
-                item=bucket[(attempt+step)%len(bucket)]
+                item=bucket[step%len(bucket)]
                 if item["id"] not in seen:
                     seen.add(item["id"])
                     chosen.append(item)
@@ -171,7 +198,9 @@ def schedule_lanes(lanes, role_history, outcome, deck, *, first_pass=False):
         heavy=1 if role in HEAVY_LANES else 0
         accepted=sum(1 for item in notes if item.get("decision")=="accepted")
         rate=accepted/len(notes) if notes else 0.5
+        memory_deferred=1 if (role=="dialogue_state" and accepted>0 and not last.get("uncommitted")) else 0
         return (
+            0 if memory_deferred else 1,
             1 if unsolved_scored[role]>0 else 0,
             recovery,
             heavy,
@@ -213,16 +242,180 @@ def write_self_check(workspace, role, targets, guards, outcome, deck, checkpoint
     (local/"self_check.py").write_bytes((ROOT/"controller/self_check.py").read_bytes())
     target_specs=[{k:byid[item["id"]][k] for k in ("id","prompt","skill","history","label")}
                   for item in targets if item["id"] in byid]
-    guard_specs=[{**{k:byid[item["id"]][k] for k in ("id","prompt","skill","history","label")},
-                  "module":item.get("module")} for item in guards if item["id"] in byid]
+    guard_specs=[]
+    seen_guards=set()
+    for item in guards:
+        cid=item["id"]
+        if cid in byid and cid not in seen_guards:
+            seen_guards.add(cid)
+            guard_specs.append({**{k:byid[cid][k] for k in ("id","prompt","skill","history","label")},
+                                "module":item.get("module")})
+    for verdict in outcome.get("rows",()):
+        cid=verdict.get("id")
+        if verdict.get("pass") is True and cid in byid and cid not in seen_guards:
+            seen_guards.add(cid)
+            guard_specs.append({**{k:byid[cid][k] for k in ("id","prompt","skill","history","label")},
+                                "module":verdict.get("module")})
     passed_checks=[key for key, item in outcome.get("checks",{}).items() if item.get("pass") is True]
     save(local/"cases.json",{"role":role,"targets":target_specs,"guards":guard_specs,
                              "checkpoints":list(checkpoints),"passed_checks":passed_checks})
 
 
-def summarize_role_note(record, commit_message, role, rows, output, workspace=None):
+def _run_workspace_self_check(workspace, role):
+    script=Path(workspace)/".local/self_check.py"
+    if not script.is_file():
+        return None
+    try:
+        proc=subprocess.run([sys.executable,"-B",str(script)],cwd=str(workspace),
+                            capture_output=True,text=True,timeout=25)
+    except (subprocess.TimeoutExpired,OSError):
+        return None
+    if proc.returncode!=0:
+        return None
+    try:
+        data=json.loads(proc.stdout)
+    except (json.JSONDecodeError,UnicodeError):
+        return None
+    if not isinstance(data,dict) or data.get("ok") is not True:
+        return None
+    if role=="dialogue_state":
+        return data if data.get("memory_active") is True else None
+    return data if data.get("targets_passed",0)>0 else None
+
+
+def _has_valid_chinese_sections(message):
+    if not message:
+        return False
+    lines=[line.strip() for line in message.splitlines() if line.strip()]
+    sections=[line for line in lines if line.startswith(PREFIXES)]
+    return (len(sections)==len(PREFIXES)
+            and all(line.startswith(prefix) and line[len(prefix):].strip()
+                    for prefix,line in zip(PREFIXES,sections,strict=True)))
+
+
+def _restore_workspace(workspace, orig_head, backup_files):
+    try:
+        git(workspace,"reset","--hard",orig_head)
+        git(workspace,"clean","-fd","--","bot/")
+        for rel,raw in backup_files.items():
+            target=workspace/rel
+            if raw is None:
+                target.unlink(missing_ok=True)
+            else:
+                target.parent.mkdir(parents=True,exist_ok=True)
+                target.write_bytes(raw)
+    except (subprocess.CalledProcessError,subprocess.TimeoutExpired,OSError,UnicodeError):
+        pass
+
+
+def salvage_candidate(workspace, parent, role, allowed, *, self_check=True):
+    workspace=Path(workspace)
+    if not self_check or not (workspace/".local/self_check.py").is_file():
+        return False
+    try:
+        dirty_bot=git(workspace,"status","--porcelain","-uall","--","bot/")
+        head=git(workspace,"rev-parse","HEAD")
+    except (subprocess.CalledProcessError,subprocess.TimeoutExpired,UnicodeError):
+        return False
+    if not dirty_bot and head==parent:
+        return False
+    if not dirty_bot:
+        try:
+            inspect(workspace,parent,allowed)
+            return False
+        except (Rejected,subprocess.CalledProcessError,subprocess.TimeoutExpired,UnicodeError):
+            pass
+    orig_head=head
+    backup_files={}
+    for line in dirty_bot.splitlines():
+        if not line.strip():
+            continue
+        rel=line.strip().split()[-1]
+        fpath=workspace/rel
+        backup_files[rel]=fpath.read_bytes() if fpath.is_file() else None
+    check_data=_run_workspace_self_check(workspace,role)
+    if check_data is None:
+        if head!=parent and dirty_bot:
+            drafts_dir=workspace/".local/drafts"
+            salvage_dir=workspace/".local/salvage-drafts"
+            drafts_dir.mkdir(parents=True,exist_ok=True)
+            salvage_dir.mkdir(parents=True,exist_ok=True)
+            for rel,raw in backup_files.items():
+                if raw is not None and rel.endswith(".py") and any(
+                        rel==p or (p.endswith("/") and rel.startswith(p)) for p in allowed):
+                    fname=Path(rel).name
+                    (drafts_dir/fname).write_bytes(raw)
+                    (salvage_dir/fname).write_bytes(raw)
+            try:
+                git(workspace,"reset","HEAD","--","bot/")
+                git(workspace,"checkout","HEAD","--","bot/")
+                git(workspace,"clean","-fd","--","bot/")
+            except (subprocess.CalledProcessError,subprocess.TimeoutExpired,UnicodeError):
+                pass
+            check_data=_run_workspace_self_check(workspace,role)
+            if check_data is None:
+                _restore_workspace(workspace,orig_head,backup_files)
+                return False
+        else:
+            return False
+    try:
+        head=git(workspace,"rev-parse","HEAD")
+        prior_msg=git(workspace,"log","--format=%B",f"{parent}..{head}") if head!=parent else ""
+        git(workspace,"reset","--soft",parent)
+        git(workspace,"reset","HEAD","--",".")
+        status_now=git(workspace,"status","--porcelain","-uall","--","bot/")
+        cleaned_disallowed=False
+        for line in status_now.splitlines():
+            if not line.strip():
+                continue
+            rel=line.strip().split()[-1]
+            if not any(rel==p or (p.endswith("/") and rel.startswith(p)) for p in allowed):
+                cleaned_disallowed=True
+                in_parent=subprocess.run(["git","-C",str(workspace),"cat-file","-e",f"{parent}:{rel}"],
+                                         capture_output=True)
+                if in_parent.returncode==0:
+                    git(workspace,"checkout",parent,"--",rel)
+                else:
+                    (workspace/rel).unlink(missing_ok=True)
+        for p in allowed:
+            if (workspace/p).exists():
+                git(workspace,"add","-A","--",p)
+        staged=git(workspace,"diff","--cached","--name-only")
+        if not staged:
+            _restore_workspace(workspace,orig_head,backup_files)
+            return False
+        if cleaned_disallowed:
+            check_data=_run_workspace_self_check(workspace,role)
+            if check_data is None:
+                _restore_workspace(workspace,orig_head,backup_files)
+                return False
+        if _has_valid_chinese_sections(prior_msg):
+            head_msg=git(workspace,"show","-s","--format=%B",head) if head!=parent else ""
+            message=head_msg if _has_valid_chinese_sections(head_msg) else prior_msg
+        else:
+            tp=check_data.get("targets_passed",0)
+            tt=check_data.get("targets_total",0)
+            gp=check_data.get("guards_passed",0)
+            gt=check_data.get("guards_total",0)
+            lane_name=LANES.get(role,{}).get("name",role)
+            files_str="、".join(staged.splitlines())
+            message=(f"{lane_name}：自测通过候选自动归并\n\n"
+                     f"问题：{lane_name} ({role}) 公开错题待修复。\n"
+                     f"发现：工作区候选已通过本地公开自测与全量保护题回归校验。\n"
+                     f"解决：更新 {files_str} 并归并为基于父版的唯一候选提交。\n"
+                     f"效果：本地自测目标题 {tp}/{tt} 通过，保护题 {gp}/{gt} 无退步。\n"
+                     f"证据与指标：self_check ok=True，targets={tp}/{tt}，guards={gp}/{gt}。")
+        git(workspace,"commit","-m",message)
+        return True
+    except (subprocess.CalledProcessError,subprocess.TimeoutExpired,OSError,UnicodeError):
+        _restore_workspace(workspace,orig_head,backup_files)
+        return False
+
+
+def summarize_role_note(record, commit_message, role, rows, output, workspace=None, target_ids=()):
     uncommitted=[]
     uncommitted_draft=""
+    uncommitted_draft_file=""
     if commit_message:
         lines=[line.strip() for line in commit_message.splitlines() if line.strip()]
         change=next((line for line in lines if line.startswith("解决：")),"")
@@ -237,8 +430,21 @@ def summarize_role_note(record, commit_message, role, rows, output, workspace=No
                 for rel in uncommitted:
                     draft_file=Path(workspace)/rel
                     if draft_file.is_file() and draft_file.suffix==".py":
-                        uncommitted_draft=draft_file.read_text(encoding="utf-8",errors="replace")[:4500]
+                        uncommitted_draft=draft_file.read_text(encoding="utf-8",errors="replace")[:32000]
+                        uncommitted_draft_file=draft_file.name
+                        drafts_dir=Path(workspace)/".local/drafts"
+                        drafts_dir.mkdir(parents=True,exist_ok=True)
+                        (drafts_dir/draft_file.name).write_text(uncommitted_draft,encoding="utf-8")
                         break
+    if not uncommitted_draft and workspace is not None:
+        salvage_dir=Path(workspace)/".local/salvage-drafts"
+        if salvage_dir.is_dir():
+            main_name=Path(LANES[role]["path"]).name
+            candidates=sorted(salvage_dir.glob("*.py"),key=lambda f:(f.name!=main_name,f.name))
+            for draft_file in candidates:
+                uncommitted_draft=draft_file.read_text(encoding="utf-8",errors="replace")[:32000]
+                uncommitted_draft_file=draft_file.name
+                break
     cases=[]
     if output is not None:
         byid={r["id"]:r for r in rows}
@@ -264,9 +470,10 @@ def summarize_role_note(record, commit_message, role, rows, output, workspace=No
                         break
     note={"round":record["index"],"role":role,"decision":record["decision"],
           "tried":tried,"cases":cases,"intercepted":record.get("intercepted",[])[:2],
-          "uncommitted":uncommitted}
+          "uncommitted":uncommitted,"target_ids":list(target_ids)}
     if uncommitted_draft:
         note["uncommitted_draft"]=uncommitted_draft
+        note["uncommitted_draft_file"]=uncommitted_draft_file or Path(LANES[role]["path"]).name
     return note
 
 
@@ -285,8 +492,9 @@ def format_lane_board(role, notes):
         if note.get("uncommitted"):
             lines.append(f"- 未提交残留提醒：{', '.join(note['uncommitted'])}（请先保底 git commit，切勿在未提交状态下耗尽轮次）")
         if note is items[-1] and note.get("uncommitted_draft"):
-            lines.append("- 上次未提交代码草稿（可直接复用修补并串联 self_check.py && git commit 提交）：\n```python\n"
-                         + note["uncommitted_draft"].rstrip() + "\n```")
+            draft_name=note.get("uncommitted_draft_file") or Path(lane["path"]).name
+            lines.append(f"- 上次未提交代码草稿（完整文件已保存在 `.local/drafts/{draft_name}`，可直接复用修补并串联 self_check.py && git commit 提交）：\n```python\n"
+                         + note["uncommitted_draft"][:4500].rstrip() + "\n```")
         for case in note.get("cases",()):
             lines.append(f"- 题目 {case.get('id')} ({case.get('kind')}): reason={case.get('reason')} | "
                          f"module={case.get('module')} | prompt={case.get('prompt','')}")
@@ -316,6 +524,12 @@ def write_lane_board(run, workspace, role, notes, *, self_check=True):
         ws_path=ws/".local"/"lane-notes"/f"{role}.md"
         ws_path.parent.mkdir(parents=True,exist_ok=True)
         ws_path.write_text(board,encoding="utf-8")
+        latest=items[-1]
+        if isinstance(latest,dict) and latest.get("uncommitted_draft"):
+            draft_name=Path(latest.get("uncommitted_draft_file") or LANES[role]["path"]).name
+            draft_path=ws/".local"/"drafts"/draft_name
+            draft_path.parent.mkdir(parents=True,exist_ok=True)
+            draft_path.write_text(latest["uncommitted_draft"],encoding="utf-8")
     return board
 
 
@@ -326,6 +540,7 @@ class Job:
     workspace: Path
     parent: str
     message: str
+    target_ids: tuple = ()
 
 
 def prepare_task(index, role, control, run, development, rows, bootstrap, previous,
@@ -340,17 +555,17 @@ def prepare_task(index, role, control, run, development, rows, bootstrap, previo
         guards=choose_guards(development.outcome,rows,role) if self_check else []
         message=bootstrap_order(parent,index,rows,self_check=self_check)
     else:
-        targets=choose_cases(development.outcome,rows,index,role)
+        targets=choose_cases(development.outcome,rows,index,role,role_note=role_note)
         guards=choose_guards(development.outcome,rows,role) if self_check else []
         message=work_order(parent,role,previous,targets,guards=guards,role_note=role_note,self_check=self_check)
     if self_check:
         write_self_check(workspace,role,targets,guards,development.outcome,rows,checkpoints)
         if not bootstrap and role_note:
             write_lane_board(run,workspace,role,role_note,self_check=self_check)
-    return Job(index,role,workspace,parent,message)
+    return Job(index,role,workspace,parent,message,tuple(item["id"] for item in targets))
 
 
-def integrate(job, task, control, run, history, development, rows, checkpoints, bootstrap):
+def integrate(job, task, control, run, history, development, rows, checkpoints, bootstrap, *, self_check=True):
     if task is None:
         return None,None
     index,role,workspace=job.index,job.role,job.workspace
@@ -363,6 +578,8 @@ def integrate(job, task, control, run, history, development, rows, checkpoints, 
     if task["result"]!="task_end":
         record["decision"]="stopped_before_candidate"
     else:
+        if salvage_candidate(workspace,job.parent,role,allowed,self_check=self_check):
+            record["salvaged"]=True
         try:
             candidate=inspect(workspace,job.parent,allowed)
             record["submitted_candidate"]=candidate["commit"]
@@ -377,7 +594,7 @@ def integrate(job, task, control, run, history, development, rows, checkpoints, 
             paths=git_bytes(workspace,"diff","--name-only","--no-renames","-z",parent,candidate["commit"])
             record.update(candidate=candidate["commit"],source=candidate["source"],changed=candidate["changed"],
                           paths=paths.decode("utf-8").rstrip("\0").split("\0"))
-            decision,regressed,output=development.decide(candidate,rows,checkpoints)
+            decision,regressed,output=development.decide(candidate,rows,checkpoints,role=role)
             if output is not None:
                 save(run/f"answers-{index:02}.json",output)
                 record.update(before_rank=rank(before),rank=rank(output))
@@ -386,7 +603,8 @@ def integrate(job, task, control, run, history, development, rows, checkpoints, 
             record.update(decision=decision,regressed=regressed)
         except (Rejected, subprocess.CalledProcessError, subprocess.TimeoutExpired, UnicodeError) as error:
             record.update(decision="invalid", detail=str(error) if isinstance(error,Rejected) else type(error).__name__)
-    record["role_note"]=summarize_role_note(record,commit_message,role,rows,output,workspace=job.workspace)
+    record["role_note"]=summarize_role_note(record,commit_message,role,rows,output,workspace=job.workspace,
+                                            target_ids=getattr(job,"target_ids",()))
     artifact=None
     if record["decision"]=="accepted":
         artifact=candidate
@@ -404,7 +622,7 @@ def candidate_task(index, dispatch, control, run, history, development, rows, ch
     job=prepare_task(index,BOOTSTRAP_ROLE,control,run,development,rows,bootstrap,previous,
                      checkpoints,self_check=self_check)
     return integrate(job,dispatch.run(job.role,job.workspace,job.message,budget),
-                     control,run,history,development,rows,checkpoints,bootstrap)
+                     control,run,history,development,rows,checkpoints,bootstrap,self_check=self_check)
 
 
 def public_deck():
@@ -469,11 +687,12 @@ def optimize(args):
         rows,checkpoints,checkpoint_sha=public_deck()
         starting_commit=git(args.source,"rev-parse","HEAD")
         self_check=getattr(args,"self_check",True)
+        passes=getattr(args,"passes",MAX_LANE_PASSES)
         save(run/"run-config.json",{"source":starting_commit,
                                   "started_at":datetime.now(timezone.utc).isoformat(),
                                   "task_stall_seconds":args.task_stall_seconds,"task_hard_seconds":args.task_hard_seconds,
-                                  "requests":args.requests,"parallel":args.parallel,"self_check":self_check,
-                                  "lanes":list(LANES),"checkpoints":checkpoint_sha})
+                                  "requests":args.requests,"parallel":args.parallel,"passes":passes,
+                                  "self_check":self_check,"lanes":list(LANES),"checkpoints":checkpoint_sha})
         control=run/"controller-git"
         b0=setup_baseline(args.source,control)
         baseline=evaluate_bundle(b0,rows,checkpoints)
@@ -514,8 +733,9 @@ def optimize(args):
         feedback=[last]
         next_index=MAX_BOOTSTRAP_TASKS+1
         lanes=list(LANES)
-        for pass_index in range(MAX_LANE_PASSES):
+        for pass_index in range(passes):
             accepted_at_start=len(snapshots)
+            dev_rank_at_start=development_rank(developer.outcome)
             remaining_lanes=schedule_lanes(lanes,role_history,developer.outcome,rows,first_pass=(pass_index==0))
             while remaining_lanes:
                 available=(args.requests-dispatch.used)//MAX_TASK_REQUESTS
@@ -530,7 +750,8 @@ def optimize(args):
                 del remaining_lanes[:size]
                 feedback=[]
                 for job,task in zip(jobs,dispatch.wave(jobs),strict=True):
-                    record,artifact=integrate(job,task,control,run,history,developer,rows,checkpoints,False)
+                    record,artifact=integrate(job,task,control,run,history,developer,rows,checkpoints,False,
+                                              self_check=self_check)
                     completed_rounds+=1
                     record_progress(dispatch,history,developer,completed_rounds,record,True)
                     feedback.append(record)
@@ -540,7 +761,8 @@ def optimize(args):
                         snapshots.append((artifact,rank(developer.outcome)))
             if remaining_lanes:
                 break
-            if len(snapshots)==accepted_at_start:
+            rank_improved_in_pass=development_rank(developer.outcome)!=dev_rank_at_start
+            if len(snapshots)==accepted_at_start or not rank_improved_in_pass:
                 stop_reason="no_acceptance_in_lane_pass"
                 break
         cap=read(ROOT/"benchmark/split-policy.json")["validation_candidate_cap"]
@@ -606,6 +828,7 @@ def main():
     opt.add_argument("--task-hard-seconds",type=int,default=DEFAULT_TASK_HARD_SECONDS)
     opt.add_argument("--requests",type=int,default=DEFAULT_REQUESTS)
     opt.add_argument("--parallel",type=int,default=DEFAULT_PARALLEL)
+    opt.add_argument("--passes",type=int,default=MAX_LANE_PASSES)
     opt.add_argument("--no-self-check",dest="self_check",action="store_false",
                      help="Disable workspace-local public self-check before candidate commits.")
     opt.add_argument("--mask-root",required=True,action="append",help="One evaluator-owned tree to confirm is masked.")
@@ -615,8 +838,8 @@ def main():
         judge.add_argument("--"+name,required=True,type=Path)
     judge.add_argument("--expected-sha256",required=True)
     args=parser.parse_args()
-    if args.mode=="optimize" and not (0<args.task_stall_seconds<=args.task_hard_seconds and args.requests>0):
-        parser.error("require positive request and task limits, with the stall limit no greater than the hard limit")
+    if args.mode=="optimize" and not (0<args.task_stall_seconds<=args.task_hard_seconds and args.requests>0 and args.passes>=1):
+        parser.error("require positive request, pass, and task limits, with the stall limit no greater than the hard limit")
     if args.mode=="optimize" and not 1<=args.parallel<=len(LANES):
         parser.error("parallel must fit the development roster")
     return {"optimize":optimize,"evaluate":evaluate,"recover":recover,"observe":observe}[args.mode](args)

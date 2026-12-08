@@ -247,6 +247,185 @@ def lane_blackboard_and_scheduling():
     assert scheduled[0]=="knowledge"
     assert scheduled.index("reasoning")<scheduled.index("answer_routing")
 
+    pick_fresh=controller.choose_cases(
+        synth_outcome,
+        synth_deck,
+        0,
+        "answer_routing",
+        role_note=[{"target_ids":["life-o1","write-p1"]}],
+    )
+    assert [c["id"] for c in pick_fresh]==["life-o2","write-p2"]
+
+    synth_with_rev=synth_deck+[
+        {"id":"rev-o1","skill":"revision","kind":"single","metric":"objective","turns":2,
+         "history":["先说A","收到"],"prompt":"改为B","label":label("B","A")}
+    ]
+    synth_out_rev={
+        "rows":synth_outcome["rows"]+[{"id":"rev-o1","pass":False,"reason":"wrong"}],
+        "answers":synth_outcome["answers"]+["答"],
+    }
+    scheduled_mem=controller.schedule_lanes(
+        all_lanes,
+        {"dialogue_state":[{"round":3,"role":"dialogue_state","decision":"accepted","uncommitted":[]}]},
+        synth_out_rev,
+        synth_with_rev,
+    )
+    assert scheduled_mem[-1]=="dialogue_state"
+
+
+def salvage_and_memory_and_fault_isolation(root):
+    seed=root/"salvage-seed"
+    seed.mkdir()
+    subprocess.run(["git","init","-q","-b","main","--object-format=sha256",str(seed)],check=True)
+    git(seed,"config","user.name","RSI Preflight")
+    git(seed,"config","user.email","preflight@local.invalid")
+    (seed/"AGENTS.md").write_text("挽救与容错预检\n",encoding="utf-8")
+    git(seed,"add","AGENTS.md")
+    git(seed,"commit","-m","挽救与容错起点")
+    starting_commit=git(seed,"rev-parse","HEAD")
+    control=root/"salvage-control"
+    b0=controller.setup_baseline(seed,control)
+    rows=deck("salvage-deck")
+    base_outcome=evaluate_bundle(b0,rows)
+    dev=Development(b0,base_outcome,{b0["source"]})
+    run_dir=root/"salvage-run"
+    run_dir.mkdir()
+    history=PublicHistory(run_dir/"public-git","salvage-check",seed,starting_commit,control)
+    history.baseline(b0,base_outcome)
+
+    # 1) Fault isolation in starter_bot.py & module_error in self_check.py
+    job1=controller.prepare_task(1,"followup",control,run_dir,dev,rows,False,[])
+    ws1=job1.workspace
+    (ws1/"bot/followup.py").write_text(
+        'def answer(history, memory):\n'
+        '    if len(history)==1:\n'
+        '        return float("毛")\n'
+        '    return "山河" if "山河" in history[0] else "云海"\n',
+        encoding="utf-8",
+    )
+    (ws1/"bot/knowledge.py").write_text(
+        'def answer(history, memory):\n'
+        '    if len(history)==1:\n'
+        '        return "保留"\n'
+        '    return None\n',
+        encoding="utf-8",
+    )
+    chk1=subprocess.run([sys.executable,"-B",str(ws1/".local/self_check.py")],
+                        capture_output=True,text=True,timeout=15)
+    chk1_data=json.loads(chk1.stdout)
+    assert chk1.returncode==0 and chk1_data["ok"] is True
+    (ws1/"bot/followup.py").write_text(
+        'def _notice(text):\n'
+        '    return "山河"\n\n'
+        'def answer(history, memory):\n'
+        '    return float("毛")\n',
+        encoding="utf-8",
+    )
+    chk1_err=subprocess.run([sys.executable,"-B",str(ws1/".local/self_check.py")],
+                            capture_output=True,text=True,timeout=15)
+    chk1_err_data=json.loads(chk1_err.stdout)
+    assert chk1_err.returncode==1 and chk1_err_data["ok"] is False
+    assert any("ValueError" in item.get("module_error","") for item in chk1_err_data["targets"])
+    assert any(item.get("missing_must") for item in chk1_err_data["targets"])
+    assert chk1_err_data.get("uncalled_helpers")==["_notice"]
+    assert "_notice" in chk1_err_data["next_step"]
+
+    # 2) Salvage uncommitted candidate in integrate()
+    job2=controller.prepare_task(2,"knowledge",control,run_dir,dev,rows,False,[])
+    ws2=job2.workspace
+    (ws2/"bot/knowledge.py").write_text(
+        'def answer(history, memory):\n'
+        '    if len(history)==1:\n'
+        '        return "保留"\n'
+        '    if history[0].startswith("第0组"):\n'
+        '        return "山河" if "山河" in history[0] else "云海"\n'
+        '    return None\n',
+        encoding="utf-8",
+    )
+    rec2,art2=controller.integrate(job2,{"result":"task_end","requests":8,"seconds":1.0},
+                                   control,run_dir,history,dev,rows,[],False)
+    assert rec2["decision"]=="accepted" and rec2.get("salvaged") is True and art2 is not None
+    assert rank(dev.outcome)==(1,1)
+
+    # Verify full passed guards in write_self_check (all 3 passed rows must be in cases.json["guards"])
+    job3=controller.prepare_task(3,"dialogue_state",control,run_dir,dev,rows,False,[rec2])
+    ws3=job3.workspace
+    cases3=read(ws3/".local/cases.json")
+    assert len(cases3["guards"])==3
+
+    # 3) Dialogue state (bot/memory.py) zero-regression + memory_active acceptance & anti-spin
+    (ws3/"bot/memory.py").write_text(
+        'def observe(history):\n'
+        '    return {"topic": "revision", "facts": {"turn_count": len(history)}}\n',
+        encoding="utf-8",
+    )
+    rec3,art3=controller.integrate(job3,{"result":"task_end","requests":8,"seconds":1.0},
+                                   control,run_dir,history,dev,rows,[],False)
+    assert rec3["decision"]=="accepted" and rec3.get("salvaged") is True and art3 is not None
+    assert "bot/memory.py" in dev.bundle["files"]
+
+    # Second dialogue_state candidate at the exact same rank must be rejected as no_improvement (anti-spin)
+    job4=controller.prepare_task(4,"dialogue_state",control,run_dir,dev,rows,False,[rec3])
+    ws4=job4.workspace
+    (ws4/"bot/memory.py").write_text(
+        'def observe(history):\n'
+        '    return {"topic": "revision_v2", "facts": {"count": len(history)}}\n',
+        encoding="utf-8",
+    )
+    rec4,art4=controller.integrate(job4,{"result":"task_end","requests":8,"seconds":1.0},
+                                   control,run_dir,history,dev,rows,[],False)
+    assert rec4["decision"]=="no_improvement" and art4 is None
+
+    # 4) Salvage multi-commit + staged dirty broken working tree (revert staged+dirty to valid HEAD & backup draft)
+    job5=controller.prepare_task(5,"followup",control,run_dir,dev,rows,False,[rec4])
+    ws5=job5.workspace
+    (ws5/"bot/followup.py").write_text(
+        'def answer(history, memory):\n'
+        '    if len(history)>1 and history[0].startswith("第1组"):\n'
+        '        return "山河" if "山河" in history[0] else "云海"\n'
+        '    return None\n',
+        encoding="utf-8",
+    )
+    git(ws5,"add","--","bot/followup.py")
+    git(ws5,"commit","-m","中间提交1")
+    (ws5/"bot/followup.py").write_text(
+        'def answer(history, memory):\n'
+        '    if len(history)>1 and not history[0].startswith("第0组"):\n'
+        '        return "山河" if "山河" in history[0] else "云海"\n'
+        '    return None\n',
+        encoding="utf-8",
+    )
+    git(ws5,"add","--","bot/followup.py")
+    git(ws5,"commit","-m","中间提交2")
+    # Now corrupt working tree with uncommitted syntax error and stage a broken file after valid commit
+    (ws5/"bot/followup.py").write_text("def answer(history, memory):\n    return (\n",encoding="utf-8")
+    (ws5/"bot/bad_staged.py").write_text("raise RuntimeError('bad')\n",encoding="utf-8")
+    git(ws5,"add","--","bot/bad_staged.py")
+    rec5,art5=controller.integrate(job5,{"result":"task_end","requests":8,"seconds":1.0},
+                                   control,run_dir,history,dev,rows,[],False)
+    assert rec5["decision"]=="accepted" and rec5.get("salvaged") is True and art5 is not None
+    assert rank(dev.outcome)==(3,1)
+    assert (ws5/".local/drafts/followup.py").is_file()
+    job6=controller.prepare_task(6,"followup",control,run_dir,dev,rows,False,[rec5],
+                                 role_note=[rec5["role_note"]])
+    assert (job6.workspace/".local/drafts/followup.py").is_file()
+    assert ".local/drafts/followup.py" in job6.message
+    assert "严禁跨席读取其他席位的 bot/*.py 文件" in job6.message
+
+    # Verify frozen_handoff prefers later snapshot on tied (pair, single) rank (e.g. after memory.py / content_proxy)
+    fh=frozen_handoff(b0,art2,[(art2,(1,1)),(art3,(1,1))],True,3)
+    assert fh["handoff"]["candidates"][0]["commit"]==art3["commit"]
+
+    # 5) Verify report_run salvaged_rounds and --passes in launch_wsl
+    rep=report_run.summarize_run(run_dir)
+    assert rep["salvaged_rounds"]==4
+    assert "轮末自动挽救轮数 (`salvaged_rounds`)" in report_run.render_run_markdown(rep)
+    args_pass=SimpleNamespace(optimizer="fake-opt",source=root,dev_api="fake",token_file=root,
+                              task_stall_seconds=5,task_hard_seconds=10,requests=64,parallel=1,passes=5)
+    with patch.object(launcher,"as_user",side_effect=subprocess.CalledProcessError(2,"optimize")) as cmd_mock:
+        assert launcher.run_pipeline(args_pass,root/"opt-pass",root/"eval-pass",root)==2
+    assert "--passes" in cmd_mock.call_args.args and 5 in cmd_mock.call_args.args
+
 
 def arbiter_and_lane_subdir(root):
     seed=root/"subdir-seed"
@@ -650,6 +829,7 @@ def run(root, emit=None, emit_public_history=None):
     bootstrap_work_orders()
     lane_blackboard_and_scheduling()
     arbiter_and_lane_subdir(root)
+    salvage_and_memory_and_fault_isolation(root)
     publication=replay_controller(root,emit_public_history)
     repo=root/"git"
     repo.mkdir()
@@ -737,6 +917,7 @@ def run(root, emit=None, emit_public_history=None):
         "lane_blackboard_and_three_step_loop_verified": True,
         "arbiter_and_lane_subdir_verified": True,
         "repro_env_and_static_report_verified": True,
+        "salvage_and_memory_and_fault_isolation_verified": True,
         "public_history_scope_verified": True,
         "detached_tag_preflight_verified": True,
         "validation_probe_regression_rejected": True,

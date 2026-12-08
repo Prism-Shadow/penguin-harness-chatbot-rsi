@@ -81,6 +81,7 @@ def summarize_run(run_dir):
             "no_improvement": 0,
             "invalid_or_stopped": 0,
             "uncommitted": 0,
+            "salvaged": 0,
             "intercepted": 0,
             "requests": 0,
             "seconds": 0.0,
@@ -93,6 +94,7 @@ def summarize_run(run_dir):
         decision = record["decision"]
         valid = decision not in {"invalid", "stopped_before_candidate"}
         accepted = decision == "accepted"
+        salvaged = bool(record.get("salvaged", False))
         regressed = list(record.get("regressed") or ())
         intercepted = list(record.get("intercepted") or ())
         uncommitted = _detect_uncommitted(run_dir, record, valid)
@@ -134,6 +136,7 @@ def summarize_run(run_dir):
             "decision": decision,
             "valid": valid,
             "accepted": accepted,
+            "salvaged": salvaged,
             "rank": round_rank,
             "retained_rank": list(current_rank) if current_rank else None,
             "requests": requests,
@@ -154,6 +157,7 @@ def summarize_run(run_dir):
             "no_improvement": 0,
             "invalid_or_stopped": 0,
             "uncommitted": 0,
+            "salvaged": 0,
             "intercepted": 0,
             "requests": 0,
             "seconds": 0.0,
@@ -171,6 +175,8 @@ def summarize_run(run_dir):
             item["no_improvement"] += 1
         if uncommitted:
             item["uncommitted"] += 1
+        if salvaged:
+            item["salvaged"] += 1
         item["intercepted"] += len(intercepted)
         item["requests"] += requests
         item["seconds"] = round(item["seconds"] + seconds, 2)
@@ -181,6 +187,7 @@ def summarize_run(run_dir):
     protected_regressions = sum(1 for r in trajectory if r["decision"] == "regression")
     route_interceptions = sum(len(r["intercepted"]) for r in trajectory)
     uncommitted_rounds = sum(1 for r in trajectory if r["uncommitted"])
+    salvaged_rounds = sum(1 for r in trajectory if r.get("salvaged"))
     settled_requests = int(dispatch.get("used", sum(r["requests"] for r in trajectory)))
     request_cap = dispatch.get("cap", config.get("requests"))
     total_seconds = round(sum(r["seconds"] for r in trajectory), 2)
@@ -201,6 +208,7 @@ def summarize_run(run_dir):
         "protected_regressions": protected_regressions,
         "route_interceptions": route_interceptions,
         "uncommitted_rounds": uncommitted_rounds,
+        "salvaged_rounds": salvaged_rounds,
         "b0_commit": b0_artifact.get("commit") or (handoff["handoff"]["b0"]["commit"] if handoff else None),
         "b0_rank": b0_rank,
         "final_rank": current_rank,
@@ -234,6 +242,7 @@ def render_run_markdown(summary):
         f"| 保护题退步轮数 (`protected_regressions`) | {summary['protected_regressions']} |",
         f"| 跨席抢答总次数 (`route_interceptions`) | {summary['route_interceptions']} |",
         f"| 未提交文件残留轮数 (`uncommitted_rounds`) | {summary['uncommitted_rounds']} |",
+        f"| 轮末自动挽救轮数 (`salvaged_rounds`) | {summary.get('salvaged_rounds', 0)} |",
         f"| 起点 B0 公开得分 | {_format_score(summary.get('b0_rank'), denoms)} |",
         f"| 保留版最终公开得分 | {_format_score(summary.get('final_rank'), denoms)} |",
         "",
@@ -246,6 +255,8 @@ def render_run_markdown(summary):
     ]
     for row in summary["trajectory"]:
         details = [row["note"]]
+        if row.get("salvaged"):
+            details.append("自动挽救提交")
         if row["regressed"]:
             details.append(f"退步: {', '.join(row['regressed'][:2])}")
         if row["intercepted"]:
@@ -309,6 +320,7 @@ def summarize_comparison(compare_dir):
             "protected_regressions": meta.get("protected_regressions", run_summary["protected_regressions"] if run_summary else 0),
             "route_interceptions": run_summary["route_interceptions"] if run_summary else 0,
             "uncommitted_rounds": run_summary["uncommitted_rounds"] if run_summary else 0,
+            "salvaged_rounds": run_summary.get("salvaged_rounds", 0) if run_summary else 0,
             "development_rank": list(meta.get("development_rank") or (run_summary["final_rank"] if run_summary else None) or ()),
             "holdout": meta.get("holdout"),
             "run_summary": run_summary,

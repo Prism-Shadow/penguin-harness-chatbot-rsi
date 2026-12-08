@@ -4,8 +4,8 @@ PenguinHarness 调度 DeepSeek-flash，从只会给兜底答复的 B0 起步，�
 
 ## 从哪一步开始
 
-1. **复刻调度链路。** 在 Linux 或 WSL 安装 Python 3.10+、Git 和 Bubblewrap，可先运行 `python3 -B controller/setup_repro_env.py` 一键核验本地环境与公开题卷 SHA-256。再运行 `python3 -B controller/preflight_chain.py --out /tmp/rsi-preflight.json`，无模型调用即可完整核验候选交接、三步闭环工单、提交前公开自测、跨轮席位黑板 `.local/lane-notes/<role>.md`、专属子目录 `bot/lanes/<role>/`、可选置信度仲裁、跨席抢答记录、并行合入、静态汇总报告及独立开卷门槛。
-2. **从零派出自己的 Agent。** 按[公开复刻指南](docs/公开复刻指南.md)启动 PenguinHarness、登记开发席、复验权限，运行公开开发模式或 `compare_dispatch.py` 对照实验（支持 `--mode parallel` 并发对照与 `--mode self-check` 提交前公开自测对照）。公开卷和评分器随仓库交付，足以复刻 B0、B1 和开发迭代过程。
+1. **复刻调度链路。** 在 Linux 或 WSL 安装 Python 3.10+、Git 和 Bubblewrap，可先运行 `python3 -B controller/setup_repro_env.py` 一键核验本地环境与公开题卷 SHA-256。再运行 `python3 -B controller/preflight_chain.py --out /tmp/rsi-preflight.json`，无模型调用即可完整核验候选交接、三步闭环工单、全量已过保护题提交前公开自测（含 `missing_must`、`module_error`、`uncalled_helpers`、`memory_active` 四维诊断）、轮末自动自测挽救（`salvage_candidate`）、单模块运行时异常隔离、对话状态席零退步破冰合入、跨轮席位黑板 `.local/lane-notes/<role>.md` 与完整未提交草稿 `.local/drafts/<module>.py`、专属子目录 `bot/lanes/<role>/`、可选置信度仲裁、跨席抢答记录、并行合入、静态汇总报告及独立开卷门槛。
+2. **从零派出自己的 Agent。** 按[公开复刻指南](docs/公开复刻指南.md)启动 PenguinHarness、登记开发席、复验权限，运行公开开发模式（可通过 `--passes` 与 `--requests` 配置多圈长程巡检）或 `compare_dispatch.py` 对照实验（支持 `--mode parallel` 并发对照与 `--mode self-check` 提交前公开自测对照）。公开卷和评分器随仓库交付，足以复刻 B0、B1 和开发迭代过程。
 3. **核对一轮与生成静态汇总报告。** 从运行目录的 `public-git` 看 Agent 的原交提交、控制器复测版本、分数及采纳决定，或运行 `python3 -B controller/report_run.py --run-dir <运行目录>`（及 `--compare-dir <对照目录>`）一键导出逐轮得分演化表（Trajectory）与各席位采纳/回退漏斗表（Lane Funnel）。正式测试题由独立评测方封存，公开开发结果只能说明程序在开发题上的表现。
 
 ## 公开实验材料

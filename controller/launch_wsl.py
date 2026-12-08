@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 
+from main import MAX_LANE_PASSES
 from penguin_tasks import DEFAULT_TASK_HARD_SECONDS, DEFAULT_TASK_STALL_SECONDS
 from roster import DEFAULT_REQUESTS, DEFAULT_PARALLEL, LANES
 from workflow import ROOT, controller_fingerprint, git, read, sha
@@ -62,12 +63,13 @@ def pinned_source(source, optimizer, tag):
 def run_pipeline(args, dev, evaluator, evaluator_home):
     entry=ROOT/"controller"/"main.py"
     extra=() if getattr(args,"self_check",True) else ("--no-self-check",)
+    passes=getattr(args,"passes",MAX_LANE_PASSES)
     try:
         as_user(args.optimizer,sys.executable,"-B",entry,"optimize","--source",args.source,
                 "--run-dir",dev,"--server",args.dev_api,"--token-file",args.token_file,
                 "--task-stall-seconds",args.task_stall_seconds,"--task-hard-seconds",args.task_hard_seconds,
-                "--requests",args.requests,"--parallel",args.parallel,"--mask-root",evaluator_home,
-                *extra,"--start-real")
+                "--requests",args.requests,"--parallel",args.parallel,"--passes",passes,
+                "--mask-root",evaluator_home,*extra,"--start-real")
     except subprocess.CalledProcessError as error:
         if error.returncode!=2:
             raise
@@ -100,6 +102,7 @@ def main():
     parser.add_argument("--task-hard-seconds",type=int,default=DEFAULT_TASK_HARD_SECONDS)
     parser.add_argument("--requests",type=int,default=DEFAULT_REQUESTS)
     parser.add_argument("--parallel",type=int,default=DEFAULT_PARALLEL)
+    parser.add_argument("--passes",type=int,default=MAX_LANE_PASSES)
     parser.add_argument("--no-self-check",dest="self_check",action="store_false",
                         help="Disable workspace-local public self-check before candidate commits.")
     parser.add_argument("--development-only",action="store_true",help="Run the public development loop without opening an independent deck.")
@@ -111,8 +114,8 @@ def main():
         parser.error("Launch as operator root using two different non-root accounts")
     if not re.fullmatch(r"[a-z][a-z0-9_-]{2,35}",args.run_id):
         parser.error("invalid run-id")
-    if not (0<args.task_stall_seconds<=args.task_hard_seconds and args.requests>0):
-        parser.error("require positive request and task limits, with the stall limit no greater than the hard limit")
+    if not (0<args.task_stall_seconds<=args.task_hard_seconds and args.requests>0 and args.passes>=1):
+        parser.error("require positive request, pass, and task limits, with the stall limit no greater than the hard limit")
     if not 1<=args.parallel<=len(LANES):
         parser.error("parallel must fit the development roster")
     receipt=read(args.preflight)
@@ -127,6 +130,7 @@ def main():
         "precommit_public_self_check_verified","role_rollback_feedback_verified",
         "matched_self_check_comparison_verified","lane_blackboard_and_three_step_loop_verified",
         "arbiter_and_lane_subdir_verified","repro_env_and_static_report_verified",
+        "salvage_and_memory_and_fault_isolation_verified",
     )):
         parser.error("Run the fake-chain preflight again for this version of the controller")
     owned_dir(args.optimizer,args.optimizer_root)
@@ -162,7 +166,7 @@ def main():
     if args.check_only:
         print(json.dumps({"source":starting_commit,"tag":args.source_tag,
                           "sealed_permissions_and_hashes_checked":0 if args.development_only else 4,
-                          "run_id":args.run_id,"parallel":args.parallel,"started":False}))
+                          "run_id":args.run_id,"parallel":args.parallel,"passes":args.passes,"started":False}))
         return 0
     return run_pipeline(args,dev,evaluator,evaluator_home)
 
