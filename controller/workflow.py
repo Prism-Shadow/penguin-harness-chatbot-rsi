@@ -270,10 +270,12 @@ def frozen_handoff(b0, b1, snapshots, stopped, cap):
     return {"handoff": payload, "sha256": sha(payload)}
 
 
-def read_deck(root, split, expected):
-    path = root / (split+".json")
-    if digest(path) != expected[split]["dataset_sha256"]:
-        raise ValueError(f"sealed {split} fingerprint changed")
+def read_deck(root, split, expected, *, robustness=False):
+    name = split+"-robustness" if robustness else split
+    key = "robustness_sha256" if robustness else "dataset_sha256"
+    path = root / (name+".json")
+    if digest(path) != expected[split][key]:
+        raise ValueError(f"sealed {name} fingerprint changed")
     return read(path)
 
 
@@ -290,6 +292,8 @@ def independent_evaluation(envelope, trusted_hash, expected, source, result, pol
     # A new invocation cannot re-open this run, even if the process dies during scoring.
     save(result / "validation-started.json", {"sha256": trusted_hash}, once=True)
     validation = read_deck(source, "validation", expected)
+    if supplied_robustness:
+        validation += read_deck(source, "validation", expected, robustness=True)
     baseline = evaluate_bundle(b1, validation)
     kept = []
     validation_scores = {b1["commit"]: baseline["stats"]}
@@ -306,12 +310,7 @@ def independent_evaluation(envelope, trusted_hash, expected, source, result, pol
     save(result / "final-lock.json", {"commit": final["commit"], "source": final["source"]}, once=True)
     save(result / "test-started.json", {"source": final["source"]}, once=True)
     testing = read_deck(source, "test", expected)
-    probes = []
-    if supplied_robustness:
-        path = source / "test-robustness.json"
-        if digest(path) != expected["test"]["robustness_sha256"]:
-            raise ValueError("test probe fingerprint changed")
-        probes = read(path)
+    probes = read_deck(source, "test", expected, robustness=True) if supplied_robustness else []
     board = {}
     for name, bundle in (("B0", b0), ("B1", b1), ("final", final)):
         scorecard = evaluate_bundle(bundle, testing + probes)

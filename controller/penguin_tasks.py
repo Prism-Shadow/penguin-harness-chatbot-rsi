@@ -74,6 +74,7 @@ class Dispatch:
             "approvalMode":"allow-all","sandbox":{"mode":"workspace-write","network":"none"},
         })["session"]["sessionId"]
         self.routes.append(route)
+        self.flush("session_created",{"session":route,"reserved":turns})
         sandbox=self.state(route)["sandbox"]
         if (sandbox["mode"],sandbox["network"])!=("workspace-write","none") or not (
             "penguin-bwrap" in sandbox.get("backendsInUse",[]) and sandbox.get("confinementSupported")
