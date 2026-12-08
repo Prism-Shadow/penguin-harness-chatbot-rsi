@@ -1,11 +1,12 @@
 """Command-line loop for from-scratch development and sealed evaluation."""
 import argparse
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import subprocess
 import sys
 
-from penguin_tasks import Dispatch
+from penguin_tasks import DEFAULT_TASK_HARD_SECONDS, DEFAULT_TASK_STALL_SECONDS, Dispatch
 from public_history import PublicHistory
 from workflow import (ROOT, CAPABILITY_PATHS, Development, Rejected, clone_local, digest, evaluate_bundle,
                       export, frozen_handoff, git, git_bytes, independent_evaluation, inspect, lock, rank,
@@ -114,6 +115,43 @@ def public_deck():
     return rows,read(path),digest(path)
 
 
+def record_progress(dispatch, history, development, completed_rounds, last_round, b1_formed):
+    stats=development.outcome["stats"]
+    dispatch.progress={
+        "completed_rounds":completed_rounds,
+        "last_round":None if last_round is None else last_round["index"],
+        "last_decision":None if last_round is None else last_round["decision"],
+        "last_task_result":None if last_round is None else last_round["task"]["result"],
+        "b1_formed":b1_formed,
+        "retained_source_commit":development.bundle["commit"],
+        "published_commit":git(history.directory,"rev-parse","HEAD"),
+        "public_objective_first_turn":stats["single"].get("objective",{"passed":0,"total":0}),
+        "public_strict_pairs":stats["multi"].get("strict_pair",{"passed":0,"total":0}),
+    }
+    dispatch.flush("between_tasks")
+
+
+def observation(ledger):
+    pending=ledger["pending"]
+    return {"state":ledger["state"],"stop_reason":ledger.get("stop_reason"),
+            "settled_requests":ledger["used"],"request_cap":ledger["cap"],
+            "settled_requests_complete":all(task.get("request_count_complete",True) for task in ledger["tasks"]),
+            "pending_reservation":pending["reserved"] if pending else 0,
+            "published_progress":ledger.get("progress")}
+
+
+def observe(args):
+    snapshot={"run_id":args.run_dir.name,"observed_at":datetime.now(timezone.utc).isoformat()}
+    try:
+        config=read(args.run_dir/"run-config.json")
+        snapshot["started_at"]=config.get("started_at")
+        snapshot.update(observation(read(args.run_dir/"dispatch.json")))
+    except FileNotFoundError:
+        snapshot["state"]="initializing" if args.run_dir.is_dir() else "not_started"
+    print(json.dumps(snapshot,ensure_ascii=False))
+    return 0
+
+
 def optimize(args):
     if not args.start_real:
         raise SystemExit("Formal optimization requires --start-real")
@@ -123,7 +161,9 @@ def optimize(args):
         rows,checkpoints,checkpoint_sha=public_deck()
         starting_commit=git(args.source,"rev-parse","HEAD")
         save(run/"run-config.json",{"source":starting_commit,
-                                  "seconds":args.seconds,"requests":args.requests,"checkpoints":checkpoint_sha})
+                                  "started_at":datetime.now(timezone.utc).isoformat(),
+                                  "task_stall_seconds":args.task_stall_seconds,"task_hard_seconds":args.task_hard_seconds,
+                                  "requests":args.requests,"checkpoints":checkpoint_sha})
         control=run/"controller-git"
         b0=setup_baseline(args.source,control)
         baseline=evaluate_bundle(b0,rows,checkpoints)
@@ -132,30 +172,41 @@ def optimize(args):
         history=PublicHistory(run/"public-git",run.name,args.source,starting_commit,control)
         history.baseline(b0,baseline)
         developer=Development(b0,baseline,{b0["source"]})
-        dispatch=Dispatch(args.server,args.token_file,args.project,run/"dispatch.json",args.seconds,args.requests)
+        dispatch=Dispatch(args.server,args.token_file,args.project,run/"dispatch.json",
+                          args.task_stall_seconds,args.task_hard_seconds,args.requests)
+        completed_rounds=0
+        record_progress(dispatch,history,developer,completed_rounds,None,False)
         dispatch.verify_masks(("/mnt","/run/WSL",*args.mask_root))
         b1=None
+        stop_reason="bootstrap_attempt_limit"
         last={"rank":rank(baseline)}
         for i in range(1,MAX_BOOTSTRAP_TASKS+1):
             record,artifact=candidate_task(i,dispatch,control,run,history,developer,rows,checkpoints,True,last,
                                            MAX_BOOTSTRAP_REQUESTS-dispatch.used)
             if not record:
+                stop_reason="request_reservation_unavailable"
                 break
+            completed_rounds+=1
+            record_progress(dispatch,history,developer,completed_rounds,record,artifact is not None)
             last=record
             if artifact:
                 b1=artifact
                 break
         if not b1:
-            dispatch.flush("b1_not_formed")
+            dispatch.flush("b1_not_formed",stop_reason=stop_reason)
             print("No B1 crossed the public threshold within the bootstrap budget.")
             return 2
         snapshots=[]
         no_improvement=0
+        stop_reason="candidate_attempt_limit"
         for i in range(MAX_BOOTSTRAP_TASKS+1,MAX_BOOTSTRAP_TASKS+MAX_CANDIDATES+1):
             remaining=args.requests-dispatch.used
             record,artifact=candidate_task(i,dispatch,control,run,history,developer,rows,checkpoints,False,last,remaining)
             if not record:
+                stop_reason="request_reservation_unavailable"
                 break
+            completed_rounds+=1
+            record_progress(dispatch,history,developer,completed_rounds,record,True)
             last=record
             if artifact:
                 snapshots.append((artifact,rank(developer.outcome)))
@@ -163,13 +214,18 @@ def optimize(args):
             else:
                 no_improvement+=1
                 if no_improvement>=2:
+                    stop_reason="two_rounds_without_acceptance"
                     break
         cap=read(ROOT/"benchmark/split-policy.json")["validation_candidate_cap"]
-        envelope=frozen_handoff(b0,b1,snapshots,dispatch.all_idle(),cap)
+        try:
+            envelope=frozen_handoff(b0,b1,snapshots,dispatch.all_idle(),cap)
+        except (Exception,SystemExit):
+            dispatch.flush("halted_before_handoff",stop_reason="idle_unconfirmed")
+            raise
         save(run/"handoff.json",envelope,once=True)
-        dispatch.flush("frozen")
+        dispatch.flush("frozen",stop_reason=stop_reason)
         print(json.dumps({"handoff_sha256":envelope["sha256"],"candidates":len(envelope["handoff"]["candidates"]),
-                          "model_requests":dispatch.used},ensure_ascii=False))
+                          "model_requests":dispatch.used,"stop_reason":stop_reason},ensure_ascii=False))
         return 0
 
 
@@ -208,13 +264,16 @@ def main():
     opt=subs.add_parser("optimize")
     judge=subs.add_parser("evaluate")
     cleanup=subs.add_parser("recover")
+    viewer=subs.add_parser("observe")
+    viewer.add_argument("--run-dir",required=True,type=Path)
     for cli in (opt,cleanup):
         cli.add_argument("--run-dir",required=True,type=Path)
         cli.add_argument("--server",required=True)
         cli.add_argument("--token-file",required=True,type=Path)
     opt.add_argument("--source",required=True,type=Path)
     opt.add_argument("--project",default="chatbot_rsi_scratch_dev")
-    opt.add_argument("--seconds",type=int,default=3000)
+    opt.add_argument("--task-stall-seconds",type=int,default=DEFAULT_TASK_STALL_SECONDS)
+    opt.add_argument("--task-hard-seconds",type=int,default=DEFAULT_TASK_HARD_SECONDS)
     opt.add_argument("--requests",type=int,default=64)
     opt.add_argument("--mask-root",required=True,action="append",help="One evaluator-owned tree to confirm is masked.")
     for cli in (opt,judge):
@@ -223,9 +282,9 @@ def main():
         judge.add_argument("--"+name,required=True,type=Path)
     judge.add_argument("--expected-sha256",required=True)
     args=parser.parse_args()
-    if args.mode=="optimize" and (args.seconds<=0 or args.requests<=0):
-        parser.error("budgets must be positive")
-    return {"optimize":optimize,"evaluate":evaluate,"recover":recover}[args.mode](args)
+    if args.mode=="optimize" and not (0<args.task_stall_seconds<=args.task_hard_seconds and args.requests>0):
+        parser.error("require positive request and task limits, with the stall limit no greater than the hard limit")
+    return {"optimize":optimize,"evaluate":evaluate,"recover":recover,"observe":observe}[args.mode](args)
 
 
 if __name__=="__main__":

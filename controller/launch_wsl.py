@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 
+from penguin_tasks import DEFAULT_TASK_HARD_SECONDS, DEFAULT_TASK_STALL_SECONDS
 from workflow import ROOT, controller_fingerprint, git, read, sha
 
 
@@ -62,7 +63,8 @@ def run_pipeline(args, dev, evaluator, evaluator_home):
     try:
         as_user(args.optimizer,sys.executable,"-B",entry,"optimize","--source",args.source,
                 "--run-dir",dev,"--server",args.dev_api,"--token-file",args.token_file,
-                "--seconds",args.seconds,"--requests",args.requests,"--mask-root",evaluator_home,"--start-real")
+                "--task-stall-seconds",args.task_stall_seconds,"--task-hard-seconds",args.task_hard_seconds,
+                "--requests",args.requests,"--mask-root",evaluator_home,"--start-real")
     except subprocess.CalledProcessError as error:
         if error.returncode!=2:
             raise
@@ -89,7 +91,8 @@ def main():
     parser.add_argument("--sealed",required=True,type=Path)
     parser.add_argument("--preflight",required=True,type=Path)
     parser.add_argument("--source-tag",help="Require both checkouts to point at this local tag.")
-    parser.add_argument("--seconds",type=int,default=3000)
+    parser.add_argument("--task-stall-seconds",type=int,default=DEFAULT_TASK_STALL_SECONDS)
+    parser.add_argument("--task-hard-seconds",type=int,default=DEFAULT_TASK_HARD_SECONDS)
     parser.add_argument("--requests",type=int,default=64)
     mode=parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--start-real",action="store_true")
@@ -99,14 +102,15 @@ def main():
         parser.error("Launch as operator root using two different non-root accounts")
     if not re.fullmatch(r"[a-z][a-z0-9_-]{2,35}",args.run_id):
         parser.error("invalid run-id")
-    if min(args.seconds,args.requests)<1:
-        parser.error("budgets must be positive")
+    if not (0<args.task_stall_seconds<=args.task_hard_seconds and args.requests>0):
+        parser.error("require positive request and task limits, with the stall limit no greater than the hard limit")
     receipt=read(args.preflight)
     if receipt.get("controller_sha256")!=controller_fingerprint() or not all(receipt.get(field) is True for field in (
         "coordinator_git_fetch_merge_and_freeze","protected_regression_rejected","test_reopen_rejected",
         "abort_failure_stopped_and_ledger_persisted","public_history_scope_verified",
         "detached_tag_preflight_verified","validation_probe_regression_rejected",
         "created_session_recoverable","no_b1_stops_before_evaluation",
+        "task_watchdogs_and_reservation_verified","read_only_observation_verified",
     )):
         parser.error("Run the fake-chain preflight again for this version of the controller")
     owned_dir(args.optimizer,args.optimizer_root)
