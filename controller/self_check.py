@@ -1,49 +1,131 @@
 """Workspace-local public self-check run before an Agent commits a candidate."""
+import ast
 from importlib import import_module
 from importlib.util import find_spec
 import json
 from pathlib import Path
 import sys
+from types import MappingProxyType
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ROOT / "bot"))
 
-from bot import Bot
+from bot import Bot, _unpack
 from rule_score import grade, read
+
+
+def _is_memory_active(obs):
+    if not isinstance(obs, dict):
+        return False
+    if bool(obs.get("topic")):
+        return True
+    facts = obs.get("facts")
+    if isinstance(facts, dict) and any(bool(v) for v in facts.values()):
+        return True
+    return any(k not in {"turns", "topic", "facts"} and bool(v) for k, v in obs.items())
+
+
+def _probe_module_error(role, history):
+    if not role or role == "dialogue_state" or find_spec(role) is None:
+        return None
+    turns = tuple(history)
+    memory = {"turns": turns, "topic": None, "facts": {}}
+    if find_spec("memory") is not None:
+        try:
+            observed = import_module("memory").observe(turns)
+        except Exception:
+            observed = None
+        if isinstance(observed, dict):
+            memory.update(observed)
+    memory["turns"] = turns
+    view = MappingProxyType(memory)
+    try:
+        _unpack(import_module(role).answer(turns, view))
+    except Exception as exc:
+        return f"{type(exc).__name__}: {exc}"
+    return None
+
+
+def _find_uncalled_helpers(role):
+    if not role:
+        return []
+    filename = "memory.py" if role == "dialogue_state" else f"{role}.py"
+    mod_path = ROOT / "bot" / filename
+    if not mod_path.is_file():
+        return []
+    try:
+        tree = ast.parse(mod_path.read_text(encoding="utf-8", errors="replace"))
+    except SyntaxError:
+        return []
+    defined = []
+    referenced = set()
+    for stmt in tree.body:
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if stmt.name not in {"answer", "observe"}:
+                defined.append(stmt.name)
+            for sub in ast.walk(stmt):
+                if isinstance(sub, ast.Name) and sub.id != stmt.name:
+                    referenced.add(sub.id)
+        else:
+            for sub in ast.walk(stmt):
+                if isinstance(sub, ast.Name):
+                    referenced.add(sub.id)
+    return [name for name in defined if name not in referenced]
 
 
 def run_dialogue(history):
     bot = Bot()
     reply = bot.reply(list(history))
     module = getattr(bot, "last_module", "bot")
+    last_error = getattr(bot, "last_error", None)
     if not isinstance(reply, str) or len(reply) > 1500:
-        return reply, module, False, "empty_or_excessive"
-    return reply, module, True, None
+        return reply, module, False, "empty_or_excessive", last_error
+    return reply, module, True, None, last_error
 
 
 def main():
     spec = read(HERE / "cases.json")
     role = spec.get("role")
     memory_ok = True
+    memory_active = False
+    memory_error = None
     if role == "dialogue_state" or find_spec("memory") is not None:
         if find_spec("memory") is None:
             memory_ok = False
         else:
-            mem_mod = import_module("memory")
-            for case in (*spec.get("targets", ()), *spec.get("guards", ())):
-                observed = mem_mod.observe(tuple(case["history"] + [case["prompt"]]))
-                if not isinstance(observed, dict):
-                    memory_ok = False
-                    break
+            try:
+                mem_mod = import_module("memory")
+            except Exception as exc:
+                mem_mod = None
+                memory_ok = False
+                memory_error = f"{type(exc).__name__}: {exc}"
+            if mem_mod is not None:
+                for case in (*spec.get("targets", ()), *spec.get("guards", ())):
+                    try:
+                        observed = mem_mod.observe(tuple(case["history"] + [case["prompt"]]))
+                    except Exception as exc:
+                        memory_ok = False
+                        memory_error = f"{type(exc).__name__}: {exc}"
+                        break
+                    if not isinstance(observed, dict):
+                        memory_ok = False
+                        break
+                    if _is_memory_active(observed):
+                        memory_active = True
     regressed, intercepted, targets = [], [], []
+    guard_errors = []
     for case in spec.get("guards", ()):
-        reply, module, valid, err = run_dialogue(case["history"] + [case["prompt"]])
+        reply, module, valid, err, last_err = run_dialogue(case["history"] + [case["prompt"]])
+        if last_err:
+            guard_errors.append({"id": case["id"], "module_error": last_err})
         passed, reason = grade(case, reply) if valid else (False, err)
         if not passed:
             item = {"id": case["id"], "reason": reason, "module": module,
                     "before_module": case.get("module"), "reply": str(reply)[:160]}
+            if last_err:
+                item["module_error"] = last_err
             regressed.append(item)
             if module not in {None, "fallback", "bot", case.get("module")}:
                 intercepted.append(item)
@@ -67,17 +149,42 @@ def main():
                 passed, reason = grade(probe, reply)
             if not passed:
                 regressed.append({"id": key, "reason": reason, "reply": str(reply)[:160]})
+    has_target_error = False
     for case in spec.get("targets", ()):
-        reply, module, valid, err = run_dialogue(case["history"] + [case["prompt"]])
+        dialogue = case["history"] + [case["prompt"]]
+        reply, module, valid, err, last_err = run_dialogue(dialogue)
         passed, reason = grade(case, reply) if valid else (False, err)
-        targets.append({"id": case["id"], "pass": passed, "reason": reason,
-                        "module": module, "reply": str(reply)[:160]})
+        entry = {"id": case["id"], "pass": passed, "reason": reason,
+                 "module": module, "reply": str(reply)[:160]}
+        if not passed and isinstance(reply, str):
+            label = case.get("label") or {}
+            entry["missing_must"] = [group for group in label.get("must", ()) if not any(tok in reply for tok in group)]
+            entry["hit_incompatible"] = [tok for tok in label.get("incompatible", ()) if tok in reply]
+        mod_err = _probe_module_error(role, dialogue) or last_err
+        if mod_err is not None:
+            entry["module_error"] = mod_err
+            has_target_error = True
+        targets.append(entry)
     guards_total = len(spec.get("guards", ())) + len(passed_checks)
     targets_passed = sum(1 for item in targets if item["pass"])
-    ok = memory_ok and not regressed and (role == "dialogue_state" or not targets or targets_passed > 0)
+    uncalled_helpers = _find_uncalled_helpers(role) if targets_passed < len(targets) else []
+    if role == "dialogue_state":
+        ok = memory_ok and memory_active and not regressed
+    else:
+        ok = memory_ok and not regressed and (not targets or targets_passed > 0)
+    next_step = (
+        "PASSED: 若本轮尚未提交，请立即执行 git add 与 git commit 完成候选交付（切勿继续空转耗尽 8 次请求上限）"
+        if ok else
+        "FAILED: 请修复上述问题后，在同一条命令中串联 python3 -B .local/self_check.py && git add ... && git commit 提交"
+    )
+    if uncalled_helpers:
+        next_step += f"；注意：检测到已定义但未在 answer() 中调用的辅助函数 {uncalled_helpers}，请检查是否漏挂载"
+    if has_target_error or guard_errors or memory_error:
+        next_step += "；注意：检测到模块内部运行时异常（见 module_error / memory_error），请修复异常报错"
     summary = {
         "ok": ok,
         "memory_ok": memory_ok,
+        "memory_active": memory_active,
         "guards_passed": guards_total - len(regressed),
         "guards_total": guards_total,
         "targets_passed": targets_passed,
@@ -85,9 +192,14 @@ def main():
         "regressed": regressed,
         "intercepted": intercepted,
         "targets": targets,
-        "next_step": ("PASSED: 若本轮尚未提交，请立即执行 git add 与 git commit 完成候选交付（切勿继续空转耗尽 8 次请求上限）"
-                      if ok else "FAILED: 请修复上述问题后，在同一条命令中串联 python3 -B .local/self_check.py && git add ... && git commit 提交"),
+        "next_step": next_step,
     }
+    if uncalled_helpers:
+        summary["uncalled_helpers"] = uncalled_helpers
+    if guard_errors:
+        summary["guard_errors"] = guard_errors[:4]
+    if memory_error is not None:
+        summary["memory_error"] = memory_error
     print(json.dumps(summary, ensure_ascii=False))
     if not ok:
         raise SystemExit(1)

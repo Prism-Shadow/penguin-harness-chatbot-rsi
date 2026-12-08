@@ -64,7 +64,7 @@ def arm(args,b0,base,b1,b1_result,b1_outcome,seed,rows,checks,width,*,self_check
             replies.extend(dispatch.wave(jobs[offset:offset+width]))
             elapsed_dispatch+=time.monotonic()-t0
         for job,result in zip(jobs,replies,strict=True):
-            record,artifact=integrate(job,result,control,root,history,development,rows,checks,False)
+            record,artifact=integrate(job,result,control,root,history,development,rows,checks,False,self_check=self_check)
             if "role_note" in record:
                 role_notes.setdefault(job.role,[]).append(record["role_note"])
                 write_lane_board(root,None,job.role,role_notes[job.role],self_check=self_check)
@@ -83,7 +83,7 @@ def arm(args,b0,base,b1,b1_result,b1_outcome,seed,rows,checks,width,*,self_check
             elapsed_dispatch+=time.monotonic()-t0
             feedback=[]
             for job,result in zip(jobs,replies,strict=True):
-                record,artifact=integrate(job,result,control,root,history,development,rows,checks,False)
+                record,artifact=integrate(job,result,control,root,history,development,rows,checks,False,self_check=self_check)
                 feedback.append(record)
                 if "role_note" in record:
                     role_notes.setdefault(job.role,[]).append(record["role_note"])

@@ -210,6 +210,7 @@ def evaluate_bundle(bundle, rows, checkpoints=()):
     for item, module in zip(summary["rows"], replies["routed"], strict=True):
         item["module"] = module
     summary["answers"] = replies["fixed"]
+    summary["memory_active"] = bool(replies.get("memory_active", False))
     summary["checks"] = {}
     for item, outputs in zip(checkpoints, replies["live"], strict=True):
         for check in item["checks"]:
@@ -254,8 +255,9 @@ class Development:
     bundle: dict
     outcome: dict
     seen: set
+    last_memory_rank: tuple = None
 
-    def decide(self, candidate, rows, checkpoints):
+    def decide(self, candidate, rows, checkpoints, *, role=None):
         candidate_id = candidate["source"]
         if candidate_id in self.seen:
             return "duplicate", [], None
@@ -265,11 +267,21 @@ class Development:
         if failures:
             return "regression", failures, outcome
         after, before = development_rank(outcome), development_rank(self.outcome)
-        if not (all(a >= b for a,b in zip(after,before,strict=True)) and after != before):
-            return "no_improvement", [], outcome
-        self.bundle = candidate
-        self.outcome = outcome
-        return "accepted", [], outcome
+        if all(a >= b for a, b in zip(after, before, strict=True)):
+            if after != before:
+                self.bundle = candidate
+                self.outcome = outcome
+                return "accepted", [], outcome
+            if (role == "dialogue_state"
+                    and outcome.get("memory_active") is True
+                    and "bot/memory.py" in candidate["files"]
+                    and candidate["files"].get("bot/memory.py") != self.bundle["files"].get("bot/memory.py")
+                    and self.last_memory_rank != after):
+                self.last_memory_rank = after
+                self.bundle = candidate
+                self.outcome = outcome
+                return "accepted", [], outcome
+        return "no_improvement", [], outcome
 
 
 def frozen_handoff(b0, b1, snapshots, stopped, cap):
@@ -277,7 +289,7 @@ def frozen_handoff(b0, b1, snapshots, stopped, cap):
         raise ValueError("all optimizer tasks must be idle before handoff")
     unique = {b0["source"], b1["source"]}
     approved = []
-    for bundle, ranking in sorted(snapshots, key=lambda item: (-item[1][0], -item[1][1])):
+    for bundle, ranking in sorted(reversed(snapshots), key=lambda item: (-item[1][0], -item[1][1])):
         if bundle["source"] not in unique:
             unique.add(bundle["source"])
             approved.append(bundle)
