@@ -1,6 +1,4 @@
 """PenguinHarness task dispatch for the external controller; no access to hidden scoring."""
-import json
-from pathlib import Path
 import sys
 import time
 from urllib.request import Request
@@ -10,23 +8,28 @@ sys.path.insert(0,str(ROOT/"penguin"))
 from configure import Client
 
 ROLES = {"dialogue_state", "answer_routing"}
+DEFAULT_TASK_STALL_SECONDS = 300
+DEFAULT_TASK_HARD_SECONDS = 900
 
 
 class Dispatch:
-    def __init__(self, server, token_file, project, ledger, seconds, requests):
+    def __init__(self, server, token_file, project, ledger, task_stall_seconds, task_hard_seconds, requests):
         self.api=Client(server,token_file)
         self.project=project
         self.ledger=ledger
-        self.deadline=time.monotonic()+seconds
+        self.task_stall_seconds=task_stall_seconds
+        self.task_hard_seconds=task_hard_seconds
         self.request_cap=requests
         self.used=0
         self.routes=[]
         self.records=[]
+        self.progress=None
         self.flush("ready")
 
-    def flush(self, state, pending=None):
+    def flush(self, state, pending=None, *, stop_reason=None):
         save(self.ledger,{"state":state,"pending":pending,"used":self.used,"cap":self.request_cap,
-                          "tasks":self.records,"sessions":self.routes})
+                          "tasks":self.records,"sessions":self.routes,"progress":self.progress,
+                          "stop_reason":stop_reason})
 
     def state(self, route):
         return self.api.call("GET",route)["session"]
@@ -65,9 +68,10 @@ class Dispatch:
             raise ValueError("unexpected developer role")
         path=f"/api/projects/{self.project}/agents/{role}"
         turns=self.api.call("GET",path+"/config")["config"]["maxTurns"]
-        if (not isinstance(turns,int) or not 1<=turns<=8
-                or turns>min(remaining_phase_requests,self.request_cap-self.used)
-                or time.monotonic()>=self.deadline):
+        if type(turns) is not int or not 1<=turns<=8:
+            self.flush("halted_before_dispatch",stop_reason="invalid_turn_limit")
+            raise RuntimeError("Optimizer task request limit must be between 1 and 8")
+        if turns>min(remaining_phase_requests,self.request_cap-self.used):
             return None
         route="/api/sessions/"+self.api.call("POST",path+"/sessions",{
             "provider":"penguin-go","modelId":"deepseek-flash","workspace":str(workspace),"client":"cli",
@@ -81,28 +85,37 @@ class Dispatch:
             and sandbox.get("noNetworkSupported") and sandbox.get("masksPaths")
         ):
             raise RuntimeError("Optimizer session lacks configured isolation")
-        if time.monotonic()>=self.deadline:
-            self.flush("deadline")
-            return None
         self.flush("dispatch",{"session":route,"reserved":turns})
         started=time.monotonic()
+        last_progress=started
+        event_count=0
         request_count=0
         outcome="task_end"
         try:
             self.api.call("POST",route+"/tasks",{"input":[{"type":"text","text":prompt}]})
             while True:
                 events=self.events(route)
-                request_count=sum(e.get("type")=="request_begin" for e in events)
+                now=time.monotonic()
+                if len(events)>event_count:
+                    event_count=len(events)
+                    last_progress=now
+                request_count=max(request_count,sum(e.get("type")=="request_begin" for e in events))
                 idle=self.state(route)["status"]=="idle"
                 if request_count>turns:
                     outcome="request_overrun"
                     break
-                if time.monotonic()>=self.deadline:
-                    outcome="deadline"
-                    break
                 if idle and any(e.get("type")=="task_end" for e in events):
                     break
+                if now-started>=self.task_hard_seconds:
+                    outcome="task_time_limit"
+                    break
+                if now-last_progress>=self.task_stall_seconds:
+                    outcome="task_stalled"
+                    break
                 time.sleep(.4)
+        except (Exception,SystemExit):
+            outcome="dispatch_error"
+            raise
         finally:
             stop_error=None
             certainty=True
@@ -112,6 +125,7 @@ class Dispatch:
             except (Exception,SystemExit) as error:
                 stop_error=error
                 outcome="abort_failed"
+                certainty=False
             try:
                 request_count=max(request_count,sum(e.get("type")=="request_begin" for e in self.events(route)))
             except (Exception,SystemExit) as error:
@@ -125,8 +139,10 @@ class Dispatch:
             self.records.append({"session":route,"agent":role,"reserved":turns,"requests":request_count,
                                  "request_count_complete":certainty,
                                  "seconds":round(time.monotonic()-started,2),"result":outcome})
-            self.flush("idle" if stop_error is None else "halted_after_dispatch",
-                       None if stop_error is None else {"session":route,"reserved":turns})
+            halted=stop_error is not None or outcome in {"request_overrun","dispatch_error"}
+            self.flush("halted_after_dispatch" if halted else "idle",
+                       {"session":route,"reserved":turns} if stop_error is not None else None,
+                       stop_reason=outcome if halted else None)
             if stop_error is not None:
                 raise RuntimeError("Dispatch halted. Verify recorded session idle before any evaluation.") from stop_error
         if outcome=="request_overrun":

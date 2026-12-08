@@ -1,9 +1,11 @@
 """End-to-end rehearsal using executable Python candidates and fake decks only."""
 import argparse
+from contextlib import redirect_stdout
+from io import StringIO
+import json
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
-import time
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -57,10 +59,12 @@ def dispatch_fault(root):
     dispatch.api=Mock()
     dispatch.project="fake-dev"
     dispatch.ledger=ledger
-    dispatch.deadline=time.monotonic()+5
+    dispatch.task_stall_seconds=5
+    dispatch.task_hard_seconds=10
     dispatch.request_cap=8
     dispatch.used=0
     dispatch.routes,dispatch.records=[],[]
+    dispatch.progress=None
     dispatch.api.call.side_effect=[{"config":{"maxTurns":8}}, {"config":{"maxTurns":8}},
                                   {"session":{"sessionId":"test"}}, None]
     dispatch.state=Mock(return_value={"status":"running","sandbox":{"mode":"workspace-write", "network":"none",
@@ -78,6 +82,7 @@ def dispatch_fault(root):
     saved=read(ledger)
     assert saved["state"]=="halted_after_dispatch" and saved["used"]==9 and saved["pending"]
     assert saved["tasks"][0]["result"]=="abort_failed"
+    assert saved["stop_reason"]=="abort_failed" and not saved["tasks"][0]["request_count_complete"]
     dispatch.used=0
     dispatch.routes.clear()
     dispatch.records.clear()
@@ -94,8 +99,43 @@ def dispatch_fault(root):
     assert dispatch.api.call.call_args.args[:2]==("POST","/api/projects/fake-dev/agents/answer_routing/sessions")
 
 
+def watchdogs(root):
+    sandbox={"mode":"workspace-write","network":"none","backendsInUse":["penguin-bwrap"],
+             "confinementSupported":True,"noNetworkSupported":True,"masksPaths":True}
+    requests=[{"type":"request_begin"}]*8
+    cases=(
+        ("task_stalled",(requests,requests,requests),(0,1,6,7),8),
+        ("task_time_limit",(requests,requests+[{"type":"text"}],requests),(0,4,10,11),8),
+        ("request_overrun",(requests,requests,requests+[{"type":"request_begin"}]),(0,1,6,7),9),
+    )
+    for expected, events, clock, used in cases:
+        ledger=root/(expected+".json")
+        with patch("penguin_tasks.Client"):
+            dispatch=Dispatch("fake",root,"fake-dev",ledger,5,10,8)
+        dispatch.api.call.side_effect=[{"config":{"maxTurns":8}},{"session":{"sessionId":"watch"}},None]
+        dispatch.state=Mock(return_value={"status":"running","sandbox":sandbox})
+        dispatch.events=Mock(side_effect=events)
+        dispatch.abort=Mock(side_effect=lambda route: dispatch.state.return_value.update(status="idle"))
+        with (patch("penguin_tasks.time.monotonic",side_effect=clock),
+              patch("penguin_tasks.time.sleep")):
+            if expected=="request_overrun":
+                try:
+                    dispatch.run("answer_routing",root,"fake",8)
+                except RuntimeError as error:
+                    assert "reservation" in str(error)
+                else:
+                    raise AssertionError("an overrun after successful abort must halt")
+            else:
+                assert dispatch.run("answer_routing",root,"fake",8)["result"]==expected
+        dispatch.abort.assert_called_once_with("/api/sessions/watch")
+        saved=read(ledger)
+        assert saved["used"]==used and saved["tasks"][0]["result"]==expected
+        assert saved["state"]==("halted_after_dispatch" if expected=="request_overrun" else "idle")
+
+
 def no_b1_exit(root):
-    args=SimpleNamespace(optimizer="fake-opt",source=root,dev_api="fake",token_file=root,seconds=10,requests=16)
+    args=SimpleNamespace(optimizer="fake-opt",source=root,dev_api="fake",token_file=root,
+                         task_stall_seconds=5,task_hard_seconds=10,requests=16)
     with (patch.object(launcher,"as_user",side_effect=subprocess.CalledProcessError(2,"optimize")) as commands,
           patch.object(launcher,"transfer") as transfer):
         assert launcher.run_pipeline(args,root/"optimizer",root/"evaluator",root)==2
@@ -126,22 +166,27 @@ def replay_controller(root, emit_public_history=None):
     for name, marker in zip(("validation.json", "test.json"), private_canaries[:2], strict=True):
         save(sealed/name, {"fake_only": marker})
     args=SimpleNamespace(start_real=True,run_dir=run_dir,source=seed,server="fake",token_file=seed,
-                         project="fake",seconds=10,requests=32,mask_root=("/fake",))
+                         project="fake",task_stall_seconds=5,task_hard_seconds=10,requests=32,mask_root=("/fake",))
+    before_run=StringIO()
+    with redirect_stdout(before_run):
+        assert controller.observe(args)==0
+    assert json.loads(before_run.getvalue())["state"]=="not_started" and not run_dir.exists()
 
-    class FakeDispatch:
-        used=0
-
-        def __init__(self, *unused):
-            pass
+    class FakeDispatch(Dispatch):
+        def __init__(self, server, token_file, project, ledger, task_stall_seconds, task_hard_seconds, requests):
+            with patch("penguin_tasks.Client"):
+                super().__init__(server,token_file,project,ledger,task_stall_seconds,task_hard_seconds,requests)
 
         def verify_masks(self, roots):
             assert roots[-1]=="/fake"
 
-        def flush(self, state):
-            pass
-
         def run(self, role, workspace, prompt, remaining):
             assert remaining>0 and "父版 Git 提交" in prompt
+            self.flush("dispatch",{"session":private_canaries[2],"reserved":8})
+            in_flight=controller.observation(read(self.ledger))
+            assert in_flight["pending_reservation"]==8
+            assert in_flight["settled_requests"]==self.used
+            assert in_flight["published_progress"]["completed_rounds"]==self.used
             self.used+=1
             save(workspace/"raw-task.json", {"debug": private_canaries[2]})
             body=('        if len(history) == 1:\n'
@@ -187,6 +232,19 @@ def replay_controller(root, emit_public_history=None):
     assert private_canaries[3] in (run_dir/"answers-03.json").read_text(encoding="utf-8")
 
     published=run_dir/"public-git"
+    ledger=run_dir/"dispatch.json"
+    before_observe=ledger.read_bytes()
+    view=StringIO()
+    with redirect_stdout(view):
+        assert controller.observe(args)==0
+    observed=json.loads(view.getvalue())
+    assert ledger.read_bytes()==before_observe and private_canaries[2] not in view.getvalue()
+    assert observed["state"]=="frozen" and observed["stop_reason"]=="two_rounds_without_acceptance"
+    assert observed["settled_requests"]==5 and observed["pending_reservation"]==0
+    assert observed["published_progress"]["completed_rounds"]==5
+    assert observed["published_progress"]["b1_formed"]
+    assert observed["published_progress"]["retained_source_commit"]==finished["candidate"]
+    assert observed["published_progress"]["published_commit"]==git(published,"rev-parse","HEAD")
     branch=f"runs/{run_dir.name}"
     control=run_dir/"controller-git"
     b0=read(run_dir/"b0-artifact.json")
@@ -233,6 +291,7 @@ def replay_controller(root, emit_public_history=None):
 
 def run(root, emit=None, emit_public_history=None):
     dispatch_fault(root)
+    watchdogs(root)
     no_b1_exit(root)
     publication=replay_controller(root,emit_public_history)
     repo=root/"git"
@@ -312,6 +371,8 @@ def run(root, emit=None, emit_public_history=None):
         "validation_probe_regression_rejected": True,
         "created_session_recoverable": True,
         "no_b1_stops_before_evaluation": True,
+        "task_watchdogs_and_reservation_verified": True,
+        "read_only_observation_verified": True,
         "public_history":publication,
         "test_pair_counts": {key: result[key]["stats"]["multi"]["strict_pair"] for key in result},
         "test_objective_first_turn": {key:result[key]["stats"]["single"]["objective"] for key in result},
