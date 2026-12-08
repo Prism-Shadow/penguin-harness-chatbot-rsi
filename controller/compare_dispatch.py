@@ -8,7 +8,7 @@ from main import candidate_task, integrate, prepare_task, public_deck, setup_bas
 from penguin_tasks import DEFAULT_TASK_HARD_SECONDS, DEFAULT_TASK_STALL_SECONDS, Dispatch
 from public_history import PublicHistory
 from roster import DEVELOPMENT, MAX_TASK_REQUESTS
-from workflow import Development, clone_local, evaluate_bundle, git, rank, save
+from workflow import Development, clone_local, development_rank, evaluate_bundle, git, rank, save
 
 
 ROLES = ("answer_routing", "knowledge", "reasoning")
@@ -45,7 +45,7 @@ def arm(args,b0,base,b1,b1_result,b1_outcome,seed,rows,checks,width):
     return {"parallel":width,"dispatch_seconds":round(elapsed_dispatch,2),
             "total_seconds":round(time.monotonic()-elapsed_start,2),
             "requests":dispatch.used,"request_cap":dispatch.request_cap,
-            "idle":dispatch.all_idle(),"decisions":decisions,"rank":rank(development.outcome)}
+            "idle":dispatch.all_idle(),"decisions":decisions,"development_rank":development_rank(development.outcome)}
 
 
 def main():

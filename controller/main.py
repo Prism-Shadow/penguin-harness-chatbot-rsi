@@ -10,7 +10,7 @@ import sys
 from penguin_tasks import DEFAULT_TASK_HARD_SECONDS, DEFAULT_TASK_STALL_SECONDS, Dispatch
 from public_history import PublicHistory
 from roster import DEFAULT_PARALLEL, DEFAULT_REQUESTS, LANES, MAX_TASK_REQUESTS, PROMPT
-from workflow import (ROOT, CAPABILITY_PATHS, Development, Rejected, clone_local, digest, evaluate_bundle,
+from workflow import (ROOT, CAPABILITY_PATHS, Development, Rejected, clone_local, development_rank, digest, evaluate_bundle,
                       export, frozen_handoff, git, git_bytes, independent_evaluation, inspect, lock, rank,
                       read, regression, save)
 
@@ -58,10 +58,14 @@ def bootstrap_order(parent, attempt, rows):
 def work_order(parent, role, previous, current):
     lane=LANES[role]
     feedback=[{key:row[key] for key in ("role","decision","rank","regressed") if key in row} for row in previous]
-    return (f"{PROMPT}\n本轮席位：{lane['name']}。{lane['instructions']}\n"
-            f"父版 Git 提交 {parent}。可改路径 {lane['path']}。\n"
+    return (f"本轮席位：{lane['name']}。只改 {lane['path']}。已核对父版 Git 提交 {parent}。\n"
+            "工作区内只有必要的本地源码和约定，分离 HEAD 可直接提交。"
+            "用一次工具调用读当前模块（如存在）和入口。选下面的一个公开问题直接开始写。\n"
+            f"同一次 exec_command 中写入 {lane['path']}，用 python3 -B 检查换过数据的输入，"
+            f"检查通过后用 git add -- {lane['path']} 和 git commit 交付。不要把提交留到下一次请求。\n"
+            f"{lane['instructions']}\n"
             f"公开错例：{json.dumps(current,ensure_ascii=False)}\n"
-            f"上一批公开决定：{json.dumps(feedback,ensure_ascii=False)}\n")
+            f"上一批公开决定：{json.dumps(feedback,ensure_ascii=False)}\n{PROMPT}")
 
 
 def choose_cases(outcome, deck, attempt, role):
@@ -72,8 +76,9 @@ def choose_cases(outcome, deck, attempt, role):
             row=byid[verdict["id"]]
             if row["skill"] in LANES[role]["skills"]:
                 failed.append({"id":row["id"],"prompt":row["prompt"],"skill":row["skill"],
-                               "history":row["history"],"reply":reply[:250],"reason":verdict["reason"]})
-    return failed[attempt%len(failed):][:3] if failed else []
+                               "history":row["history"],"reply":reply[:250],"reason":verdict["reason"],
+                               "reference":row["label"]["reference"]})
+    return failed[attempt%len(failed):][:2] if failed else []
 
 
 @dataclass(frozen=True)
@@ -89,8 +94,7 @@ def prepare_task(index, role, control, run, development, rows, bootstrap, previo
     parent=development.bundle["commit"]
     workspace=run/f"task-{index:02}"
     clone_local(control,workspace,parent)
-    if bootstrap:
-        git(workspace,"sparse-checkout","set","--no-cone","/AGENTS.md","/.gitignore","/bot/")
+    git(workspace,"sparse-checkout","set","--no-cone","/AGENTS.md","/.gitignore","/bot/")
     message=(bootstrap_order(parent,index,rows) if bootstrap else
              work_order(parent,role,previous,choose_cases(development.outcome,rows,index,role)))
     return Job(index,role,workspace,parent,message)
@@ -125,6 +129,7 @@ def integrate(job, task, control, run, history, development, rows, checkpoints, 
             if output is not None:
                 save(run/f"answers-{index:02}.json",output)
                 record.update(before_rank=rank(before),rank=rank(output))
+                record.update(before_development_rank=development_rank(before),development_rank=development_rank(output))
             record.update(decision=decision,regressed=regressed)
         except (Rejected, subprocess.CalledProcessError, subprocess.TimeoutExpired, UnicodeError) as error:
             record.update(decision="invalid", detail=str(error) if isinstance(error,Rejected) else type(error).__name__)
