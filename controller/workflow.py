@@ -12,6 +12,7 @@ import resource
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from roster import CAPABILITY_PATHS, PROJECTS, SYSTEM_PROMPT
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "benchmark"))
@@ -19,10 +20,6 @@ from metrics import judge_packet, score
 from rule_score import digest, grade, read
 
 HEX = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
-CAPABILITY_PATHS = {
-    "dialogue_state": ("bot/state.py", "bot/memory.py", "bot/memory/"),
-    "answer_routing": ("bot/bot.py", "bot/answers.py", "bot/answers/", "bot/knowledge/"),
-}
 PREFIXES = ("问题：", "发现：", "解决：", "效果：", "证据与指标：")
 MAX_SOURCE_BYTES = 4_000_000
 MAX_REPLY_BYTES = 6_000_000
@@ -41,7 +38,7 @@ def sha(value):
 
 
 def controller_fingerprint():
-    files=sorted((ROOT/"controller").glob("*.py")) + [ROOT/"benchmark/public-checkpoints.json"]
+    files=sorted((ROOT/"controller").glob("*.py")) + [ROOT/"benchmark/public-checkpoints.json",PROJECTS,SYSTEM_PROMPT]
     return sha({file.relative_to(ROOT).as_posix():digest(file) for file in files})
 
 

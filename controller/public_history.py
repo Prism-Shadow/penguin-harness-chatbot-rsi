@@ -4,6 +4,7 @@ import shutil
 import subprocess
 
 from workflow import HEX, git, git_bytes, materialize
+from roster import LANES
 
 
 CONTROLLER_NAME = "Penguin Experiment Controller"
@@ -15,9 +16,8 @@ REASONS = {
     "invalid": ("拒绝", "候选未通过检查", "候选没有通过交接或离线执行检查。"),
     "stopped_before_candidate": ("停止", "未交付可评分候选", "本轮在交付可评分候选前收束。"),
 }
-ROLES = {"answer_routing": "回答与路由席", "dialogue_state": "对话状态席"}
-MODULES = ("bot/bot.py", "bot/state.py", "bot/memory.py", "bot/answers.py",
-           "bot/memory/", "bot/answers/", "bot/knowledge/")
+ROLES = {role: lane["name"] for role,lane in LANES.items()}
+MODULES = tuple(lane["path"] for lane in LANES.values())
 SCORE_NAMES = ("客观首句", "严格配对", "续聊检查点")
 
 
@@ -126,9 +126,10 @@ class PublicHistory:
         number = record["index"]
         title = f"第 {number:02} 轮｜{label}：{'冻结首个可用版 B1' if bootstrap and accepted else headline}"
         candidate = record.get("candidate")
+        submitted = record.get("submitted_candidate")
         source = record.get("source")
         if any(value is not None and not HEX.fullmatch(value) for value in
-               (candidate, source, record["parent"], retained["commit"])):
+               (candidate, submitted, source, record.get("assigned_parent"), record["parent"], retained["commit"])):
             raise ValueError("invalid publication fingerprint")
         role = ROLES[record["role"]]
         operation = f'候选改动 {record["changed"]} 个机器人文件。' if candidate else "本轮无通过交接检查的候选。"
@@ -145,6 +146,7 @@ class PublicHistory:
             public_evidence(before, after),
             operation + snapshot + "原始假设和自测留在候选提交。",
             f"{score_line(before, after)}。{explanation}模型请求 {requests} 次，任务计时 {elapsed}。",
-            f'父版 {record["parent"]}，候选 {candidate or "无"}，候选源码 SHA-256 {source or "无"}，'
+            f'工单父版 {record.get("assigned_parent",record["parent"])}，原交提交 {submitted or "无"}，'
+            f'复测父版 {record["parent"]}，复测候选 {candidate or "无"}，候选源码 SHA-256 {source or "无"}，'
             f'下一轮父版 {retained["commit"]}，保留源码 SHA-256 {retained["source"]}。')
         self.commit(f"round-{number:02}.md", title, body, retained if accepted else None)

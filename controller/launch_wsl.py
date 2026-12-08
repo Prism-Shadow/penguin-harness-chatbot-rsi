@@ -9,6 +9,7 @@ import subprocess
 import sys
 
 from penguin_tasks import DEFAULT_TASK_HARD_SECONDS, DEFAULT_TASK_STALL_SECONDS
+from roster import DEFAULT_REQUESTS, DEFAULT_PARALLEL, LANES
 from workflow import ROOT, controller_fingerprint, git, read, sha
 
 
@@ -64,12 +65,14 @@ def run_pipeline(args, dev, evaluator, evaluator_home):
         as_user(args.optimizer,sys.executable,"-B",entry,"optimize","--source",args.source,
                 "--run-dir",dev,"--server",args.dev_api,"--token-file",args.token_file,
                 "--task-stall-seconds",args.task_stall_seconds,"--task-hard-seconds",args.task_hard_seconds,
-                "--requests",args.requests,"--mask-root",evaluator_home,"--start-real")
+                "--requests",args.requests,"--parallel",args.parallel,"--mask-root",evaluator_home,"--start-real")
     except subprocess.CalledProcessError as error:
         if error.returncode!=2:
             raise
         print("实验按规则收束：未形成 B1，独立评测尚未开始。")
         return 2
+    if args.development_only:
+        return 0
     as_user(args.evaluator,"mkdir","-m","0700",evaluator)
     frozen=evaluator/"candidate-handoff.json"
     trusted_sha=transfer(args.optimizer,dev/"handoff.json",args.evaluator,frozen)
@@ -85,15 +88,17 @@ def main():
     parser.add_argument("--optimizer",default="penguinlabopt")
     parser.add_argument("--evaluator",default="helian")
     parser.add_argument("--optimizer-root",required=True,type=Path)
-    parser.add_argument("--evaluation-root",required=True,type=Path)
+    parser.add_argument("--evaluation-root",type=Path)
     parser.add_argument("--dev-api",default="http://localhost:49736")
     parser.add_argument("--token-file",required=True,type=Path)
-    parser.add_argument("--sealed",required=True,type=Path)
+    parser.add_argument("--sealed",type=Path)
     parser.add_argument("--preflight",required=True,type=Path)
     parser.add_argument("--source-tag",help="Require both checkouts to point at this local tag.")
     parser.add_argument("--task-stall-seconds",type=int,default=DEFAULT_TASK_STALL_SECONDS)
     parser.add_argument("--task-hard-seconds",type=int,default=DEFAULT_TASK_HARD_SECONDS)
-    parser.add_argument("--requests",type=int,default=64)
+    parser.add_argument("--requests",type=int,default=DEFAULT_REQUESTS)
+    parser.add_argument("--parallel",type=int,default=DEFAULT_PARALLEL)
+    parser.add_argument("--development-only",action="store_true",help="Run the public development loop without opening an independent deck.")
     mode=parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--start-real",action="store_true")
     mode.add_argument("--check-only",action="store_true",help="Verify inputs and isolation without creating a run.")
@@ -104,6 +109,8 @@ def main():
         parser.error("invalid run-id")
     if not (0<args.task_stall_seconds<=args.task_hard_seconds and args.requests>0):
         parser.error("require positive request and task limits, with the stall limit no greater than the hard limit")
+    if not 1<=args.parallel<=len(LANES):
+        parser.error("parallel must fit the development roster")
     receipt=read(args.preflight)
     if receipt.get("controller_sha256")!=controller_fingerprint() or not all(receipt.get(field) is True for field in (
         "coordinator_git_fetch_merge_and_freeze","protected_regression_rejected","test_reopen_rejected",
@@ -112,13 +119,19 @@ def main():
         "created_session_recoverable","no_b1_stops_before_evaluation",
         "bootstrap_orders_use_distinct_public_tasks",
         "task_watchdogs_and_reservation_verified","read_only_observation_verified",
+        "parallel_candidates_rebased_and_retested",
     )):
         parser.error("Run the fake-chain preflight again for this version of the controller")
     owned_dir(args.optimizer,args.optimizer_root)
-    owned_dir(args.evaluator,args.evaluation_root)
     evaluator_home=Path(pwd.getpwnam(args.evaluator).pw_dir)
-    if evaluator_home not in args.sealed.resolve().parents:
-        parser.error("the sealed deck must be inside the evaluator account's hidden home")
+    evaluator=None
+    if not args.development_only:
+        if args.evaluation_root is None or args.sealed is None:
+            parser.error("independent evaluation requires --evaluation-root and --sealed")
+        owned_dir(args.evaluator,args.evaluation_root)
+        evaluator=args.evaluation_root/args.run_id
+        if evaluator_home not in args.sealed.resolve().parents:
+            parser.error("the sealed deck must be inside the evaluator account's hidden home")
     if not args.source.is_absolute() or not args.source.is_dir() or args.source.resolve()!=args.source:
         parser.error("--source must be an absolute canonical development checkout")
     try:
@@ -126,7 +139,7 @@ def main():
     except (ValueError,subprocess.CalledProcessError,subprocess.TimeoutExpired) as error:
         parser.error(f"Could not verify pinned source: {error}")
     manifest=read(ROOT/"benchmark"/"corpus-manifest.json")["decks"]
-    for split in ("validation","test"):
+    for split in (() if args.development_only else ("validation","test")):
         for suffix, key in (("", "dataset_sha256"),("-robustness","robustness_sha256")):
             name=f"{split}{suffix}.json"
             path=args.sealed/name
@@ -137,12 +150,12 @@ def main():
             if checksum!=manifest[split][key]:
                 parser.error(f"Fingerprint differs for sealed {name}")
     dev=args.optimizer_root/args.run_id
-    evaluator=args.evaluation_root/args.run_id
-    if os.path.lexists(dev) or os.path.lexists(evaluator):
+    if os.path.lexists(dev) or (evaluator is not None and os.path.lexists(evaluator)):
         parser.error("Run name already exists on the optimization or evaluation side")
     if args.check_only:
         print(json.dumps({"source":starting_commit,"tag":args.source_tag,
-                          "sealed_permissions_and_hashes_checked":4,"run_id":args.run_id,"started":False}))
+                          "sealed_permissions_and_hashes_checked":0 if args.development_only else 4,
+                          "run_id":args.run_id,"parallel":args.parallel,"started":False}))
         return 0
     return run_pipeline(args,dev,evaluator,evaluator_home)
 

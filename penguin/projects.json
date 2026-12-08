@@ -10,15 +10,59 @@
         "provider": "penguin-go",
         "model_id": "deepseek-flash",
         "max_turns": 8,
-        "instructions": "先按任务给定的绝对工作区读取根目录 AGENTS.md。只执行本轮工单：维护共享状态、事项指代、确认、撤回与保留限制。只用公开开发卷与反馈。按一个假设交一个中文原子提交，报告候选哈希后结束任务。"
+        "path": "bot/memory.py",
+        "skills": ["revision", "constraints", "reference", "combine"],
+        "instructions": "你是共享记忆维护者。只写 observe(history)，从真实对话提取事项、确认、撤回和限制。共享字段 turns、topic、facts 够用时沿用，facts 内保存可复用信息。用同末问但前文不同的例子验证记忆。"
       },
       {
         "id": "answer_routing",
-        "name": "回答与路由席",
+        "name": "日常首答席",
         "provider": "penguin-go",
         "model_id": "deepseek-flash",
         "max_turns": 8,
-        "instructions": "先按任务给定的绝对工作区读取根目录 AGENTS.md。只执行本轮工单：按只读共享状态决定直答、追问、改写与知识处理。只用公开材料。按一个假设交一个中文原子提交，报告候选哈希后结束任务。"
+        "path": "bot/answer_routing.py",
+        "skills": ["social", "life", "writing"],
+        "instructions": "实现 answer(history, memory)，最后兜接日常寒暄、情绪、生活建议和简单拟稿。回复要贴着用户说的内容。遇到事实、计算或缺参时留给对应能力。"
+      },
+      {
+        "id": "followup",
+        "name": "澄清与续问席",
+        "provider": "penguin-go",
+        "model_id": "deepseek-flash",
+        "max_turns": 8,
+        "path": "bot/followup.py",
+        "skills": ["clarify", "reference", "revision", "constraints"],
+        "instructions": "实现 answer(history, memory)。区分信息够了就直接答，缺关键信息就追问。读取共享状态，处理确认、撤回、指代和仍有效的限制。"
+      },
+      {
+        "id": "knowledge",
+        "name": "常识问答席",
+        "provider": "penguin-go",
+        "model_id": "deepseek-flash",
+        "max_turns": 8,
+        "path": "bot/knowledge.py",
+        "skills": ["knowledge"],
+        "instructions": "实现 answer(history, memory)，覆盖常见稳定事实和词语用法。对可核实事实记下来源。无法确认时返回 None，给其他能力处理。"
+      },
+      {
+        "id": "reasoning",
+        "name": "材料与计算席",
+        "provider": "penguin-go",
+        "model_id": "deepseek-flash",
+        "max_turns": 8,
+        "path": "bot/reasoning.py",
+        "skills": ["material", "math", "combine"],
+        "instructions": "实现 answer(history, memory)，从用户材料和历史中读数值、单位与条件。算前明确缺失条件，输出可复核的结论。"
+      },
+      {
+        "id": "formatting",
+        "name": "格式与修订席",
+        "provider": "penguin-go",
+        "model_id": "deepseek-flash",
+        "max_turns": 8,
+        "path": "bot/formatting.py",
+        "skills": ["format", "rewrite"],
+        "instructions": "实现 answer(history, memory)，按要求整理、变换或改写文本。尊重分隔符、顺序、长度和先前仍有效的要求。换一组输入确认规则能复用。"
       },
       {
         "id": "public_quality",
