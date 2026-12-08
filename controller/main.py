@@ -1,5 +1,6 @@
 """Command-line loop for from-scratch development and sealed evaluation."""
 import argparse
+from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -8,6 +9,7 @@ import sys
 
 from penguin_tasks import DEFAULT_TASK_HARD_SECONDS, DEFAULT_TASK_STALL_SECONDS, Dispatch
 from public_history import PublicHistory
+from roster import DEFAULT_PARALLEL, DEFAULT_REQUESTS, LANES, MAX_TASK_REQUESTS, PROMPT
 from workflow import (ROOT, CAPABILITY_PATHS, Development, Rejected, clone_local, digest, evaluate_bundle,
                       export, frozen_handoff, git, git_bytes, independent_evaluation, inspect, lock, rank,
                       read, regression, save)
@@ -15,7 +17,8 @@ from workflow import (ROOT, CAPABILITY_PATHS, Development, Rejected, clone_local
 
 MAX_BOOTSTRAP_TASKS = 2
 MAX_BOOTSTRAP_REQUESTS = 16
-MAX_CANDIDATES = 6
+MAX_LANE_PASSES = 2
+BOOTSTRAP_ROLE = "formatting"
 BOOTSTRAP_FOCUS = (
     ("development-single-format-002", "对名单保序去重，按要求的分隔符输出"),
     ("development-single-format-012", "去掉清单里每项的指定后缀，再按要求连接"),
@@ -27,8 +30,7 @@ def setup_baseline(source, control):
     if (control / "bot").exists():
         raise ValueError("from-scratch source must not contain a bot yet")
     (control / "bot").mkdir()
-    (control / "bot/bot.py").write_text('class Bot:\n    def reply(self, history):\n        return "暂时无法作答。"\n',
-                                        encoding="utf-8")
+    (control / "bot/bot.py").write_bytes((ROOT/"controller/starter_bot.py").read_bytes())
     message = ("启动：登记固定兜底对照\n\n问题：需要零能力对照。\n发现：仓库无机器人。\n"
                "解决：实现固定兜底。\n效果：可以端到端评分。\n证据与指标：从零实验 B0。")
     git(control, "add", "--", "bot/bot.py")
@@ -42,63 +44,80 @@ def bootstrap_order(parent, attempt, rows):
     example="" if row is None else f'公开练习输入：{row["prompt"]}\n公开参考答：{row["label"]["reference"]}\n'
     return ("首版交付任务。第一次工具调用一起读 AGENTS.md 和 bot/bot.py，随后直接实现。"
             "首版工作区按需检出这两个范围。控制器已核对父版，HEAD 分离是正常的，直接在该 HEAD 上提交。\n"
-            f"父版 Git 提交 {parent}。可改路径 bot/。能力：{focus}。\n"
-            "首版在 CPU 离线运行，沿用 Bot().reply(history)，只用 Python 标准库。"
+            f"父版 Git 提交 {parent}。只修改 bot/formatting.py。能力：{focus}。\n"
+            "实现 answer(history, memory)，接受就返回字符串，其他请求返回 None。Bot().reply(history) 会自动调用模块。"
             "先实现一个最小可用的通用规则，再继续扩展。此工单已经给出范围和公开例子，无需通读题库、评分器或架构文档。\n"
             f"{example}"
             "从用户输入提取实际内容与格式要求，其他输入保留兜底。不把样例题号、原句、名字或参考答案写入规则。\n"
             "安排一个 exec_command 同时完成写入、用 python3 -B 对换过数据的输入自测 Bot().reply([用户输入])，"
-            "以及自测通过后用 git add -- bot/ 和 git commit 提交。不要把提交拆到下一次模型请求。"
+            "以及自测通过后用 git add -- bot/formatting.py 和 git commit 提交。不要把提交拆到下一次模型请求。"
             "保留一个候选 Git commit，正文用五个中文行首写实际信息：问题：、发现：、解决：、效果：、证据与指标：。"
             "整机开发评测由控制器负责。交候选哈希后结束本轮。")
 
 
-def work_order(parent, allowed, previous, current):
-    feedback={key:previous[key] for key in ("decision","rank","regressed") if key in previous}
-    return ("先阅读本工作区根 AGENTS.md。只做本轮工单。\n"
-            f"父版 Git 提交 {parent}。可改路径 {', '.join(allowed)}。\n"
-            "目标：根据下面公开失败例，选择一个可泛化的假设并在职责范围内验证。\n"
-            "输入入口为 bot/bot.py 中 Bot.reply(history) -> str，只用 Python 标准库。"
-            "开发题是 benchmark/development.json。程序用一般规则，从运行时传入的上下文读取事实。\n"
+def work_order(parent, role, previous, current):
+    lane=LANES[role]
+    feedback=[{key:row[key] for key in ("role","decision","rank","regressed") if key in row} for row in previous]
+    return (f"{PROMPT}\n本轮席位：{lane['name']}。{lane['instructions']}\n"
+            f"父版 Git 提交 {parent}。可改路径 {lane['path']}。\n"
             f"公开错例：{json.dumps(current,ensure_ascii=False)}\n"
-            f"上轮公开决定：{json.dumps(feedback,ensure_ascii=False)}\n"
-            "保住已会的公开题。若引入新模块，代码与数据都留在 bot/ 允许范围内。"
-            "完成后提交一个父版之上的原子 commit，中文正文包含问题、发现、解决、效果、证据与指标五段，"
-            "写明实际测了什么。不要修改卷、评分器、控制器或文档。交候选哈希后结束本轮。")
+            f"上一批公开决定：{json.dumps(feedback,ensure_ascii=False)}\n")
 
 
-def choose_cases(outcome, deck, attempt):
+def choose_cases(outcome, deck, attempt, role):
     byid={r["id"]:r for r in deck}
     failed=[]
     for verdict, reply in zip(outcome["rows"], outcome["answers"], strict=True):
         if verdict["pass"] is False:
             row=byid[verdict["id"]]
-            failed.append({"id":row["id"],"prompt":row["prompt"],"skill":row["skill"],
-                           "reply":reply[:250],"reason":verdict["reason"]})
+            if row["skill"] in LANES[role]["skills"]:
+                failed.append({"id":row["id"],"prompt":row["prompt"],"skill":row["skill"],
+                               "history":row["history"],"reply":reply[:250],"reason":verdict["reason"]})
     return failed[attempt%len(failed):][:3] if failed else []
 
 
-def candidate_task(index, dispatch, control, run, history, development, rows, checkpoints, bootstrap, previous, budget):
+@dataclass(frozen=True)
+class Job:
+    index: int
+    role: str
+    workspace: Path
+    parent: str
+    message: str
+
+
+def prepare_task(index, role, control, run, development, rows, bootstrap, previous):
     parent=development.bundle["commit"]
-    before=development.outcome
     workspace=run/f"task-{index:02}"
     clone_local(control,workspace,parent)
     if bootstrap:
         git(workspace,"sparse-checkout","set","--no-cone","/AGENTS.md","/.gitignore","/bot/")
-    role="answer_routing" if bootstrap or index%2==0 else "dialogue_state"
-    allowed=("bot/",) if bootstrap else CAPABILITY_PATHS[role]
     message=(bootstrap_order(parent,index,rows) if bootstrap else
-             work_order(parent,allowed,previous,choose_cases(development.outcome,rows,index)))
-    task=dispatch.run(role,workspace,message,budget)
+             work_order(parent,role,previous,choose_cases(development.outcome,rows,index,role)))
+    return Job(index,role,workspace,parent,message)
+
+
+def integrate(job, task, control, run, history, development, rows, checkpoints, bootstrap):
     if task is None:
         return None,None
-    record={"index":index,"role":role,"parent":parent,"task":task}
+    index,role,workspace=job.index,job.role,job.workspace
+    parent=development.bundle["commit"]
+    before=development.outcome
+    allowed=CAPABILITY_PATHS[role]
+    record={"index":index,"role":role,"parent":parent,"assigned_parent":job.parent,"task":task}
     output=None
     if task["result"]!="task_end":
         record["decision"]="stopped_before_candidate"
     else:
         try:
-            candidate=inspect(workspace,parent,allowed)
+            candidate=inspect(workspace,job.parent,allowed)
+            record["submitted_candidate"]=candidate["commit"]
+            if parent!=job.parent:
+                staged=run/f"integrate-{index:02}"
+                clone_local(control,staged,parent)
+                git(staged,"fetch","--no-tags",str(workspace),candidate["commit"])
+                git(staged,"cherry-pick","--no-gpg-sign",candidate["commit"])
+                workspace=staged
+                candidate=inspect(workspace,parent,allowed)
             paths=git_bytes(workspace,"diff","--name-only","--no-renames","-z",parent,candidate["commit"])
             record.update(candidate=candidate["commit"],source=candidate["source"],changed=candidate["changed"],
                           paths=paths.decode("utf-8").rstrip("\0").split("\0"))
@@ -119,6 +138,12 @@ def candidate_task(index, dispatch, control, run, history, development, rows, ch
         save(run/"b1-lock.json",{"commit":artifact["commit"],"source":artifact["source"]},once=True)
     history.round(record,before,output,development.bundle,bootstrap)
     return record,artifact
+
+
+def candidate_task(index, dispatch, control, run, history, development, rows, checkpoints, bootstrap, previous, budget):
+    job=prepare_task(index,BOOTSTRAP_ROLE,control,run,development,rows,bootstrap,previous)
+    return integrate(job,dispatch.run(job.role,job.workspace,job.message,budget),
+                     control,run,history,development,rows,checkpoints,bootstrap)
 
 
 def public_deck():
@@ -185,7 +210,8 @@ def optimize(args):
         save(run/"run-config.json",{"source":starting_commit,
                                   "started_at":datetime.now(timezone.utc).isoformat(),
                                   "task_stall_seconds":args.task_stall_seconds,"task_hard_seconds":args.task_hard_seconds,
-                                  "requests":args.requests,"checkpoints":checkpoint_sha})
+                                  "requests":args.requests,"parallel":args.parallel,"lanes":list(LANES),
+                                  "checkpoints":checkpoint_sha})
         control=run/"controller-git"
         b0=setup_baseline(args.source,control)
         baseline=evaluate_bundle(b0,rows,checkpoints)
@@ -219,25 +245,36 @@ def optimize(args):
             print("No B1 crossed the public threshold within the bootstrap budget.")
             return 2
         snapshots=[]
-        no_improvement=0
-        stop_reason="candidate_attempt_limit"
-        for i in range(MAX_BOOTSTRAP_TASKS+1,MAX_BOOTSTRAP_TASKS+MAX_CANDIDATES+1):
-            remaining=args.requests-dispatch.used
-            record,artifact=candidate_task(i,dispatch,control,run,history,developer,rows,checkpoints,False,last,remaining)
-            if not record:
-                stop_reason="request_reservation_unavailable"
-                break
-            completed_rounds+=1
-            record_progress(dispatch,history,developer,completed_rounds,record,True)
-            last=record
-            if artifact:
-                snapshots.append((artifact,rank(developer.outcome)))
-                no_improvement=0
-            else:
-                no_improvement+=1
-                if no_improvement>=2:
-                    stop_reason="two_rounds_without_acceptance"
+        stop_reason="lane_pass_limit"
+        feedback=[last]
+        next_index=MAX_BOOTSTRAP_TASKS+1
+        lanes=list(LANES)
+        for _ in range(MAX_LANE_PASSES):
+            accepted_at_start=len(snapshots)
+            remaining_lanes=lanes[:]
+            while remaining_lanes:
+                available=(args.requests-dispatch.used)//MAX_TASK_REQUESTS
+                size=min(args.parallel,available)
+                if size==0:
+                    stop_reason="request_reservation_unavailable"
                     break
+                jobs=[prepare_task(next_index+i,role,control,run,developer,rows,False,feedback)
+                      for i,role in enumerate(remaining_lanes[:size])]
+                next_index+=len(jobs)
+                del remaining_lanes[:size]
+                feedback=[]
+                for job,task in zip(jobs,dispatch.wave(jobs),strict=True):
+                    record,artifact=integrate(job,task,control,run,history,developer,rows,checkpoints,False)
+                    completed_rounds+=1
+                    record_progress(dispatch,history,developer,completed_rounds,record,True)
+                    feedback.append(record)
+                    if artifact:
+                        snapshots.append((artifact,rank(developer.outcome)))
+            if remaining_lanes:
+                break
+            if len(snapshots)==accepted_at_start:
+                stop_reason="no_acceptance_in_lane_pass"
+                break
         cap=read(ROOT/"benchmark/split-policy.json")["validation_candidate_cap"]
         try:
             envelope=frozen_handoff(b0,b1,snapshots,dispatch.all_idle(),cap)
@@ -273,10 +310,13 @@ def recover(args):
         proxy=Dispatch.__new__(Dispatch)
         from penguin_tasks import Client
         proxy.api=Client(args.server,args.token_file)
-        for route in status["sessions"]:
+        routes=set(status["sessions"])
+        for ledger in (args.run_dir/"wave-ledgers").glob("*.json"):
+            routes.update(read(ledger)["sessions"])
+        for route in sorted(routes):
             if proxy.state(route)["status"]!="idle":
                 proxy.abort(route)
-        save(args.run_dir/"recovered-idle.json",{"verified_idle":True,"sessions":status["sessions"]},once=True)
+        save(args.run_dir/"recovered-idle.json",{"verified_idle":True,"sessions":sorted(routes)},once=True)
     return 0
 
 
@@ -296,7 +336,8 @@ def main():
     opt.add_argument("--project",default="chatbot_rsi_scratch_dev")
     opt.add_argument("--task-stall-seconds",type=int,default=DEFAULT_TASK_STALL_SECONDS)
     opt.add_argument("--task-hard-seconds",type=int,default=DEFAULT_TASK_HARD_SECONDS)
-    opt.add_argument("--requests",type=int,default=64)
+    opt.add_argument("--requests",type=int,default=DEFAULT_REQUESTS)
+    opt.add_argument("--parallel",type=int,default=DEFAULT_PARALLEL)
     opt.add_argument("--mask-root",required=True,action="append",help="One evaluator-owned tree to confirm is masked.")
     for cli in (opt,judge):
         cli.add_argument("--start-real",action="store_true")
@@ -306,6 +347,8 @@ def main():
     args=parser.parse_args()
     if args.mode=="optimize" and not (0<args.task_stall_seconds<=args.task_hard_seconds and args.requests>0):
         parser.error("require positive request and task limits, with the stall limit no greater than the hard limit")
+    if args.mode=="optimize" and not 1<=args.parallel<=len(LANES):
+        parser.error("parallel must fit the development roster")
     return {"optimize":optimize,"evaluate":evaluate,"recover":recover,"observe":observe}[args.mode](args)
 
 

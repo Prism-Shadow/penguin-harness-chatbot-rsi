@@ -1,13 +1,15 @@
 """PenguinHarness task dispatch for the external controller; no access to hidden scoring."""
+from concurrent.futures import ThreadPoolExecutor
 import sys
 import time
 from urllib.request import Request
 
 from workflow import ROOT, save
+from roster import LANES, MAX_TASK_REQUESTS
 sys.path.insert(0,str(ROOT/"penguin"))
 from configure import Client
 
-ROLES = {"dialogue_state", "answer_routing"}
+ROLES = LANES.keys()
 DEFAULT_TASK_STALL_SECONDS = 300
 DEFAULT_TASK_HARD_SECONDS = 900
 
@@ -15,6 +17,8 @@ DEFAULT_TASK_HARD_SECONDS = 900
 class Dispatch:
     def __init__(self, server, token_file, project, ledger, task_stall_seconds, task_hard_seconds, requests):
         self.api=Client(server,token_file)
+        self.server=server
+        self.token_file=token_file
         self.project=project
         self.ledger=ledger
         self.task_stall_seconds=task_stall_seconds
@@ -53,6 +57,39 @@ class Dispatch:
     def all_idle(self):
         return all(self.state(route)["status"]=="idle" for route in self.routes)
 
+    def child(self, ledger):
+        return Dispatch(self.server, self.token_file, self.project, ledger, self.task_stall_seconds,
+                        self.task_hard_seconds, MAX_TASK_REQUESTS)
+
+    def wave(self, jobs):
+        jobs=list(jobs)
+        reserve=len(jobs)*MAX_TASK_REQUESTS
+        if not jobs or reserve>self.request_cap-self.used:
+            raise ValueError("wave exceeds the available request reservation")
+        directory=self.ledger.parent/"wave-ledgers"
+        directory.mkdir(exist_ok=True)
+        children=[self.child(directory/f"{job.index:02}.json") for job in jobs]
+        self.flush("dispatch_wave",{"reserved":reserve})
+        failed=True
+        try:
+            with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+                futures=[pool.submit(child.run,job.role,job.workspace,job.message,MAX_TASK_REQUESTS)
+                         for child,job in zip(children,jobs,strict=True)]
+                results=[f.result() for f in futures]
+            if any(result is None for result in results):
+                raise RuntimeError("wave could not spend its reserved requests")
+            if not all(child.all_idle() for child in children):
+                raise RuntimeError("wave sessions are not confirmed idle")
+            failed=False
+            return results
+        finally:
+            for child in children:
+                self.used+=child.used
+                self.records.extend(child.records)
+                self.routes.extend(child.routes)
+            self.flush("halted_wave" if failed else "idle",
+                       stop_reason="wave_dispatch_failed" if failed else None)
+
     def verify_masks(self, roots):
         plugins=self.api.call("GET","/api/admin/plugin-config")["plugins"]
         sandbox=next(item for item in plugins if item["name"]=="sandbox")
@@ -68,7 +105,7 @@ class Dispatch:
             raise ValueError("unexpected developer role")
         path=f"/api/projects/{self.project}/agents/{role}"
         turns=self.api.call("GET",path+"/config")["config"]["maxTurns"]
-        if type(turns) is not int or not 1<=turns<=8:
+        if type(turns) is not int or not 1<=turns<=MAX_TASK_REQUESTS:
             self.flush("halted_before_dispatch",stop_reason="invalid_turn_limit")
             raise RuntimeError("Optimizer task request limit must be between 1 and 8")
         if turns>min(remaining_phase_requests,self.request_cap-self.used):

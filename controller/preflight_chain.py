@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
+from threading import Barrier
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -135,7 +136,7 @@ def watchdogs(root):
 
 def no_b1_exit(root):
     args=SimpleNamespace(optimizer="fake-opt",source=root,dev_api="fake",token_file=root,
-                         task_stall_seconds=5,task_hard_seconds=10,requests=16)
+                         task_stall_seconds=5,task_hard_seconds=10,requests=16,parallel=2)
     with (patch.object(launcher,"as_user",side_effect=subprocess.CalledProcessError(2,"optimize")) as commands,
           patch.object(launcher,"transfer") as transfer):
         assert launcher.run_pipeline(args,root/"optimizer",root/"evaluator",root)==2
@@ -178,7 +179,8 @@ def replay_controller(root, emit_public_history=None):
     for name, marker in zip(("validation.json", "test.json"), private_canaries[:2], strict=True):
         save(sealed/name, {"fake_only": marker})
     args=SimpleNamespace(start_real=True,run_dir=run_dir,source=seed,server="fake",token_file=seed,
-                         project="fake",task_stall_seconds=5,task_hard_seconds=10,requests=32,mask_root=("/fake",))
+                         project="fake",task_stall_seconds=5,task_hard_seconds=10,requests=112,
+                         parallel=2,mask_root=("/fake",))
     before_run=StringIO()
     with redirect_stdout(before_run):
         assert controller.observe(args)==0
@@ -192,40 +194,52 @@ def replay_controller(root, emit_public_history=None):
         def verify_masks(self, roots):
             assert roots[-1]=="/fake"
 
+        def wave(self, jobs):
+            self.barrier=Barrier(len(jobs),timeout=5)
+            return super().wave(jobs)
+
+        def child(self, ledger):
+            child=FakeDispatch(self.server,self.token_file,self.project,ledger,
+                               self.task_stall_seconds,self.task_hard_seconds,8)
+            child.barrier=self.barrier
+            return child
+
         def run(self, role, workspace, prompt, remaining):
             assert remaining>0 and "父版 Git 提交" in prompt
-            if self.used==0:
+            index=int(workspace.name.split("-")[-1])
+            if index==1:
                 assert (workspace/"bot/bot.py").is_file() and (workspace/"AGENTS.md").is_file()
                 assert git(workspace,"config","core.sparseCheckout")=="true"
                 assert not (workspace/"design-notes.md").exists()
+            else:
+                self.barrier.wait()
             self.flush("dispatch",{"session":private_canaries[2],"reserved":8})
-            in_flight=controller.observation(read(self.ledger))
-            assert in_flight["pending_reservation"]==8
-            assert in_flight["settled_requests"]==self.used
-            assert in_flight["published_progress"]["completed_rounds"]==self.used
+            if index==1:
+                in_flight=controller.observation(read(self.ledger))
+                assert in_flight["pending_reservation"]==8 and in_flight["settled_requests"]==0
+                assert in_flight["published_progress"]["completed_rounds"]==0
             self.used+=1
             save(workspace/"raw-task.json", {"debug": private_canaries[2]})
-            body=('        if len(history) == 1:\n'
-                  f'            return "{"错误" if self.used==2 else "保留"}"\n'
-                  '        if "山河" in history[0]:\n            return "山河"\n'
-                  '        return "云海"\n')
-            if self.used==1:
-                body=('        if Path("/runtime/memory.py").exists():\n'
-                      '            from memory import Bot as MemoryBot\n'
-                      '            return MemoryBot().reply(history)\n'
-                      '        if len(history)>1 and not history[0].startswith("第0组"):\n'
-                      '            return "待定"\n'+body)
-                helper=workspace/"bot/answers/bootstrap.py"
-                helper.parent.mkdir(parents=True)
-                helper.write_text("# Temporary helper from B1.\n",encoding="utf-8")
-                helper.chmod(0o755)
-                git(workspace,"add","--","bot/answers/bootstrap.py")
-            if self.used==3:
-                git(workspace,"rm","--","bot/answers/bootstrap.py")
-            if self.used<=3:
-                candidate(workspace,body,"memory.py" if role=="dialogue_state" else "bot.py",
-                          f"\n\n{private_canaries[4]}")
-            return {"result":"task_end","requests":1,"seconds":0.01,"session":private_canaries[2]}
+            bodies={
+                1:("formatting.py",'def answer(history,memory):\n'
+                   '    if len(history)==1: return "保留"\n'
+                   '    if history[0].startswith("第0组") or (memory.get("second") and history[0].startswith("第1组")):\n'
+                   '        return "山河" if "山河" in history[0] else "云海"\n'),
+                3:("memory.py",'def observe(history):\n    return {"second": True}\n'),
+                4:("answer_routing.py",'def answer(history,memory):\n'
+                   '    return "山河" if "山河" in history[0] else "云海"\n'),
+                5:("followup.py",'def answer(history,memory):\n    return "错误"\n'),
+            }
+            if index in bodies:
+                name,body=bodies[index]
+                path=workspace/"bot"/name
+                path.write_text(body,encoding="utf-8")
+                git(workspace,"add","--",f"bot/{name}")
+                message="预检：固定模块\n\n问题：一组假题。\n发现：假卷。\n解决：合用。\n效果：预检。\n证据与指标：假题。"
+                git(workspace,"commit","-m",message+f"\n\n{private_canaries[4]}")
+            task={"result":"task_end","requests":1,"seconds":0.01,"session":private_canaries[2]}
+            self.records.append(task)
+            return task
 
         def all_idle(self):
             return True
@@ -240,9 +254,11 @@ def replay_controller(root, emit_public_history=None):
           patch("workflow.evaluate_bundle",side_effect=fake_raw_reply)):
         assert controller.optimize(args)==0
     assert read(run_dir/"round-01.json")["decision"]=="accepted"
-    assert read(run_dir/"round-03.json")["decision"]=="regression"
+    assert read(run_dir/"round-03.json")["decision"]=="accepted"
     finished=read(run_dir/"round-04.json")
     assert finished["decision"]=="accepted"
+    assert finished["assigned_parent"]!=finished["parent"] and finished["submitted_candidate"]!=finished["candidate"]
+    assert read(run_dir/"round-05.json")["decision"]=="regression"
     assert read(run_dir/"handoff.json")["handoff"]["candidates"][0]["commit"]==finished["candidate"]
     assert private_canaries[2] in (run_dir/"round-03.json").read_text(encoding="utf-8")
     assert private_canaries[3] in (run_dir/"answers-03.json").read_text(encoding="utf-8")
@@ -255,9 +271,9 @@ def replay_controller(root, emit_public_history=None):
         assert controller.observe(args)==0
     observed=json.loads(view.getvalue())
     assert ledger.read_bytes()==before_observe and private_canaries[2] not in view.getvalue()
-    assert observed["state"]=="frozen" and observed["stop_reason"]=="two_rounds_without_acceptance"
-    assert observed["settled_requests"]==5 and observed["pending_reservation"]==0
-    assert observed["published_progress"]["completed_rounds"]==5
+    assert observed["state"]=="frozen" and observed["stop_reason"]=="no_acceptance_in_lane_pass"
+    assert observed["settled_requests"]==13 and observed["pending_reservation"]==0
+    assert observed["published_progress"]["completed_rounds"]==13
     assert observed["published_progress"]["b1_formed"]
     assert observed["published_progress"]["retained_source_commit"]==finished["candidate"]
     assert observed["published_progress"]["published_commit"]==git(published,"rev-parse","HEAD")
@@ -288,8 +304,6 @@ def replay_controller(root, emit_public_history=None):
             absent=subprocess.run(["git","-C",str(published),"cat-file","-e",record["candidate"]],
                                   capture_output=True)
             assert absent.returncode!=0
-    assert git(published,"ls-tree","-r",published_rounds[0],"--","bot/answers/bootstrap.py").startswith("100755 ")
-    assert "D\tbot/answers/bootstrap.py" in git(published,"show","--format=","--name-status",published_rounds[2])
     history=git(published,"log","--format=full","-p",branch,"--")
     assert all(marker not in history for marker in private_canaries)
     assert not git(published,"remote")
@@ -301,7 +315,8 @@ def replay_controller(root, emit_public_history=None):
         "branch":branch,
         "commits":len(commits),
         "log":git(published,"log","--first-parent","--format=%h %an | %s",branch,"--"),
-        "rollback_message":git(published,"show","-s","--format=%B",published_rounds[1]),
+        "rollback_message":git(published,"show","-s","--format=%B",published_rounds[3]),
+        "parallel_stale_candidate_merged":True,
     }
 
 
@@ -383,6 +398,7 @@ def run(root, emit=None, emit_public_history=None):
         "test_reopen_rejected": True, "wrong_handoff_rejected":True,
         "abort_failure_stopped_and_ledger_persisted": True,
         "coordinator_git_fetch_merge_and_freeze": True,
+        "parallel_candidates_rebased_and_retested": publication["parallel_stale_candidate_merged"],
         "public_history_scope_verified": True,
         "detached_tag_preflight_verified": True,
         "validation_probe_regression_rejected": True,
