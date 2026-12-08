@@ -66,19 +66,21 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
     notes=[role_note] if isinstance(role_note,dict) else list(role_note or ())
     latest_note=notes[-1] if notes else None
     board_hint=f"及 .local/lane-notes/{role}.md（如有）" if self_check else ""
+    subdir=f"bot/lanes/{role}/"
     if self_check:
         check_step=(f"请严格按三步闭环在 {MAX_TASK_REQUESTS} 次请求内完成交付：\n"
                     f"第一步（合并读取与定位）：用第 1 次工具调用一并读取 AGENTS.md、bot/bot.py、{lane['path']}（如存在）{board_hint}，"
                     "结合公开错例、公开保护题与本席上次尝试定位问题；\n"
-                    f"第二步（实现并跑本地公开自测）：在 {lane['path']} 编写最小可用规则，运行 python3 -B .local/self_check.py 并用换过数据的输入检查；\n"
-                    f"第三步（保底提交或限次修正）：一旦 self_check.py 通过（退出码 0），立即执行 git add -- {lane['path']} 和 git commit 保底交付，"
+                    f"第二步（实现并跑本地公开自测）：本席主入口为 {lane['path']}，如需拆分辅助子模块可放在专属子目录 {subdir} 下，"
+                    "编写最小可用规则，运行 python3 -B .local/self_check.py 并用换过数据的输入检查；\n"
+                    f"第三步（保底提交或限次修正）：一旦 self_check.py 通过（退出码 0），立即执行 git add -- {lane['path']}（若使用了 {subdir} 则一并 git add）和 git commit 保底交付，"
                     "不要继续堆砌未测规则；若 self_check.py 报保护题退步或目标题未过，在剩余请求额度内最多修正 1～2 次并重跑自测后再提交，"
                     "切勿在未提交状态下耗尽 8 次请求。\n")
     else:
         check_step=(f"请严格按三步闭环在 {MAX_TASK_REQUESTS} 次请求内完成交付：\n"
                     f"第一步（合并读取与定位）：用第 1 次工具调用一并读取 AGENTS.md、bot/bot.py 与 {lane['path']}（如存在），定位公开错例问题；\n"
-                    f"第二步（实现并跑本地公开自测）：在 {lane['path']} 编写最小可用规则，用 python3 -B 检查换过数据的输入；\n"
-                    f"第三步（保底提交或限次修正）：检查通过后立即执行 git add -- {lane['path']} 和 git commit 保底交付，"
+                    f"第二步（实现并跑本地公开自测）：本席主入口为 {lane['path']}，如需拆分辅助子模块可放在专属子目录 {subdir} 下，编写最小可用规则，用 python3 -B 检查换过数据的输入；\n"
+                    f"第三步（保底提交或限次修正）：检查通过后立即执行 git add -- {lane['path']}（若使用了 {subdir} 则一并 git add）和 git commit 保底交付，"
                     "切勿在未提交状态下耗尽 8 次请求。\n")
     extra=""
     if self_check:
@@ -87,7 +89,7 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
             extra+=f"本席历史黑板：.local/lane-notes/{role}.md（累计 {len(notes)} 次尝试，可查看历次退步、抢答与未提交提醒）\n"
     if latest_note is not None:
         extra+=f"本席上次尝试：{json.dumps(latest_note,ensure_ascii=False)}\n"
-    return (f"本轮席位：{lane['name']}。只改 {lane['path']}。已核对父版 Git 提交 {parent}。\n"
+    return (f"本轮席位：{lane['name']}。本席主入口为 {lane['path']}，如需拆分辅助子模块可放在专属子目录 {subdir} 下（提交时一并 git add）。已核对父版 Git 提交 {parent}。\n"
             "工作区内只有必要的本地源码和约定，分离 HEAD 可直接提交。\n"
             f"{check_step}"
             f"{lane['instructions']}\n"
@@ -216,7 +218,7 @@ def summarize_role_note(record, commit_message, role, rows, output, workspace=No
     else:
         tried=record.get("detail") or record["decision"]
         if workspace is not None:
-            status=git(workspace,"status","--porcelain","--","bot/")
+            status=git(workspace,"status","--porcelain","-uall","--","bot/")
             uncommitted=[line.strip().split()[-1] for line in status.splitlines() if line.strip()]
             if uncommitted:
                 tried=f"{tried} | 未提交工作区改动: {', '.join(uncommitted)}"

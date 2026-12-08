@@ -1,17 +1,46 @@
 """Fixed plumbing installed into the otherwise empty B0; it has no reply rules."""
 from importlib import import_module
 from importlib.util import find_spec
+import math
+from pathlib import Path
+import sys
 from types import MappingProxyType
 
+_HERE = str(Path(__file__).resolve().parent)
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+__path__ = [_HERE]
 
 ORDER = ("formatting", "reasoning", "followup", "knowledge", "answer_routing")
 
 
+def _unpack(raw):
+    if raw is None:
+        return None
+    if isinstance(raw, str):
+        if not raw:
+            raise TypeError("reply must be a non-empty str")
+        return 1.0, raw
+    if isinstance(raw, tuple) and len(raw) == 2:
+        score, reply = raw
+    elif isinstance(raw, dict) and "score" in raw and "reply" in raw:
+        score, reply = raw["score"], raw["reply"]
+    else:
+        raise TypeError("answer() must return str, (score, reply), {'score': score, 'reply': reply}, or None")
+    if isinstance(score, bool) or not isinstance(score, (int, float)) or not math.isfinite(score) or score <= 0:
+        raise TypeError("confidence score must be a positive finite int or float")
+    if not isinstance(reply, str) or not reply:
+        raise TypeError("reply must be a non-empty str")
+    return float(score), reply
+
+
 class Bot:
     last_module = "fallback"
+    last_score = 0.0
 
     def reply(self, history):
         self.last_module = "fallback"
+        self.last_score = 0.0
         turns = tuple(history)
         if not turns:
             return "暂时无法作答。"
@@ -20,10 +49,16 @@ class Bot:
             memory.update(import_module("memory").observe(turns))
         memory["turns"] = turns
         view = MappingProxyType(memory)
-        for name in ORDER:
+        candidates = []
+        for index, name in enumerate(ORDER):
             if find_spec(name) is not None:
-                reply = import_module(name).answer(turns, view)
-                if reply is not None:
-                    self.last_module = name
-                    return reply
+                parsed = _unpack(import_module(name).answer(turns, view))
+                if parsed is not None:
+                    score, text = parsed
+                    candidates.append((score, -index, name, text))
+        if candidates:
+            score, _, name, text = max(candidates, key=lambda item: (item[0], item[1]))
+            self.last_module = name
+            self.last_score = score
+            return text
         return "暂时无法作答。"

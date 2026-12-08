@@ -15,8 +15,11 @@ import compare_dispatch
 import main as controller
 import launch_wsl as launcher
 from penguin_tasks import Dispatch
+from public_history import PublicHistory
+from roster import CAPABILITY_PATHS
+import starter_bot
 from workflow import (Development, Rejected, controller_fingerprint, digest, evaluate_bundle, export, frozen_handoff, git,
-                      independent_evaluation, inspect, rank, read, save)
+                      independent_evaluation, inspect, materialize, rank, read, save)
 
 
 def label(value, wrong):
@@ -241,6 +244,95 @@ def lane_blackboard_and_scheduling():
     assert "formatting" not in scheduled
     assert scheduled[0]=="knowledge"
     assert scheduled.index("reasoning")<scheduled.index("answer_routing")
+
+
+def arbiter_and_lane_subdir(root):
+    seed=root/"subdir-seed"
+    seed.mkdir()
+    subprocess.run(["git","init","-q","-b","main","--object-format=sha256",str(seed)],check=True)
+    git(seed,"config","user.name","RSI Preflight")
+    git(seed,"config","user.email","preflight@local.invalid")
+    (seed/"AGENTS.md").write_text("子目录与仲裁预检\n",encoding="utf-8")
+    git(seed,"add","AGENTS.md")
+    git(seed,"commit","-m","子目录预检起点")
+    starting_commit=git(seed,"rev-parse","HEAD")
+    control=root/"subdir-control"
+    b0=controller.setup_baseline(seed,control)
+    rows=deck("subdir-deck")
+    base_outcome=evaluate_bundle(b0,rows)
+    history=PublicHistory(root/"subdir-public","subdir-check",seed,starting_commit,control)
+    history.baseline(b0,base_outcome)
+
+    helper=control/"bot/lanes/reasoning/helper.py"
+    helper.parent.mkdir(parents=True,exist_ok=True)
+    helper.write_text('def pick_word(first_turn):\n    return "山河" if "山河" in first_turn else "云海"\n',encoding="utf-8")
+    (control/"bot/reasoning.py").write_text(
+        'from lanes.reasoning.helper import pick_word\n\n'
+        'def answer(history, memory):\n'
+        '    if len(history)==1:\n'
+        '        return {"score": 1.1, "reply": "保留"}\n'
+        '    if history[0].startswith("第0组"):\n'
+        '        return (1.2, pick_word(history[0]))\n'
+        '    return None\n',
+        encoding="utf-8",
+    )
+    msg="预检：子目录辅助模块\n\n问题：单文件受限。\n发现：可拆分子模块。\n解决：新增 helper。\n效果：通过。\n证据与指标：假卷。"
+    git(control,"add","--","bot/reasoning.py","bot/lanes/reasoning/helper.py")
+    git(control,"commit","-m",msg)
+    cand=inspect(control,b0["commit"],CAPABILITY_PATHS["reasoning"])
+    assert cand["changed"]==2 and "bot/lanes/reasoning/helper.py" in cand["files"]
+    mat_dir=root/"subdir-materialized"
+    mat_dir.mkdir()
+    materialize(cand,mat_dir)
+    assert (mat_dir/"bot/lanes/reasoning/helper.py").is_file()
+    scored=evaluate_bundle(cand,rows)
+    assert rank(scored)==(1,1) and scored["rows"][0]["module"]=="reasoning"
+    rec={"index":1,"role":"reasoning","parent":b0["commit"],"assigned_parent":b0["commit"],
+         "submitted_candidate":cand["commit"],"candidate":cand["commit"],"source":cand["source"],
+         "changed":2,"paths":["bot/reasoning.py","bot/lanes/reasoning/helper.py"],
+         "decision":"accepted","task":{"result":"task_end","requests":1,"seconds":0.01}}
+    history.round(rec,base_outcome,scored,cand,True)
+    pub_files=git(history.directory,"ls-tree","-r","--name-only","HEAD","--","bot").splitlines()
+    assert "bot/reasoning.py" in pub_files and "bot/lanes/reasoning/helper.py" in pub_files
+
+    other_sub=control/"bot/lanes/knowledge/x.py"
+    other_sub.parent.mkdir(parents=True,exist_ok=True)
+    other_sub.write_text("X = 1\n",encoding="utf-8")
+    git(control,"add","--","bot/lanes/knowledge/x.py")
+    git(control,"commit","-m",msg)
+    rejected(lambda: inspect(control,cand["commit"],CAPABILITY_PATHS["reasoning"]),"outside")
+
+    git(control,"switch","--detach",cand["commit"])
+    (control/"bot/followup.py").write_text(
+        'def answer(history, memory):\n'
+        '    if len(history)>1:\n'
+        '        return (0.4, "错误")\n'
+        '    return None\n',
+        encoding="utf-8",
+    )
+    (control/"bot/answer_routing.py").write_text(
+        'def answer(history, memory):\n'
+        '    if len(history)>1:\n'
+        '        return "山河" if "山河" in history[0] else "云海"\n'
+        '    return None\n',
+        encoding="utf-8",
+    )
+    git(control,"add","--","bot/followup.py","bot/answer_routing.py")
+    git(control,"commit","-m",msg)
+    arb_bundle=export(control,git(control,"rev-parse","HEAD"))
+    arb_outcome=evaluate_bundle(arb_bundle,rows)
+    assert rank(arb_outcome)==(3,1)
+    by_id={r["id"]:r for r in arb_outcome["rows"]}
+    assert by_id["subdir-deck-0-a"]["module"]=="reasoning"
+    assert by_id["subdir-deck-1-a"]["module"]=="answer_routing"
+    assert by_id["subdir-deck-2-a"]["module"]=="answer_routing"
+    for bad in ((0,"答"),(True,"答"),"  "[2:],(1.0,""),{"score":-1,"reply":"答"},123):
+        try:
+            starter_bot._unpack(bad)
+        except TypeError:
+            pass
+        else:
+            raise AssertionError(f"expected TypeError for {bad!r}")
 
 
 def replay_controller(root, emit_public_history=None):
@@ -538,6 +630,7 @@ def run(root, emit=None, emit_public_history=None):
     no_b1_exit(root)
     bootstrap_work_orders()
     lane_blackboard_and_scheduling()
+    arbiter_and_lane_subdir(root)
     publication=replay_controller(root,emit_public_history)
     repo=root/"git"
     repo.mkdir()
@@ -623,6 +716,7 @@ def run(root, emit=None, emit_public_history=None):
         "role_rollback_feedback_verified": True,
         "matched_self_check_comparison_verified": publication["matched_self_check_comparison_verified"],
         "lane_blackboard_and_three_step_loop_verified": True,
+        "arbiter_and_lane_subdir_verified": True,
         "public_history_scope_verified": True,
         "detached_tag_preflight_verified": True,
         "validation_probe_regression_rejected": True,
