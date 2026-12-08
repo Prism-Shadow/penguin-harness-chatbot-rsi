@@ -4,8 +4,8 @@ PenguinHarness 调度 DeepSeek-flash，从只会给兜底答复的 B0 起步，�
 
 ## 从哪一步开始
 
-1. **复刻调度链路。** 在 Linux 或 WSL 安装 Python 3.10+、Git 和 Bubblewrap。运行 `python3 -B controller/preflight_chain.py --out /tmp/rsi-preflight.json`，可无模型调用检查候选、并行提交、串行复测、回退及独立开卷门槛。
-2. **从零派出自己的 Agent。** 按[公开复刻指南](docs/公开复刻指南.md)启动 PenguinHarness、登记开发席、复验权限，运行公开开发模式。公开卷和评分器随仓库交付，足以复刻 B0、B1 和开发迭代过程。
+1. **复刻调度链路。** 在 Linux 或 WSL 安装 Python 3.10+、Git 和 Bubblewrap。运行 `python3 -B controller/preflight_chain.py --out /tmp/rsi-preflight.json`，可无模型调用检查候选、提交前公开自测、跨席抢答记录、同席位回退反馈、并行合入及独立开卷门槛。
+2. **从零派出自己的 Agent。** 按[公开复刻指南](docs/公开复刻指南.md)启动 PenguinHarness、登记开发席、复验权限，运行公开开发模式或 `compare_dispatch.py` 对照实验（支持 `--mode parallel` 并发对照与 `--mode self-check` 提交前公开自测对照）。公开卷和评分器随仓库交付，足以复刻 B0、B1 和开发迭代过程。
 3. **核对一轮。** 从运行目录的 `public-git` 看 Agent 的原交提交、控制器复测版本、分数及采纳决定。正式测试题由独立评测方封存，公开开发结果只能说明程序在开发题上的表现。
 
 ## 公开实验材料
