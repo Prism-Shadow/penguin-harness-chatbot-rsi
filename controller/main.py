@@ -315,9 +315,9 @@ def recover(args):
         proxy=Dispatch.__new__(Dispatch)
         from penguin_tasks import Client
         proxy.api=Client(args.server,args.token_file)
-        routes=set(status["sessions"])
+        routes=proxy.recover_routes(status)
         for ledger in (args.run_dir/"wave-ledgers").glob("*.json"):
-            routes.update(read(ledger)["sessions"])
+            routes.update(proxy.recover_routes(read(ledger)))
         for route in sorted(routes):
             if proxy.state(route)["status"]!="idle":
                 proxy.abort(route)

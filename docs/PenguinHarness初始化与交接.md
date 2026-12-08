@@ -10,7 +10,7 @@
 | PenguinHarness Project / Agent State | 独立的开发与评测 Project。各席位在服务器的数据根保存提示词和任务上限，由配置脚本登记并回读 |
 | Session Workspace | 正式派任务时显式传入的 WSL 绝对路径。开发席读写自己的候选副本，评测席在另一个 Linux 账号。单个席位的 Git 工作目录和长驻 Agent State 是两个对象 |
 
-本机各有一台环回服务。开发服务 `localhost:49736` 的 Project 为 `chatbot_rsi_scratch_dev`，登记对话状态、回答路由、公开质量三席。独立评测服务 `localhost:49737` 的 Project 为 `chatbot_rsi_scratch_eval`，登记独立评测一席。开发与评测使用各自服务里的本地凭据。控制器是外部脚本的职责，不另挂一个常驻改代码 Agent。
+本机各有一台环回服务。开发服务 `localhost:49736` 的 Project 为 `chatbot_rsi_scratch_dev`，登记六个开发席和公开质量席。独立评测服务 `localhost:49737` 的 Project 为 `chatbot_rsi_scratch_eval`，登记独立评测一席。开发与评测使用各自服务里的本地凭据。六个开发席的职责、权责和依据见[分席说明](分席与并发.md)。控制器统一处理调度、监督和整机合入。
 
 开发基础工作树为 `/var/lib/penguin-permission-lab/optimizer/workspace/chatbot-rsi-scratch`，从本地 Git bundle 导入设计分支。派发正式任务时控制器仍须给每个可并行任务单独工作目录和父版。正式题由评测账号另行封存，在工作区和模型提示词之外。
 
