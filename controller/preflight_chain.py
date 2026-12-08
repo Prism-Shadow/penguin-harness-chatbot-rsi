@@ -150,7 +150,7 @@ def bootstrap_work_orders():
         message=controller.bootstrap_order("fake-parent",number,rows)
         example=by_id[example_id]
         assert focus in message and example["prompt"] in message and example["label"]["reference"] in message
-        assert "换过数据" in message and "提交一个 Git commit" in message
+        assert "换过数据" in message and "不要把提交拆到下一次模型请求" in message
     assert controller.bootstrap_order("fake-parent",1,rows)!=controller.bootstrap_order("fake-parent",2,rows)
 
 
@@ -161,7 +161,8 @@ def replay_controller(root, emit_public_history=None):
     git(seed,"config","user.name","RSI Preflight")
     git(seed,"config","user.email","preflight@local.invalid")
     (seed/"AGENTS.md").write_text("假卷预检\n",encoding="utf-8")
-    git(seed,"add","AGENTS.md")
+    (seed/"design-notes.md").write_text("起步任务无需查看。\n",encoding="utf-8")
+    git(seed,"add","AGENTS.md","design-notes.md")
     git(seed,"commit","-m","空起点")
     git(seed,"switch","-c","experiment/pilot")
     git(seed,"commit","--allow-empty","-m","固定非 main 起跑点")
@@ -193,6 +194,10 @@ def replay_controller(root, emit_public_history=None):
 
         def run(self, role, workspace, prompt, remaining):
             assert remaining>0 and "父版 Git 提交" in prompt
+            if self.used==0:
+                assert (workspace/"bot/bot.py").is_file() and (workspace/"AGENTS.md").is_file()
+                assert git(workspace,"config","core.sparseCheckout")=="true"
+                assert not (workspace/"design-notes.md").exists()
             self.flush("dispatch",{"session":private_canaries[2],"reserved":8})
             in_flight=controller.observation(read(self.ledger))
             assert in_flight["pending_reservation"]==8
