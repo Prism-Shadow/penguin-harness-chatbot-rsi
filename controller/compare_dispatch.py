@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import time
 
-from main import candidate_task, integrate, prepare_task, public_deck, setup_baseline
+from main import candidate_task, integrate, prepare_task, public_deck, setup_baseline, write_lane_board
 from penguin_tasks import DEFAULT_TASK_HARD_SECONDS, DEFAULT_TASK_STALL_SECONDS, Dispatch
 from public_history import PublicHistory
 from roster import DEVELOPMENT, MAX_TASK_REQUESTS
@@ -47,7 +47,9 @@ def arm(args,b0,base,b1,b1_result,b1_outcome,seed,rows,checks,width,*,self_check
     development=Development(b1,b1_outcome,{b0["source"],b1["source"]})
     schedule=ROLES*getattr(args,"passes",1)
     dispatch=dispatch_for(root,args,len(schedule)*MAX_TASK_REQUESTS)
-    role_notes={b1_result["role"]:b1_result["role_note"]} if "role_note" in b1_result else {}
+    role_notes={b1_result["role"]:[b1_result["role_note"]]} if "role_note" in b1_result else {}
+    for role,notes in role_notes.items():
+        write_lane_board(root,None,role,notes,self_check=self_check)
     elapsed_start=time.monotonic()
     elapsed_dispatch=0.0
     decisions=[]
@@ -63,6 +65,9 @@ def arm(args,b0,base,b1,b1_result,b1_outcome,seed,rows,checks,width,*,self_check
             elapsed_dispatch+=time.monotonic()-t0
         for job,result in zip(jobs,replies,strict=True):
             record,artifact=integrate(job,result,control,root,history,development,rows,checks,False)
+            if "role_note" in record:
+                role_notes.setdefault(job.role,[]).append(record["role_note"])
+                write_lane_board(root,None,job.role,role_notes[job.role],self_check=self_check)
             decisions.append({k:record.get(k) for k in ("role","decision","assigned_parent","rank","detail","regressed","intercepted")})
             if artifact:
                 snapshots.append((artifact,rank(development.outcome)))
@@ -81,7 +86,8 @@ def arm(args,b0,base,b1,b1_result,b1_outcome,seed,rows,checks,width,*,self_check
                 record,artifact=integrate(job,result,control,root,history,development,rows,checks,False)
                 feedback.append(record)
                 if "role_note" in record:
-                    role_notes[job.role]=record["role_note"]
+                    role_notes.setdefault(job.role,[]).append(record["role_note"])
+                    write_lane_board(root,None,job.role,role_notes[job.role],self_check=self_check)
                 decisions.append({k:record.get(k) for k in ("role","decision","assigned_parent","rank","detail","regressed","intercepted")})
                 if artifact:
                     snapshots.append((artifact,rank(development.outcome)))

@@ -184,6 +184,65 @@ def bootstrap_work_orders():
     assert controller.bootstrap_order("fake-parent",1,rows)!=controller.bootstrap_order("fake-parent",2,rows)
 
 
+def lane_blackboard_and_scheduling():
+    synth_deck=[
+        {"id":"soc-j1","skill":"social","kind":"single","metric":"judge_only","turns":1,"history":[],
+         "prompt":"寒暄1","label":label("好","差")},
+        {"id":"soc-j2","skill":"social","kind":"single","metric":"judge_only","turns":1,"history":[],
+         "prompt":"寒暄2","label":label("好","差")},
+        {"id":"life-o1","skill":"life","kind":"single","metric":"objective","turns":1,"history":[],
+         "prompt":"生活1","label":label("甲","乙")},
+        {"id":"life-o2","skill":"life","kind":"single","metric":"objective","turns":1,"history":[],
+         "prompt":"生活2","label":label("甲","乙")},
+        {"id":"write-p1","skill":"writing","kind":"single","metric":"open","turns":1,"history":[],
+         "prompt":"写作1","label":label("丙","丁")},
+        {"id":"write-p2","skill":"writing","kind":"single","metric":"open","turns":1,"history":[],
+         "prompt":"写作2","label":label("丙","丁")},
+        {"id":"fmt-solved","skill":"format","kind":"single","metric":"objective","turns":1,"history":[],
+         "prompt":"格式1","label":label("戊","己")},
+        {"id":"know-o1","skill":"knowledge","kind":"single","metric":"objective","turns":1,"history":[],
+         "prompt":"知识1","label":label("庚","辛")},
+        {"id":"reas-o1","skill":"math","kind":"single","metric":"objective","turns":1,"history":[],
+         "prompt":"推理1","label":label("壬","癸")},
+    ]
+    synth_outcome={
+        "rows":[
+            {"id":"soc-j1","pass":False,"reason":"judge_only"},
+            {"id":"soc-j2","pass":False,"reason":"judge_only"},
+            {"id":"life-o1","pass":False,"reason":"wrong"},
+            {"id":"life-o2","pass":False,"reason":"wrong"},
+            {"id":"write-p1","pass":False,"reason":"wrong"},
+            {"id":"write-p2","pass":False,"reason":"wrong"},
+            {"id":"fmt-solved","pass":True,"reason":"ok"},
+            {"id":"know-o1","pass":False,"reason":"wrong"},
+            {"id":"reas-o1","pass":False,"reason":"wrong"},
+        ],
+        "answers":["答"]*len(synth_deck),
+    }
+    pick0=controller.choose_cases(synth_outcome,synth_deck,0,"answer_routing")
+    pick1=controller.choose_cases(synth_outcome,synth_deck,1,"answer_routing")
+    assert len(pick0)==2 and {c["skill"] for c in pick0}=={"life","writing"}
+    assert len(pick1)==2 and {c["skill"] for c in pick1}=={"life","writing"}
+    assert [c["id"] for c in pick0]!=[c["id"] for c in pick1]
+    assert all(not c["id"].startswith("soc-j") for c in pick0+pick1)
+
+    all_lanes=list(controller.LANES)
+    assert controller.schedule_lanes(all_lanes,{},synth_outcome,synth_deck,first_pass=True)==all_lanes
+    scheduled=controller.schedule_lanes(
+        all_lanes,
+        {
+            "knowledge":[{"round":6,"role":"knowledge","decision":"invalid","uncommitted":["bot/knowledge.py"]}],
+            "reasoning":[{"round":7,"role":"reasoning","decision":"invalid","uncommitted":[]}],
+            "answer_routing":[{"round":4,"role":"answer_routing","decision":"no_improvement","uncommitted":[]}],
+        },
+        synth_outcome,
+        synth_deck,
+    )
+    assert "formatting" not in scheduled
+    assert scheduled[0]=="knowledge"
+    assert scheduled.index("reasoning")<scheduled.index("answer_routing")
+
+
 def replay_controller(root, emit_public_history=None):
     seed=root/"empty-source"
     seed.mkdir()
@@ -246,9 +305,20 @@ def replay_controller(root, emit_public_history=None):
                 self.barrier.wait()
             if index>=3:
                 assert "公开保护题：" in prompt and ".local/self_check.py" in prompt
+                assert "第一步（合并读取与定位）" in prompt and "第三步（保底提交或限次修正）" in prompt
             if index==11:
                 assert role=="followup" and "本席上次尝试：" in prompt
+                assert ".local/lane-notes/followup.md" in prompt
                 assert "mock-loop-2-a" in prompt and "解决：合用。" in prompt
+                board_file=workspace/".local/lane-notes/followup.md"
+                assert board_file.is_file() and not git(workspace,"status","--porcelain")
+                board_text=board_file.read_text(encoding="utf-8")
+                assert "第 5 轮" in board_text and "regression" in board_text
+                assert "mock-loop-2-a" in board_text and "answer_routing" in board_text
+            if index==13:
+                assert role=="reasoning" and ".local/lane-notes/reasoning.md" in prompt
+                reas_board=(workspace/".local/lane-notes/reasoning.md").read_text(encoding="utf-8")
+                assert "bot/reasoning.py" in reas_board and not git(workspace,"status","--porcelain")
             self.flush("dispatch",{"session":private_canaries[2],"reserved":8})
             if index==1:
                 in_flight=controller.observation(read(self.ledger))
@@ -256,6 +326,9 @@ def replay_controller(root, emit_public_history=None):
                 assert in_flight["published_progress"]["completed_rounds"]==0
             self.used+=1
             save(workspace/"raw-task.json", {"debug": private_canaries[2]})
+            if index==7:
+                (workspace/"bot/reasoning.py").write_text("def answer(history,memory):\n    return None\n",
+                                                          encoding="utf-8")
             bodies={
                 1:("formatting.py",'def answer(history,memory):\n'
                    '    if len(history)==1: return "保留"\n'
@@ -313,6 +386,11 @@ def replay_controller(root, emit_public_history=None):
     assert regressed_round["role_note"]["tried"]=="预检：固定模块 | 解决：合用。"
     assert regressed_round["role_note"]["cases"][0]["id"]=="mock-loop-2-a"
     assert private_canaries[4] not in json.dumps(regressed_round["role_note"],ensure_ascii=False)
+    uncommitted_round=read(run_dir/"round-07.json")
+    assert uncommitted_round["role_note"]["uncommitted"]==["bot/reasoning.py"]
+    assert "未提交工作区改动: bot/reasoning.py" in uncommitted_round["role_note"]["tried"]
+    assert "bot/reasoning.py" in (run_dir/"lane-notes/reasoning.md").read_text(encoding="utf-8")
+    assert "mock-loop-2-a" in (run_dir/"lane-notes/followup.md").read_text(encoding="utf-8")
     assert read(run_dir/"handoff.json")["handoff"]["candidates"][0]["commit"]==finished["candidate"]
     assert private_canaries[2] in (run_dir/"round-03.json").read_text(encoding="utf-8")
     assert private_canaries[3] in (run_dir/"answers-03.json").read_text(encoding="utf-8")
@@ -459,6 +537,7 @@ def run(root, emit=None, emit_public_history=None):
     wave_budget(root)
     no_b1_exit(root)
     bootstrap_work_orders()
+    lane_blackboard_and_scheduling()
     publication=replay_controller(root,emit_public_history)
     repo=root/"git"
     repo.mkdir()
@@ -543,6 +622,7 @@ def run(root, emit=None, emit_public_history=None):
         "precommit_public_self_check_verified": True,
         "role_rollback_feedback_verified": True,
         "matched_self_check_comparison_verified": publication["matched_self_check_comparison_verified"],
+        "lane_blackboard_and_three_step_loop_verified": True,
         "public_history_scope_verified": True,
         "detached_tag_preflight_verified": True,
         "validation_probe_regression_rejected": True,

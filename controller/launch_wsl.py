@@ -125,7 +125,7 @@ def main():
         "task_watchdogs_and_reservation_verified","read_only_observation_verified",
         "parallel_candidates_rebased_and_retested","route_interception_recorded",
         "precommit_public_self_check_verified","role_rollback_feedback_verified",
-        "matched_self_check_comparison_verified",
+        "matched_self_check_comparison_verified","lane_blackboard_and_three_step_loop_verified",
     )):
         parser.error("Run the fake-chain preflight again for this version of the controller")
     owned_dir(args.optimizer,args.optimizer_root)

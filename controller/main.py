@@ -9,7 +9,7 @@ import sys
 
 from penguin_tasks import DEFAULT_TASK_HARD_SECONDS, DEFAULT_TASK_STALL_SECONDS, Dispatch
 from public_history import PublicHistory
-from roster import DEFAULT_PARALLEL, DEFAULT_REQUESTS, LANES, MAX_TASK_REQUESTS, PROMPT
+from roster import DEFAULT_PARALLEL, DEFAULT_REQUESTS, FAST_LANES, HEAVY_LANES, LANES, MAX_TASK_REQUESTS, PROMPT
 from starter_bot import ORDER
 from workflow import (ROOT, CAPABILITY_PATHS, Development, Rejected, clone_local, development_rank, digest, evaluate_bundle,
                       export, frozen_handoff, git, git_bytes, independent_evaluation, inspect, interceptions, lock, rank,
@@ -63,20 +63,32 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
     lane=LANES[role]
     feedback=[{key:row[key] for key in ("role","decision","rank","regressed","intercepted") if key in row}
               for row in previous]
-    check_step=(f"同一次 exec_command 中写入 {lane['path']}，运行 python3 -B .local/self_check.py 并用换过数据的输入检查，"
-                f"确认保护题零退步且目标题通过后用 git add -- {lane['path']} 和 git commit 交付。"
-                "若 self_check.py 提示保护题退步或目标题未过，先修正再提交；检查通过时不要把提交留到下一次请求。\n"
-                if self_check else
-                f"同一次 exec_command 中写入 {lane['path']}，用 python3 -B 检查换过数据的输入，"
-                f"检查通过后用 git add -- {lane['path']} 和 git commit 交付。不要把提交留到下一次请求。\n")
+    notes=[role_note] if isinstance(role_note,dict) else list(role_note or ())
+    latest_note=notes[-1] if notes else None
+    board_hint=f"及 .local/lane-notes/{role}.md（如有）" if self_check else ""
+    if self_check:
+        check_step=(f"请严格按三步闭环在 {MAX_TASK_REQUESTS} 次请求内完成交付：\n"
+                    f"第一步（合并读取与定位）：用第 1 次工具调用一并读取 AGENTS.md、bot/bot.py、{lane['path']}（如存在）{board_hint}，"
+                    "结合公开错例、公开保护题与本席上次尝试定位问题；\n"
+                    f"第二步（实现并跑本地公开自测）：在 {lane['path']} 编写最小可用规则，运行 python3 -B .local/self_check.py 并用换过数据的输入检查；\n"
+                    f"第三步（保底提交或限次修正）：一旦 self_check.py 通过（退出码 0），立即执行 git add -- {lane['path']} 和 git commit 保底交付，"
+                    "不要继续堆砌未测规则；若 self_check.py 报保护题退步或目标题未过，在剩余请求额度内最多修正 1～2 次并重跑自测后再提交，"
+                    "切勿在未提交状态下耗尽 8 次请求。\n")
+    else:
+        check_step=(f"请严格按三步闭环在 {MAX_TASK_REQUESTS} 次请求内完成交付：\n"
+                    f"第一步（合并读取与定位）：用第 1 次工具调用一并读取 AGENTS.md、bot/bot.py 与 {lane['path']}（如存在），定位公开错例问题；\n"
+                    f"第二步（实现并跑本地公开自测）：在 {lane['path']} 编写最小可用规则，用 python3 -B 检查换过数据的输入；\n"
+                    f"第三步（保底提交或限次修正）：检查通过后立即执行 git add -- {lane['path']} 和 git commit 保底交付，"
+                    "切勿在未提交状态下耗尽 8 次请求。\n")
     extra=""
     if self_check:
         extra+=f"公开保护题：{json.dumps(guards,ensure_ascii=False)}\n"
-    if role_note is not None:
-        extra+=f"本席上次尝试：{json.dumps(role_note,ensure_ascii=False)}\n"
+        if latest_note is not None:
+            extra+=f"本席历史黑板：.local/lane-notes/{role}.md（累计 {len(notes)} 次尝试，可查看历次退步、抢答与未提交提醒）\n"
+    if latest_note is not None:
+        extra+=f"本席上次尝试：{json.dumps(latest_note,ensure_ascii=False)}\n"
     return (f"本轮席位：{lane['name']}。只改 {lane['path']}。已核对父版 Git 提交 {parent}。\n"
-            "工作区内只有必要的本地源码和约定，分离 HEAD 可直接提交。"
-            "用一次工具调用读当前模块（如存在）和入口。选下面的一个公开问题直接开始写。\n"
+            "工作区内只有必要的本地源码和约定，分离 HEAD 可直接提交。\n"
             f"{check_step}"
             f"{lane['instructions']}\n"
             f"公开错例：{json.dumps(current,ensure_ascii=False)}\n"
@@ -84,17 +96,79 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
             f"上一批公开决定：{json.dumps(feedback,ensure_ascii=False)}\n{PROMPT}")
 
 
-def choose_cases(outcome, deck, attempt, role):
+def choose_cases(outcome, deck, attempt, role, limit=2):
     byid={r["id"]:r for r in deck}
-    failed=[]
+    skills=list(LANES[role]["skills"])
+    scored={skill:[] for skill in skills}
+    judge_only={skill:[] for skill in skills}
     for verdict, reply in zip(outcome["rows"], outcome["answers"], strict=True):
         if verdict["pass"] is False:
             row=byid[verdict["id"]]
-            if row["skill"] in LANES[role]["skills"]:
-                failed.append({"id":row["id"],"prompt":row["prompt"],"skill":row["skill"],
-                               "history":row["history"],"reply":reply[:250],"reason":verdict["reason"],
-                               "reference":row["label"]["reference"]})
-    return failed[attempt%len(failed):][:2] if failed else []
+            skill=row["skill"]
+            if skill in scored:
+                item={"id":row["id"],"prompt":row["prompt"],"skill":skill,
+                      "history":row["history"],"reply":reply[:250],"reason":verdict["reason"],
+                      "reference":row["label"]["reference"]}
+                (judge_only if row.get("metric")=="judge_only" else scored)[skill].append(item)
+    chosen, seen=[], set()
+    for tier in (scored, judge_only):
+        buckets=[tier[skill] for skill in skills if tier[skill]]
+        if not buckets:
+            continue
+        shift=attempt%len(buckets)
+        rotated=buckets[shift:]+buckets[:shift]
+        max_len=max(len(bucket) for bucket in rotated)
+        for step in range(max_len):
+            for bucket in rotated:
+                item=bucket[(attempt+step)%len(bucket)]
+                if item["id"] not in seen:
+                    seen.add(item["id"])
+                    chosen.append(item)
+                    if len(chosen)>=limit:
+                        return chosen
+    return chosen
+
+
+def schedule_lanes(lanes, role_history, outcome, deck, *, first_pass=False):
+    lane_list=list(lanes)
+    if first_pass or not outcome or not deck:
+        return lane_list
+    byid={r["id"]:r for r in deck}
+    unsolved_total={role:0 for role in lane_list}
+    unsolved_scored={role:0 for role in lane_list}
+    for verdict in outcome.get("rows",()):
+        if verdict.get("pass") is False and verdict.get("id") in byid:
+            row=byid[verdict["id"]]
+            skill=row.get("skill")
+            scored=row.get("metric")!="judge_only"
+            for role in lane_list:
+                if skill in LANES[role]["skills"]:
+                    unsolved_total[role]+=1
+                    if scored:
+                        unsolved_scored[role]+=1
+    if not any(unsolved_total.values()):
+        return lane_list
+    active=[role for role in lane_list if unsolved_total[role]>0]
+
+    def priority(role):
+        raw_notes=(role_history or {}).get(role) or ()
+        notes=[raw_notes] if isinstance(raw_notes,dict) else list(raw_notes)
+        last=notes[-1] if notes else {}
+        recovery=2 if last.get("uncommitted") else (1 if last.get("decision")=="regression" else 0)
+        heavy=1 if role in HEAVY_LANES else 0
+        accepted=sum(1 for item in notes if item.get("decision")=="accepted")
+        rate=accepted/len(notes) if notes else 0.5
+        return (
+            1 if unsolved_scored[role]>0 else 0,
+            recovery,
+            heavy,
+            unsolved_scored[role],
+            rate,
+            unsolved_total[role],
+            -lane_list.index(role),
+        )
+
+    return sorted(active,key=priority,reverse=True)
 
 
 def choose_guards(outcome, deck, role, limit=6):
@@ -133,13 +207,19 @@ def write_self_check(workspace, role, targets, guards, outcome, deck, checkpoint
                              "checkpoints":list(checkpoints),"passed_checks":passed_checks})
 
 
-def summarize_role_note(record, commit_message, role, rows, output):
+def summarize_role_note(record, commit_message, role, rows, output, workspace=None):
+    uncommitted=[]
     if commit_message:
         lines=[line.strip() for line in commit_message.splitlines() if line.strip()]
         change=next((line for line in lines if line.startswith("解决：")),"")
         tried=" | ".join(part for part in (lines[0][:100] if lines else "", change[:140]) if part)
     else:
         tried=record.get("detail") or record["decision"]
+        if workspace is not None:
+            status=git(workspace,"status","--porcelain","--","bot/")
+            uncommitted=[line.strip().split()[-1] for line in status.splitlines() if line.strip()]
+            if uncommitted:
+                tried=f"{tried} | 未提交工作区改动: {', '.join(uncommitted)}"
     cases=[]
     if output is not None:
         byid={r["id"]:r for r in rows}
@@ -164,7 +244,54 @@ def summarize_role_note(record, commit_message, role, rows, output):
                     if len(cases)>=2:
                         break
     return {"round":record["index"],"role":role,"decision":record["decision"],
-            "tried":tried,"cases":cases,"intercepted":record.get("intercepted",[])[:2]}
+            "tried":tried,"cases":cases,"intercepted":record.get("intercepted",[])[:2],
+            "uncommitted":uncommitted}
+
+
+def format_lane_board(role, notes):
+    lane=LANES[role]
+    items=[notes] if isinstance(notes,dict) else list(notes or ())
+    lines=[
+        f"# 席位黑板：{lane['name']} ({role})",
+        f"- 目标模块：`{lane['path']}`",
+        f"- 负责技能：{', '.join(lane['skills'])}",
+        f"- 累计尝试次数：{len(items)}",
+    ]
+    for note in items:
+        lines.append(f"\n## 第 {note.get('round','?')} 轮 — 决定：{note.get('decision','unknown')}")
+        lines.append(f"- 尝试摘要：{note.get('tried','')}")
+        if note.get("uncommitted"):
+            lines.append(f"- 未提交残留提醒：{', '.join(note['uncommitted'])}（请先保底 git commit，切勿在未提交状态下耗尽轮次）")
+        for case in note.get("cases",()):
+            lines.append(f"- 题目 {case.get('id')} ({case.get('kind')}): reason={case.get('reason')} | "
+                         f"module={case.get('module')} | prompt={case.get('prompt','')}")
+        for item in note.get("intercepted",()):
+            lines.append(f"- 跨席抢答：{item.get('id')} 原由 {item.get('from')} 通过，被 {item.get('by')} 截走"
+                         f"（reason={item.get('reason')}）")
+    return "\n".join(lines)+"\n"
+
+
+def write_lane_board(run, workspace, role, notes, *, self_check=True):
+    items=[notes] if isinstance(notes,dict) else list(notes or ())
+    if not items:
+        return ""
+    board=format_lane_board(role,items)
+    if run is not None:
+        run_path=Path(run)/"lane-notes"/f"{role}.md"
+        run_path.parent.mkdir(parents=True,exist_ok=True)
+        run_path.write_text(board,encoding="utf-8")
+    if workspace is not None and self_check:
+        ws=Path(workspace)
+        exclude=ws/".git/info/exclude"
+        if exclude.parent.is_dir():
+            existing=exclude.read_text(encoding="utf-8") if exclude.exists() else ""
+            if "/.local/" not in existing:
+                with exclude.open("a",encoding="utf-8") as f:
+                    f.write("\n/.local/\n")
+        ws_path=ws/".local"/"lane-notes"/f"{role}.md"
+        ws_path.parent.mkdir(parents=True,exist_ok=True)
+        ws_path.write_text(board,encoding="utf-8")
+    return board
 
 
 @dataclass(frozen=True)
@@ -193,6 +320,8 @@ def prepare_task(index, role, control, run, development, rows, bootstrap, previo
         message=work_order(parent,role,previous,targets,guards=guards,role_note=role_note,self_check=self_check)
     if self_check:
         write_self_check(workspace,role,targets,guards,development.outcome,rows,checkpoints)
+        if not bootstrap and role_note:
+            write_lane_board(run,workspace,role,role_note,self_check=self_check)
     return Job(index,role,workspace,parent,message)
 
 
@@ -232,7 +361,7 @@ def integrate(job, task, control, run, history, development, rows, checkpoints, 
             record.update(decision=decision,regressed=regressed)
         except (Rejected, subprocess.CalledProcessError, subprocess.TimeoutExpired, UnicodeError) as error:
             record.update(decision="invalid", detail=str(error) if isinstance(error,Rejected) else type(error).__name__)
-    record["role_note"]=summarize_role_note(record,commit_message,role,rows,output)
+    record["role_note"]=summarize_role_note(record,commit_message,role,rows,output,workspace=job.workspace)
     artifact=None
     if record["decision"]=="accepted":
         artifact=candidate
@@ -336,7 +465,7 @@ def optimize(args):
         b1=None
         stop_reason="bootstrap_attempt_limit"
         last={"rank":rank(baseline)}
-        role_notes={}
+        role_history={}
         for i in range(1,MAX_BOOTSTRAP_TASKS+1):
             record,artifact=candidate_task(i,dispatch,control,run,history,developer,rows,checkpoints,True,last,
                                            MAX_BOOTSTRAP_REQUESTS-dispatch.used,self_check=self_check)
@@ -346,7 +475,8 @@ def optimize(args):
             completed_rounds+=1
             record_progress(dispatch,history,developer,completed_rounds,record,artifact is not None)
             last=record
-            role_notes[record["role"]]=record["role_note"]
+            role_history.setdefault(record["role"],[]).append(record["role_note"])
+            write_lane_board(run,None,record["role"],role_history[record["role"]],self_check=self_check)
             if artifact:
                 b1=artifact
                 break
@@ -359,9 +489,9 @@ def optimize(args):
         feedback=[last]
         next_index=MAX_BOOTSTRAP_TASKS+1
         lanes=list(LANES)
-        for _ in range(MAX_LANE_PASSES):
+        for pass_index in range(MAX_LANE_PASSES):
             accepted_at_start=len(snapshots)
-            remaining_lanes=lanes[:]
+            remaining_lanes=schedule_lanes(lanes,role_history,developer.outcome,rows,first_pass=(pass_index==0))
             while remaining_lanes:
                 available=(args.requests-dispatch.used)//MAX_TASK_REQUESTS
                 size=min(args.parallel,available)
@@ -369,7 +499,7 @@ def optimize(args):
                     stop_reason="request_reservation_unavailable"
                     break
                 jobs=[prepare_task(next_index+i,role,control,run,developer,rows,False,feedback,
-                                   checkpoints,role_notes.get(role),self_check=self_check)
+                                   checkpoints,role_history.get(role),self_check=self_check)
                       for i,role in enumerate(remaining_lanes[:size])]
                 next_index+=len(jobs)
                 del remaining_lanes[:size]
@@ -379,7 +509,8 @@ def optimize(args):
                     completed_rounds+=1
                     record_progress(dispatch,history,developer,completed_rounds,record,True)
                     feedback.append(record)
-                    role_notes[job.role]=record["role_note"]
+                    role_history.setdefault(job.role,[]).append(record["role_note"])
+                    write_lane_board(run,None,job.role,role_history[job.role],self_check=self_check)
                     if artifact:
                         snapshots.append((artifact,rank(developer.outcome)))
             if remaining_lanes:
