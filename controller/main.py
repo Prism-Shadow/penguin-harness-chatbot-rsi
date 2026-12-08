@@ -42,18 +42,27 @@ def setup_baseline(source, control):
 def bootstrap_order(parent, attempt, rows, self_check=True):
     example_id, focus=BOOTSTRAP_FOCUS[attempt-1]
     row=next((row for row in rows if row["id"]==example_id),None)
-    example="" if row is None else f'公开练习输入：{row["prompt"]}\n公开参考答：{row["label"]["reference"]}\n'
+    example="" if row is None else (
+        f'公开练习输入：{row["prompt"]}\n公开参考答：{row["label"]["reference"]}\n'
+        f'公开判分标签：{json.dumps(row["label"],ensure_ascii=False)}\n'
+    )
     check_cmd=("python3 -B .local/self_check.py 核验公开例题与保护点，并对换过数据的输入自测 Bot().reply([用户输入])"
                if self_check else "python3 -B 对换过数据的输入自测 Bot().reply([用户输入])")
-    return ("首版交付任务。第一次工具调用一起读 AGENTS.md 和 bot/bot.py，随后直接实现。"
+    chain_hint=("（例如：python3 -B .local/self_check.py && git add -- bot/formatting.py && git commit -m ...，必须用 && 将自测与 git commit 串联在同一条命令中执行）"
+                if self_check else "（必须用 && 将自测与 git commit 串联在同一条命令中执行）")
+    no_probe=("此工单的保护点仅要求非本类格式指令一律返回 None（保留原兜底），严禁读取或用脚本解析 .local/ 目录下的文件（工单已给出完整例题与判分标签，探查 .local/ 会耗尽 8 次请求额度导致无法提交）。\n"
+              if self_check else "")
+    return (f"首版交付任务（硬性限制：本会话总共只有 {MAX_TASK_REQUESTS} 次模型请求，超过第 {MAX_TASK_REQUESTS} 次请求会被系统直接强制中断）。"
+            "第一次工具调用一起读 AGENTS.md 和 bot/bot.py，随后直接实现。"
             "首版工作区按需检出这两个范围。控制器已核对父版，HEAD 分离是正常的，直接在该 HEAD 上提交。\n"
             f"父版 Git 提交 {parent}。只修改 bot/formatting.py。能力：{focus}。\n"
             "实现 answer(history, memory)，接受就返回字符串，其他请求返回 None。Bot().reply(history) 会自动调用模块。"
             "先实现一个最小可用的通用规则，再继续扩展。此工单已经给出范围和公开例子，无需通读题库、评分器或架构文档。\n"
+            f"{no_probe}"
             f"{example}"
             "从用户输入提取实际内容与格式要求，其他输入保留兜底。不把样例题号、原句、名字或参考答案写入规则。\n"
             f"安排一个 exec_command 同时完成写入、用 {check_cmd}，"
-            "以及自测通过后用 git add -- bot/formatting.py 和 git commit 提交。不要把提交拆到下一次模型请求。"
+            f"以及自测通过后用 git add -- bot/formatting.py 和 git commit 提交{chain_hint}。不要把提交拆到下一次模型请求。"
             "若自测未通过，先在剩余轮次内修正再提交。"
             "保留一个候选 Git commit，正文用五个中文行首写实际信息：问题：、发现：、解决：、效果：、证据与指标：。"
             "整机开发评测由控制器负责。交候选哈希后结束本轮。")
@@ -68,19 +77,20 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
     board_hint=f"及 .local/lane-notes/{role}.md（如有）" if self_check else ""
     subdir=f"bot/lanes/{role}/"
     if self_check:
-        check_step=(f"请严格按三步闭环在 {MAX_TASK_REQUESTS} 次请求内完成交付：\n"
+        check_step=(f"请严格按三步闭环在 {MAX_TASK_REQUESTS} 次请求内完成交付（硬性限制：超过第 {MAX_TASK_REQUESTS} 次请求会话立即强制中断）：\n"
                     f"第一步（合并读取与定位）：用第 1 次工具调用一并读取 AGENTS.md、bot/bot.py、{lane['path']}（如存在）{board_hint}，"
-                    "结合公开错例、公开保护题与本席上次尝试定位问题；\n"
-                    f"第二步（实现并跑本地公开自测）：本席主入口为 {lane['path']}，如需拆分辅助子模块可放在专属子目录 {subdir} 下，"
-                    "编写最小可用规则，运行 python3 -B .local/self_check.py 并用换过数据的输入检查；\n"
-                    f"第三步（保底提交或限次修正）：一旦 self_check.py 通过（退出码 0），立即执行 git add -- {lane['path']}（若使用了 {subdir} 则一并 git add）和 git commit 保底交付，"
-                    "不要继续堆砌未测规则；若 self_check.py 报保护题退步或目标题未过，在剩余请求额度内最多修正 1～2 次并重跑自测后再提交，"
+                    "结合下方公开错例（已含完整 label 判分条件）、公开保护题与本席上次尝试定位问题；"
+                    "严禁读取或用脚本解析 .local/cases.json、.local/rule_score.py、.local/self_check.py 源码（探查 .local/ 内部文件会耗尽轮次导致无法提交）；\n"
+                    f"第二步（编写最小可用规则）：本席主入口为 {lane['path']}，如需拆分辅助子模块可放在专属子目录 {subdir} 下，编写最小可用规则；\n"
+                    f"第三步（保底提交或限次修正）：运行 python3 -B .local/self_check.py 时，必须在同一条 exec_command 中用 && 串联 git add -- {lane['path']}（若使用了 {subdir} 则一并 git add）和 git commit 保底交付，"
+                    "使自测通过（退出码 0）的当轮直接完成提交，绝不要把运行 self_check.py 和执行 git commit 拆成两次模型请求！"
+                    "若 self_check.py 报保护题退步或目标题未过（退出码非 0），&& 后的提交不会执行，请在剩余请求额度内最多修正 1～2 次并再次用“自测 && git commit”串联命令提交，"
                     "切勿在未提交状态下耗尽 8 次请求。\n")
     else:
-        check_step=(f"请严格按三步闭环在 {MAX_TASK_REQUESTS} 次请求内完成交付：\n"
+        check_step=(f"请严格按三步闭环在 {MAX_TASK_REQUESTS} 次请求内完成交付（硬性限制：超过第 {MAX_TASK_REQUESTS} 次请求会话立即强制中断）：\n"
                     f"第一步（合并读取与定位）：用第 1 次工具调用一并读取 AGENTS.md、bot/bot.py 与 {lane['path']}（如存在），定位公开错例问题；\n"
-                    f"第二步（实现并跑本地公开自测）：本席主入口为 {lane['path']}，如需拆分辅助子模块可放在专属子目录 {subdir} 下，编写最小可用规则，用 python3 -B 检查换过数据的输入；\n"
-                    f"第三步（保底提交或限次修正）：检查通过后立即执行 git add -- {lane['path']}（若使用了 {subdir} 则一并 git add）和 git commit 保底交付，"
+                    f"第二步（编写最小可用规则）：本席主入口为 {lane['path']}，如需拆分辅助子模块可放在专属子目录 {subdir} 下，编写最小可用规则；\n"
+                    f"第三步（保底提交或限次修正）：用 python3 -B 检查换过数据的输入时，在同一条命令中用 && 串联 git add -- {lane['path']}（若使用了 {subdir} 则一并 git add）和 git commit 保底交付，"
                     "切勿在未提交状态下耗尽 8 次请求。\n")
     extra=""
     if self_check:
@@ -88,7 +98,8 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
         if latest_note is not None:
             extra+=f"本席历史黑板：.local/lane-notes/{role}.md（累计 {len(notes)} 次尝试，可查看历次退步、抢答与未提交提醒）\n"
     if latest_note is not None:
-        extra+=f"本席上次尝试：{json.dumps(latest_note,ensure_ascii=False)}\n"
+        brief_note={k:v for k,v in latest_note.items() if k!="uncommitted_draft"}
+        extra+=f"本席上次尝试：{json.dumps(brief_note,ensure_ascii=False)}\n"
     return (f"本轮席位：{lane['name']}。本席主入口为 {lane['path']}，如需拆分辅助子模块可放在专属子目录 {subdir} 下（提交时一并 git add）。已核对父版 Git 提交 {parent}。\n"
             "工作区内只有必要的本地源码和约定，分离 HEAD 可直接提交。\n"
             f"{check_step}"
@@ -110,7 +121,7 @@ def choose_cases(outcome, deck, attempt, role, limit=2):
             if skill in scored:
                 item={"id":row["id"],"prompt":row["prompt"],"skill":skill,
                       "history":row["history"],"reply":reply[:250],"reason":verdict["reason"],
-                      "reference":row["label"]["reference"]}
+                      "reference":row["label"]["reference"],"label":row["label"]}
                 (judge_only if row.get("metric")=="judge_only" else scored)[skill].append(item)
     chosen, seen=[], set()
     for tier in (scored, judge_only):
@@ -211,6 +222,7 @@ def write_self_check(workspace, role, targets, guards, outcome, deck, checkpoint
 
 def summarize_role_note(record, commit_message, role, rows, output, workspace=None):
     uncommitted=[]
+    uncommitted_draft=""
     if commit_message:
         lines=[line.strip() for line in commit_message.splitlines() if line.strip()]
         change=next((line for line in lines if line.startswith("解决：")),"")
@@ -222,6 +234,11 @@ def summarize_role_note(record, commit_message, role, rows, output, workspace=No
             uncommitted=[line.strip().split()[-1] for line in status.splitlines() if line.strip()]
             if uncommitted:
                 tried=f"{tried} | 未提交工作区改动: {', '.join(uncommitted)}"
+                for rel in uncommitted:
+                    draft_file=Path(workspace)/rel
+                    if draft_file.is_file() and draft_file.suffix==".py":
+                        uncommitted_draft=draft_file.read_text(encoding="utf-8",errors="replace")[:4500]
+                        break
     cases=[]
     if output is not None:
         byid={r["id"]:r for r in rows}
@@ -245,9 +262,12 @@ def summarize_role_note(record, commit_message, role, rows, output, workspace=No
                                   "reply":reply[:200],"reason":verdict["reason"],"module":verdict.get("module")})
                     if len(cases)>=2:
                         break
-    return {"round":record["index"],"role":role,"decision":record["decision"],
-            "tried":tried,"cases":cases,"intercepted":record.get("intercepted",[])[:2],
-            "uncommitted":uncommitted}
+    note={"round":record["index"],"role":role,"decision":record["decision"],
+          "tried":tried,"cases":cases,"intercepted":record.get("intercepted",[])[:2],
+          "uncommitted":uncommitted}
+    if uncommitted_draft:
+        note["uncommitted_draft"]=uncommitted_draft
+    return note
 
 
 def format_lane_board(role, notes):
@@ -264,6 +284,9 @@ def format_lane_board(role, notes):
         lines.append(f"- 尝试摘要：{note.get('tried','')}")
         if note.get("uncommitted"):
             lines.append(f"- 未提交残留提醒：{', '.join(note['uncommitted'])}（请先保底 git commit，切勿在未提交状态下耗尽轮次）")
+        if note is items[-1] and note.get("uncommitted_draft"):
+            lines.append("- 上次未提交代码草稿（可直接复用修补并串联 self_check.py && git commit 提交）：\n```python\n"
+                         + note["uncommitted_draft"].rstrip() + "\n```")
         for case in note.get("cases",()):
             lines.append(f"- 题目 {case.get('id')} ({case.get('kind')}): reason={case.get('reason')} | "
                          f"module={case.get('module')} | prompt={case.get('prompt','')}")

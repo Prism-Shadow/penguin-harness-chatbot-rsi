@@ -85,6 +85,8 @@ def main():
         "regressed": regressed,
         "intercepted": intercepted,
         "targets": targets,
+        "next_step": ("PASSED: 若本轮尚未提交，请立即执行 git add 与 git commit 完成候选交付（切勿继续空转耗尽 8 次请求上限）"
+                      if ok else "FAILED: 请修复上述问题后，在同一条命令中串联 python3 -B .local/self_check.py && git add ... && git commit 提交"),
     }
     print(json.dumps(summary, ensure_ascii=False))
     if not ok:
