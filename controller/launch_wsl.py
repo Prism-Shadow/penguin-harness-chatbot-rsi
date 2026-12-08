@@ -64,7 +64,7 @@ def main():
     receipt=read(args.preflight)
     if receipt.get("controller_sha256")!=controller_fingerprint() or not all(receipt.get(field) is True for field in (
         "coordinator_git_fetch_merge_and_freeze","protected_regression_rejected","test_reopen_rejected",
-        "abort_failure_stopped_and_ledger_persisted",
+        "abort_failure_stopped_and_ledger_persisted","public_history_scope_verified",
     )):
         parser.error("Run the fake-chain preflight again for this version of the controller")
     owned_dir(args.optimizer,args.optimizer_root)

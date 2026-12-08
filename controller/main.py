@@ -6,8 +6,9 @@ import subprocess
 import sys
 
 from penguin_tasks import Dispatch
+from public_history import PublicHistory
 from workflow import (ROOT, CAPABILITY_PATHS, Development, Rejected, clone_local, digest, evaluate_bundle,
-                      export, frozen_handoff, git, independent_evaluation, inspect, lock, rank,
+                      export, frozen_handoff, git, git_bytes, independent_evaluation, inspect, lock, rank,
                       read, regression, save)
 
 
@@ -57,8 +58,9 @@ def choose_cases(outcome, deck, attempt):
     return failed[attempt%len(failed):][:3] if failed else []
 
 
-def candidate_task(index, args, dispatch, control, run, development, rows, checkpoints, bootstrap, previous, budget):
+def candidate_task(index, dispatch, control, run, history, development, rows, checkpoints, bootstrap, previous, budget):
     parent=development.bundle["commit"]
+    before=development.outcome
     workspace=run/f"task-{index:02}"
     clone_local(control,workspace,parent)
     role="answer_routing" if bootstrap or index%2==0 else "dialogue_state"
@@ -68,25 +70,31 @@ def candidate_task(index, args, dispatch, control, run, development, rows, check
     if task is None:
         return None,None
     record={"index":index,"role":role,"parent":parent,"task":task}
+    output=None
     if task["result"]!="task_end":
         record["decision"]="stopped_before_candidate"
-        return record,None
-    try:
-        artifact=inspect(workspace,parent,allowed)
-        record.update(candidate=artifact["commit"],source=artifact["source"])
-        before=rank(development.outcome)
-        decision,regressed,output=development.decide(artifact,rows,checkpoints)
-        if output is not None:
-            save(run/f"answers-{index:02}.json",output)
-            record.update(before_rank=before,rank=rank(output))
-        record.update(decision=decision,regressed=regressed)
-    except (Rejected, subprocess.CalledProcessError, subprocess.TimeoutExpired, UnicodeError) as error:
-        record.update(decision="invalid", detail=str(error) if isinstance(error,Rejected) else type(error).__name__)
-        return record,None
-    if record["decision"]!="accepted":
-        return record,None
-    git(control,"fetch","--no-tags",str(workspace),artifact["commit"])
-    git(control,"merge","--ff-only",artifact["commit"])
+    else:
+        try:
+            candidate=inspect(workspace,parent,allowed)
+            paths=git_bytes(workspace,"diff","--name-only","--no-renames","-z",parent,candidate["commit"])
+            record.update(candidate=candidate["commit"],source=candidate["source"],changed=candidate["changed"],
+                          paths=paths.decode("utf-8").rstrip("\0").split("\0"))
+            decision,regressed,output=development.decide(candidate,rows,checkpoints)
+            if output is not None:
+                save(run/f"answers-{index:02}.json",output)
+                record.update(before_rank=rank(before),rank=rank(output))
+            record.update(decision=decision,regressed=regressed)
+        except (Rejected, subprocess.CalledProcessError, subprocess.TimeoutExpired, UnicodeError) as error:
+            record.update(decision="invalid", detail=str(error) if isinstance(error,Rejected) else type(error).__name__)
+    artifact=None
+    if record["decision"]=="accepted":
+        artifact=candidate
+        git(control,"fetch","--no-tags",str(workspace),artifact["commit"])
+        git(control,"merge","--ff-only",artifact["commit"])
+    save(run/f"round-{index:02}.json",record)
+    if artifact and bootstrap:
+        save(run/"b1-lock.json",{"commit":artifact["commit"],"source":artifact["source"]},once=True)
+    history.round(record,before,output,development.bundle,bootstrap)
     return record,artifact
 
 
@@ -113,28 +121,29 @@ def optimize(args):
     run.mkdir(mode=0o700,parents=True,exist_ok=False)
     with lock(run):
         rows,checkpoints,checkpoint_sha=public_deck()
-        save(run/"run-config.json",{"source":git(args.source,"rev-parse","HEAD"),
+        starting_commit=git(args.source,"rev-parse","HEAD")
+        save(run/"run-config.json",{"source":starting_commit,
                                   "seconds":args.seconds,"requests":args.requests,"checkpoints":checkpoint_sha})
         control=run/"controller-git"
         b0=setup_baseline(args.source,control)
         baseline=evaluate_bundle(b0,rows,checkpoints)
         save(run/"b0.json",baseline)
         save(run/"b0-artifact.json",b0)
+        history=PublicHistory(run/"public-git",run.name,args.source,starting_commit,control)
+        history.baseline(b0,baseline)
         developer=Development(b0,baseline,{b0["source"]})
         dispatch=Dispatch(args.server,args.token_file,args.project,run/"dispatch.json",args.seconds,args.requests)
         dispatch.verify_masks(("/mnt","/run/WSL",*args.mask_root))
         b1=None
         last={"rank":rank(baseline)}
         for i in range(1,MAX_BOOTSTRAP_TASKS+1):
-            record,artifact=candidate_task(i,args,dispatch,control,run,developer,rows,checkpoints,True,last,
+            record,artifact=candidate_task(i,dispatch,control,run,history,developer,rows,checkpoints,True,last,
                                            MAX_BOOTSTRAP_REQUESTS-dispatch.used)
             if not record:
                 break
-            save(run/f"round-{i:02}.json",record)
             last=record
             if artifact:
                 b1=artifact
-                save(run/"b1-lock.json",{"commit":b1["commit"],"source":b1["source"]},once=True)
                 break
         if not b1:
             dispatch.flush("b1_not_formed")
@@ -144,10 +153,9 @@ def optimize(args):
         no_improvement=0
         for i in range(MAX_BOOTSTRAP_TASKS+1,MAX_BOOTSTRAP_TASKS+MAX_CANDIDATES+1):
             remaining=args.requests-dispatch.used
-            record,artifact=candidate_task(i,args,dispatch,control,run,developer,rows,checkpoints,False,last,remaining)
+            record,artifact=candidate_task(i,dispatch,control,run,history,developer,rows,checkpoints,False,last,remaining)
             if not record:
                 break
-            save(run/f"round-{i:02}.json",record)
             last=record
             if artifact:
                 snapshots.append((artifact,rank(developer.outcome)))
