@@ -16,7 +16,9 @@ import main as controller
 import launch_wsl as launcher
 from penguin_tasks import Dispatch
 from public_history import PublicHistory
+import report_run
 from roster import CAPABILITY_PATHS
+import setup_repro_env
 import starter_bot
 from workflow import (Development, Rejected, controller_fingerprint, digest, evaluate_bundle, export, frozen_handoff, git,
                       independent_evaluation, inspect, materialize, rank, read, save)
@@ -611,6 +613,23 @@ def replay_controller(root, emit_public_history=None):
     assert with_sc["accepted_candidates"]==2 and with_sc["valid_candidates"]==3
     assert with_sc["requests_per_acceptance"]==3.0 and with_sc["holdout"]["final_rank"]==[3,1,0]
 
+    run_summary=report_run.summarize_run(run_dir)
+    assert run_summary["total_rounds"]==13 and run_summary["accepted_candidates"]==3
+    assert run_summary["protected_regressions"]==1 and run_summary["route_interceptions"]==2
+    assert run_summary["uncommitted_rounds"]==1
+    run_md=report_run.render_run_markdown(run_summary)
+    assert "逐轮得分演化表（Trajectory）" in run_md and "各席位采纳/回退漏斗表（Lane Funnel）" in run_md
+    assert "bot/reasoning.py" in run_md and "mock-loop-2-a" in run_md
+
+    comp_summary=report_run.summarize_comparison(compare_out)
+    assert [arm["arm"] for arm in comp_summary["arms"]]==["public-no-self-check","public-self-check"]
+    assert comp_summary["arms"][0]["accepted_candidates"]==1 and comp_summary["arms"][1]["accepted_candidates"]==2
+    comp_md=report_run.render_comparison_markdown(comp_summary)
+    assert "对照臂横向对比表" in comp_md and "public-self-check" in comp_md
+
+    repro_tools=setup_repro_env.check_local_tools()
+    assert repro_tools["ready"] is True
+
     return {
         "branch":branch,
         "commits":len(commits),
@@ -717,6 +736,7 @@ def run(root, emit=None, emit_public_history=None):
         "matched_self_check_comparison_verified": publication["matched_self_check_comparison_verified"],
         "lane_blackboard_and_three_step_loop_verified": True,
         "arbiter_and_lane_subdir_verified": True,
+        "repro_env_and_static_report_verified": True,
         "public_history_scope_verified": True,
         "detached_tag_preflight_verified": True,
         "validation_probe_regression_rejected": True,
