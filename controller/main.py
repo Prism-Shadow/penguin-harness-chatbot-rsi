@@ -40,14 +40,16 @@ def bootstrap_order(parent, attempt, rows):
     example_id, focus=BOOTSTRAP_FOCUS[attempt-1]
     row=next((row for row in rows if row["id"]==example_id),None)
     example="" if row is None else f'公开练习输入：{row["prompt"]}\n公开参考答：{row["label"]["reference"]}\n'
-    return ("首版交付任务。先阅读根目录 AGENTS.md 和 bot/bot.py，然后直接在 bot/ 实现下面这一个能力。\n"
+    return ("首版交付任务。第一次工具调用一起读 AGENTS.md 和 bot/bot.py，随后直接实现。"
+            "首版工作区按需检出这两个范围。控制器已核对父版，HEAD 分离是正常的，直接在该 HEAD 上提交。\n"
             f"父版 Git 提交 {parent}。可改路径 bot/。能力：{focus}。\n"
             "首版在 CPU 离线运行，沿用 Bot().reply(history)，只用 Python 标准库。"
             "先实现一个最小可用的通用规则，再继续扩展。此工单已经给出范围和公开例子，无需通读题库、评分器或架构文档。\n"
             f"{example}"
             "从用户输入提取实际内容与格式要求，其他输入保留兜底。不把样例题号、原句、名字或参考答案写入规则。\n"
-            "改完尽快用一条换过数据的输入直接调用 Bot().reply([用户输入]) 自测，"
-            "随即在父版上提交一个 Git commit。正文按问题、发现、解决、效果、证据与指标五段写实际做法和自测。"
+            "安排一个 exec_command 同时完成写入、用 python3 -B 对换过数据的输入自测 Bot().reply([用户输入])，"
+            "以及自测通过后用 git add -- bot/ 和 git commit 提交。不要把提交拆到下一次模型请求。"
+            "保留一个候选 Git commit，正文用五个中文行首写实际信息：问题：、发现：、解决：、效果：、证据与指标：。"
             "整机开发评测由控制器负责。交候选哈希后结束本轮。")
 
 
@@ -81,6 +83,8 @@ def candidate_task(index, dispatch, control, run, history, development, rows, ch
     before=development.outcome
     workspace=run/f"task-{index:02}"
     clone_local(control,workspace,parent)
+    if bootstrap:
+        git(workspace,"sparse-checkout","set","--no-cone","/AGENTS.md","/.gitignore","/bot/")
     role="answer_routing" if bootstrap or index%2==0 else "dialogue_state"
     allowed=("bot/",) if bootstrap else CAPABILITY_PATHS[role]
     message=(bootstrap_order(parent,index,rows) if bootstrap else
