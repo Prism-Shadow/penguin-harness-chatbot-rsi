@@ -9,16 +9,16 @@ from roster import LANES
 
 CONTROLLER_NAME = "Penguin Experiment Controller"
 REASONS = {
-    "accepted": ("采纳", "公开分提高且通过回归", "公开指标有净改善，已通过的题和续聊检查点没有退步。"),
+    "accepted": ("采纳", "公开分提高且通过回归", "公开分项有净改善，已通过的题和续聊检查点没有退步。"),
     "regression": ("回退", "已有能力退步", "部分原先通过的题或续聊检查点退步。"),
-    "no_improvement": ("回退", "公开分未达合入门槛", "客观首句与严格配对没有达到合入条件。"),
+    "no_improvement": ("回退", "公开分未达合入门槛", "严格配对、客观首句或开放内容检查没有达到合入条件。"),
     "duplicate": ("跳过", "源码重复", "源码指纹已出现，本轮未重新评分。"),
     "invalid": ("拒绝", "候选未通过检查", "候选没有通过交接或离线执行检查。"),
     "stopped_before_candidate": ("停止", "未交付可评分候选", "本轮在交付可评分候选前收束。"),
 }
 ROLES = {role: lane["name"] for role,lane in LANES.items()}
 MODULES = tuple(lane["path"] for lane in LANES.values())
-SCORE_NAMES = ("客观首句", "严格配对", "续聊检查点")
+SCORE_NAMES = ("客观首句", "严格配对", "开放内容检查", "续聊检查点")
 
 
 def score_line(before, after):
@@ -26,8 +26,10 @@ def score_line(before, after):
         stats = outcome["stats"]
         single = stats["single"].get("objective", {"passed": 0, "total": 0})
         pairs = stats["multi"].get("strict_pair", {"passed": 0, "total": 0})
+        content = stats["single"].get("content_proxy", {"passed": 0, "total": 0})
         checks = outcome["checks"]
         return (f'{single["passed"]}/{single["total"]}', f'{pairs["passed"]}/{pairs["total"]}',
+                f'{content["passed"]}/{content["total"]}',
                 f'{sum(check["pass"] for check in checks.values())}/{len(checks)}')
 
     left = counts(before)

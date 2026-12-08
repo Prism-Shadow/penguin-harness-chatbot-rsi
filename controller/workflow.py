@@ -222,6 +222,10 @@ def rank(outcome):
             stats["single"].get("objective", {}).get("passed", 0))
 
 
+def development_rank(outcome):
+    return (*rank(outcome), outcome["stats"]["single"].get("content_proxy", {}).get("passed", 0))
+
+
 def regression(before, after):
     if list(row["id"] for row in before["rows"]) != list(row["id"] for row in after["rows"]):
         raise ValueError("cannot compare different frozen decks")
@@ -246,7 +250,7 @@ class Development:
         failures = regression(self.outcome, outcome)
         if failures:
             return "regression", failures, outcome
-        after, before = rank(outcome), rank(self.outcome)
+        after, before = development_rank(outcome), development_rank(self.outcome)
         if not (all(a >= b for a,b in zip(after,before,strict=True)) and after != before):
             return "no_improvement", [], outcome
         self.bundle = candidate

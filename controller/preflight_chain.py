@@ -357,6 +357,12 @@ def run(root, emit=None, emit_public_history=None):
     good=inspect(repo,b1_commit,("bot/",))
     reason,_,good_score=evaluator.decide(good,dev,[])
     assert reason=="accepted" and rank(good_score)==(3,1)
+    public_open={"id":"fake-public-content","skill":"writing","kind":"single","metric":"open",
+                 "turns":1,"history":[],"prompt":"公开内容检查","label":label("保留","错误")}
+    content_start=evaluate_bundle(b0,[public_open])
+    content_dev=Development(b0,content_start,{b0["source"]})
+    decision,_,content_end=content_dev.decide(b1,[public_open],[])
+    assert decision=="accepted" and rank(content_end)==rank(content_start)
     rejected(lambda: inspect(repo,b0["commit"],("bot/",)),"assigned parent")
     rejected(lambda: inspect(repo,b1_commit,("unrelated.py",)),"outside")
     control=root/"evaluator"
