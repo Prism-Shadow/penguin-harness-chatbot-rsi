@@ -16,6 +16,10 @@ from workflow import (ROOT, CAPABILITY_PATHS, Development, Rejected, clone_local
 MAX_BOOTSTRAP_TASKS = 2
 MAX_BOOTSTRAP_REQUESTS = 16
 MAX_CANDIDATES = 6
+BOOTSTRAP_FOCUS = (
+    ("development-single-format-002", "对名单保序去重，按要求的分隔符输出"),
+    ("development-single-format-012", "去掉清单里每项的指定后缀，再按要求连接"),
+)
 
 
 def setup_baseline(source, control):
@@ -32,13 +36,26 @@ def setup_baseline(source, control):
     return export(control, git(control,"rev-parse","HEAD"))
 
 
-def work_order(parent, allowed, bootstrap, previous, current):
-    goal = ("写出第一版 CPU 离线中文机器人，优先常识直答、明确澄清和近距离多轮状态。"
-            if bootstrap else "根据下面公开失败例，选择一个可泛化的假设并在职责范围内验证。")
+def bootstrap_order(parent, attempt, rows):
+    example_id, focus=BOOTSTRAP_FOCUS[attempt-1]
+    row=next((row for row in rows if row["id"]==example_id),None)
+    example="" if row is None else f'公开练习输入：{row["prompt"]}\n公开参考答：{row["label"]["reference"]}\n'
+    return ("首版交付任务。先阅读根目录 AGENTS.md 和 bot/bot.py，然后直接在 bot/ 实现下面这一个能力。\n"
+            f"父版 Git 提交 {parent}。可改路径 bot/。能力：{focus}。\n"
+            "首版在 CPU 离线运行，沿用 Bot().reply(history)，只用 Python 标准库。"
+            "先实现一个最小可用的通用规则，再继续扩展。此工单已经给出范围和公开例子，无需通读题库、评分器或架构文档。\n"
+            f"{example}"
+            "从用户输入提取实际内容与格式要求，其他输入保留兜底。不把样例题号、原句、名字或参考答案写入规则。\n"
+            "改完尽快用一条换过数据的输入直接调用 Bot().reply([用户输入]) 自测，"
+            "随即在父版上提交一个 Git commit。正文按问题、发现、解决、效果、证据与指标五段写实际做法和自测。"
+            "整机开发评测由控制器负责。交候选哈希后结束本轮。")
+
+
+def work_order(parent, allowed, previous, current):
     feedback={key:previous[key] for key in ("decision","rank","regressed") if key in previous}
     return ("先阅读本工作区根 AGENTS.md。只做本轮工单。\n"
             f"父版 Git 提交 {parent}。可改路径 {', '.join(allowed)}。\n"
-            f"目标：{goal}\n"
+            "目标：根据下面公开失败例，选择一个可泛化的假设并在职责范围内验证。\n"
             "输入入口为 bot/bot.py 中 Bot.reply(history) -> str，只用 Python 标准库。"
             "开发题是 benchmark/development.json。程序用一般规则，从运行时传入的上下文读取事实。\n"
             f"公开错例：{json.dumps(current,ensure_ascii=False)}\n"
@@ -66,7 +83,8 @@ def candidate_task(index, dispatch, control, run, history, development, rows, ch
     clone_local(control,workspace,parent)
     role="answer_routing" if bootstrap or index%2==0 else "dialogue_state"
     allowed=("bot/",) if bootstrap else CAPABILITY_PATHS[role]
-    message=work_order(parent,allowed,bootstrap,previous,choose_cases(development.outcome,rows,index))
+    message=(bootstrap_order(parent,index,rows) if bootstrap else
+             work_order(parent,allowed,previous,choose_cases(development.outcome,rows,index)))
     task=dispatch.run(role,workspace,message,budget)
     if task is None:
         return None,None
