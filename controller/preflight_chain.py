@@ -5,11 +5,13 @@ from io import StringIO
 import json
 from pathlib import Path
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from threading import Barrier
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+import compare_dispatch
 import main as controller
 import launch_wsl as launcher
 from penguin_tasks import Dispatch
@@ -177,6 +179,8 @@ def bootstrap_work_orders():
         example=by_id[example_id]
         assert focus in message and example["prompt"] in message and example["label"]["reference"] in message
         assert "换过数据" in message and "不要把提交拆到下一次模型请求" in message
+        assert ".local/self_check.py" in message
+        assert ".local/self_check.py" not in controller.bootstrap_order("fake-parent",number,rows,self_check=False)
     assert controller.bootstrap_order("fake-parent",1,rows)!=controller.bootstrap_order("fake-parent",2,rows)
 
 
@@ -231,6 +235,8 @@ def replay_controller(root, emit_public_history=None):
 
         def run(self, role, workspace, prompt, remaining):
             assert remaining>0 and "父版 Git 提交" in prompt
+            assert (workspace/".local/self_check.py").is_file() and (workspace/".local/cases.json").is_file()
+            assert not git(workspace,"status","--porcelain")
             index=int(workspace.name.split("-")[-1])
             if index==1:
                 assert (workspace/"bot/bot.py").is_file() and (workspace/"AGENTS.md").is_file()
@@ -238,6 +244,11 @@ def replay_controller(root, emit_public_history=None):
                 assert not (workspace/"design-notes.md").exists()
             else:
                 self.barrier.wait()
+            if index>=3:
+                assert "公开保护题：" in prompt and ".local/self_check.py" in prompt
+            if index==11:
+                assert role=="followup" and "本席上次尝试：" in prompt
+                assert "mock-loop-2-a" in prompt and "解决：合用。" in prompt
             self.flush("dispatch",{"session":private_canaries[2],"reserved":8})
             if index==1:
                 in_flight=controller.observation(read(self.ledger))
@@ -259,6 +270,15 @@ def replay_controller(root, emit_public_history=None):
                 name,body=bodies[index]
                 path=workspace/"bot"/name
                 path.write_text(body,encoding="utf-8")
+                check=subprocess.run([sys.executable,"-B",str(workspace/".local/self_check.py")],
+                                     capture_output=True,text=True,timeout=15)
+                check_data=json.loads(check.stdout)
+                if index in (3,4):
+                    assert check.returncode==0 and check_data["ok"] is True and not check_data["regressed"]
+                elif index==5:
+                    assert check.returncode==1 and check_data["ok"] is False
+                    assert any(item["id"]=="mock-loop-2-a" and item["module"]=="followup"
+                               for item in check_data["intercepted"])
                 git(workspace,"add","--",f"bot/{name}")
                 message="预检：固定模块\n\n问题：一组假题。\n发现：假卷。\n解决：合用。\n效果：预检。\n证据与指标：假题。"
                 git(workspace,"commit","-m",message+f"\n\n{private_canaries[4]}")
@@ -289,6 +309,10 @@ def replay_controller(root, emit_public_history=None):
         {"id":"mock-loop-2-a","from":"answer_routing","by":"followup","reason":"required_detail_missing"},
         {"id":"mock-loop-2-b","from":"answer_routing","by":"followup","reason":"required_detail_missing"},
     ]
+    assert regressed_round["role_note"]["decision"]=="regression"
+    assert regressed_round["role_note"]["tried"]=="预检：固定模块 | 解决：合用。"
+    assert regressed_round["role_note"]["cases"][0]["id"]=="mock-loop-2-a"
+    assert private_canaries[4] not in json.dumps(regressed_round["role_note"],ensure_ascii=False)
     assert read(run_dir/"handoff.json")["handoff"]["candidates"][0]["commit"]==finished["candidate"]
     assert private_canaries[2] in (run_dir/"round-03.json").read_text(encoding="utf-8")
     assert private_canaries[3] in (run_dir/"answers-03.json").read_text(encoding="utf-8")
@@ -341,6 +365,82 @@ def replay_controller(root, emit_public_history=None):
         if emit_public_history.exists():
             raise FileExistsError(emit_public_history)
         git(published,"bundle","create",str(emit_public_history.resolve()),"refs/heads/"+branch)
+
+    class FakeCompareDispatch(Dispatch):
+        def __init__(self, server, token_file, project, ledger, task_stall_seconds, task_hard_seconds, requests):
+            with patch("penguin_tasks.Client"):
+                super().__init__(server,token_file,project,ledger,task_stall_seconds,task_hard_seconds,requests)
+
+        def verify_masks(self, roots):
+            assert roots[-1]=="/fake"
+
+        def child(self, ledger):
+            return FakeCompareDispatch(self.server,self.token_file,self.project,ledger,
+                                       self.task_stall_seconds,self.task_hard_seconds,8)
+
+        def run(self, role, workspace, prompt, remaining):
+            self.used+=1
+            has_self_check=(workspace/".local/self_check.py").is_file()
+            index=int(workspace.name.split("-")[-1])
+            if index==3 and role=="answer_routing":
+                (workspace/"bot/answer_routing.py").write_text(
+                    'def answer(history,memory):\n'
+                    '    if history[0].startswith("第1组"):\n'
+                    '        return "山河" if "山河" in history[0] else "云海"\n',encoding="utf-8")
+                git(workspace,"add","--","bot/answer_routing.py")
+                git(workspace,"commit","-m",
+                    "预检：首答第1组\n\n问题：假题。\n发现：第1组。\n解决：补充第1组首答。\n效果：通过。\n证据与指标：假题。")
+            elif index==5 and role=="reasoning":
+                (workspace/"bot/reasoning.py").write_text(
+                    'def answer(history,memory):\n    if len(history)>1: return "错误"\n',encoding="utf-8")
+                git(workspace,"add","--","bot/reasoning.py")
+                git(workspace,"commit","-m",
+                    "预检：过宽推理\n\n问题：假题。\n发现：过宽。\n解决：尝试固定错答。\n效果：退步。\n证据与指标：假题。")
+            if not has_self_check:
+                assert ".local/self_check.py" not in prompt and "公开保护题：" not in prompt
+                assert "本席上次尝试：" not in prompt
+            else:
+                assert ".local/self_check.py" in prompt and "公开保护题：" in prompt
+                if index==8 and role=="reasoning":
+                    assert "本席上次尝试：" in prompt and "解决：尝试固定错答。" in prompt
+                    assert "mock-loop-1-a" in prompt
+                    (workspace/"bot/reasoning.py").write_text(
+                        'def answer(history,memory):\n'
+                        '    if history[0].startswith("第2组"):\n'
+                        '        return "山河" if "山河" in history[0] else "云海"\n',
+                        encoding="utf-8")
+                    chk=subprocess.run([sys.executable,"-B",str(workspace/".local/self_check.py")],
+                                       capture_output=True,text=True,timeout=15)
+                    assert chk.returncode==0 and json.loads(chk.stdout)["ok"] is True
+                    git(workspace,"add","--","bot/reasoning.py")
+                    git(workspace,"commit","-m",
+                        "预检：按回退修正\n\n问题：假题。\n发现：吸收回退。\n解决：只答第2组避免抢答。\n效果：通过。\n证据与指标：假题。")
+            task={"result":"task_end","requests":1,"seconds":0.01,"session":"fake-compare"}
+            self.records.append(task)
+            return task
+
+        def all_idle(self):
+            return True
+
+    compare_out=root/"fake-compare"
+    compare_out.mkdir()
+    compare_args=SimpleNamespace(source=seed,out=compare_out,server="fake",token_file=seed,
+                                 mask_root=("/fake",),mode="self-check",passes=2)
+    b1_rec=read(run_dir/"round-01.json")
+    b1_bundle={**export(control,b1_rec["candidate"]),"changed":b1_rec["changed"]}
+    b1_out=read(run_dir/"answers-01.json")
+    base_out=read(run_dir/"b0.json")
+    holdout_deck=deck("fake-validation")
+    with patch.object(compare_dispatch,"Dispatch",FakeCompareDispatch):
+        no_sc=compare_dispatch.arm(compare_args,b0,base_out,b1_bundle,b1_rec,b1_out,control,rows,[],1,
+                                   self_check=False,name="public-no-self-check",holdout=holdout_deck)
+        with_sc=compare_dispatch.arm(compare_args,b0,base_out,b1_bundle,b1_rec,b1_out,control,rows,[],1,
+                                     self_check=True,name="public-self-check",holdout=holdout_deck)
+    assert no_sc["accepted_candidates"]==1 and no_sc["protected_regressions"]==1
+    assert no_sc["requests_per_acceptance"]==6.0 and no_sc["holdout"]["final_rank"]==[2,1,0]
+    assert with_sc["accepted_candidates"]==2 and with_sc["valid_candidates"]==3
+    assert with_sc["requests_per_acceptance"]==3.0 and with_sc["holdout"]["final_rank"]==[3,1,0]
+
     return {
         "branch":branch,
         "commits":len(commits),
@@ -349,6 +449,7 @@ def replay_controller(root, emit_public_history=None):
         "parallel_stale_candidate_merged":True,
         "route_interception_recorded":"抢答误伤 2 个，例 followup 截走 answer_routing 的 mock-loop-2-a"
         in git(published,"show","-s","--format=%B",published_rounds[3]),
+        "matched_self_check_comparison_verified":True,
     }
 
 
@@ -439,6 +540,9 @@ def run(root, emit=None, emit_public_history=None):
         "coordinator_git_fetch_merge_and_freeze": True,
         "parallel_candidates_rebased_and_retested": publication["parallel_stale_candidate_merged"],
         "route_interception_recorded": publication["route_interception_recorded"],
+        "precommit_public_self_check_verified": True,
+        "role_rollback_feedback_verified": True,
+        "matched_self_check_comparison_verified": publication["matched_self_check_comparison_verified"],
         "public_history_scope_verified": True,
         "detached_tag_preflight_verified": True,
         "validation_probe_regression_rejected": True,

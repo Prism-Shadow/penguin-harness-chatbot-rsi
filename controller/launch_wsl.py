@@ -61,11 +61,13 @@ def pinned_source(source, optimizer, tag):
 
 def run_pipeline(args, dev, evaluator, evaluator_home):
     entry=ROOT/"controller"/"main.py"
+    extra=() if getattr(args,"self_check",True) else ("--no-self-check",)
     try:
         as_user(args.optimizer,sys.executable,"-B",entry,"optimize","--source",args.source,
                 "--run-dir",dev,"--server",args.dev_api,"--token-file",args.token_file,
                 "--task-stall-seconds",args.task_stall_seconds,"--task-hard-seconds",args.task_hard_seconds,
-                "--requests",args.requests,"--parallel",args.parallel,"--mask-root",evaluator_home,"--start-real")
+                "--requests",args.requests,"--parallel",args.parallel,"--mask-root",evaluator_home,
+                *extra,"--start-real")
     except subprocess.CalledProcessError as error:
         if error.returncode!=2:
             raise
@@ -98,6 +100,8 @@ def main():
     parser.add_argument("--task-hard-seconds",type=int,default=DEFAULT_TASK_HARD_SECONDS)
     parser.add_argument("--requests",type=int,default=DEFAULT_REQUESTS)
     parser.add_argument("--parallel",type=int,default=DEFAULT_PARALLEL)
+    parser.add_argument("--no-self-check",dest="self_check",action="store_false",
+                        help="Disable workspace-local public self-check before candidate commits.")
     parser.add_argument("--development-only",action="store_true",help="Run the public development loop without opening an independent deck.")
     mode=parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--start-real",action="store_true")
@@ -120,6 +124,8 @@ def main():
         "bootstrap_orders_use_distinct_public_tasks",
         "task_watchdogs_and_reservation_verified","read_only_observation_verified",
         "parallel_candidates_rebased_and_retested","route_interception_recorded",
+        "precommit_public_self_check_verified","role_rollback_feedback_verified",
+        "matched_self_check_comparison_verified",
     )):
         parser.error("Run the fake-chain preflight again for this version of the controller")
     owned_dir(args.optimizer,args.optimizer_root)
