@@ -30,13 +30,13 @@ def deck(name):
     return rows
 
 
-def candidate(repo, body, name="bot.py"):
+def candidate(repo, body, name="bot.py", note=""):
     path=repo/"bot"/name
     path.parent.mkdir(exist_ok=True)
     path.write_text("from pathlib import Path\n\nclass Bot:\n    def reply(self, history):\n"+body,encoding="utf-8")
     message="预检：假机器人\n\n问题：模拟。\n发现：仅合成题。\n解决：更新假答。\n效果：走查。\n证据与指标：假卷验证。"
     git(repo,"add","--","bot/"+name)
-    git(repo,"commit","-m",message)
+    git(repo,"commit","-m",message+note)
     return git(repo,"rev-parse","HEAD")
 
 
@@ -79,17 +79,23 @@ def dispatch_fault(root):
     assert saved["tasks"][0]["result"]=="abort_failed"
 
 
-def replay_controller(root):
+def replay_controller(root, emit_public_history=None):
     seed=root/"empty-source"
     seed.mkdir()
-    subprocess.run(["git","init","-q",str(seed)],check=True)
+    subprocess.run(["git","init","-q","--object-format=sha256",str(seed)],check=True)
     git(seed,"config","user.name","RSI Preflight")
     git(seed,"config","user.email","preflight@local.invalid")
     (seed/"AGENTS.md").write_text("假卷预检\n",encoding="utf-8")
     git(seed,"add","AGENTS.md")
     git(seed,"commit","-m","空起点")
     rows=deck("mock-loop")
-    run_dir=root/"actual-controller"
+    run_dir=root/"fake-publication"
+    private_canaries = ("PRECHECK_PRIVATE_VALIDATION", "PRECHECK_PRIVATE_TEST", "PRECHECK_RAW_TASK",
+                        "PRECHECK_RAW_ANSWER", "PRECHECK_AGENT_PRIVATE_NOTE")
+    sealed = root/"fake-sealed"
+    sealed.mkdir()
+    for name, marker in zip(("validation.json", "test.json"), private_canaries[:2], strict=True):
+        save(sealed/name, {"fake_only": marker})
     args=SimpleNamespace(start_real=True,run_dir=run_dir,source=seed,server="fake",token_file=seed,
                          project="fake",seconds=10,requests=32,mask_root=("/fake",))
 
@@ -108,6 +114,7 @@ def replay_controller(root):
         def run(self, role, workspace, prompt, remaining):
             assert remaining>0 and "父版 Git 提交" in prompt
             self.used+=1
+            save(workspace/"raw-task.json", {"debug": private_canaries[2]})
             body=('        if len(history) == 1:\n'
                   f'            return "{"错误" if self.used==2 else "保留"}"\n'
                   '        if "山河" in history[0]:\n            return "山河"\n'
@@ -116,26 +123,88 @@ def replay_controller(root):
                 body=('        if Path("/runtime/memory.py").exists():\n'
                       '            from memory import Bot as MemoryBot\n'
                       '            return MemoryBot().reply(history)\n'
-                      '        if len(history)>1 and not history[0].startswith("第0组"):\n            return "待定"\n'+body)
+                      '        if len(history)>1 and not history[0].startswith("第0组"):\n'
+                      '            return "待定"\n'+body)
+                helper=workspace/"bot/answers/bootstrap.py"
+                helper.parent.mkdir(parents=True)
+                helper.write_text("# Temporary helper from B1.\n",encoding="utf-8")
+                helper.chmod(0o755)
+                git(workspace,"add","--","bot/answers/bootstrap.py")
+            if self.used==3:
+                git(workspace,"rm","--","bot/answers/bootstrap.py")
             if self.used<=3:
-                candidate(workspace,body,"memory.py" if role=="dialogue_state" else "bot.py")
-            return {"result":"task_end","requests":1}
+                candidate(workspace,body,"memory.py" if role=="dialogue_state" else "bot.py",
+                          f"\n\n{private_canaries[4]}")
+            return {"result":"task_end","requests":1,"seconds":0.01,"session":private_canaries[2]}
 
         def all_idle(self):
             return True
 
-    with patch.object(controller,"Dispatch",FakeDispatch), patch.object(controller,"public_deck",return_value=(rows,[],"fake")):
+    def fake_raw_reply(bundle, public_rows, checkpoints):
+        outcome=evaluate_bundle(bundle, public_rows, checkpoints)
+        outcome["answers"]=[f"{answer} {private_canaries[3]}" for answer in outcome["answers"]]
+        return outcome
+
+    with (patch.object(controller,"Dispatch",FakeDispatch),
+          patch.object(controller,"public_deck",return_value=(rows,[],"fake")),
+          patch("workflow.evaluate_bundle",side_effect=fake_raw_reply)):
         assert controller.optimize(args)==0
     assert read(run_dir/"round-01.json")["decision"]=="accepted"
     assert read(run_dir/"round-03.json")["decision"]=="regression"
     finished=read(run_dir/"round-04.json")
     assert finished["decision"]=="accepted"
     assert read(run_dir/"handoff.json")["handoff"]["candidates"][0]["commit"]==finished["candidate"]
+    assert private_canaries[2] in (run_dir/"round-03.json").read_text(encoding="utf-8")
+    assert private_canaries[3] in (run_dir/"answers-03.json").read_text(encoding="utf-8")
+
+    published=run_dir/"public-git"
+    branch=f"runs/{run_dir.name}"
+    control=run_dir/"controller-git"
+    b0=read(run_dir/"b0-artifact.json")
+    rounds=[read(file) for file in sorted(run_dir.glob("round-*.json"))]
+    commits=git(published,"rev-list","--reverse","HEAD","^"+git(seed,"rev-parse","HEAD")).splitlines()
+    assert len(commits)==1+len(rounds)
+    report_dir=f"runs/{run_dir.name}"
+    baseline, *published_rounds=commits
+    assert set(git(published,"show","--format=","--name-only",baseline).splitlines()) == {
+        "bot/bot.py",f"{report_dir}/baseline.md"}
+    retained=b0["commit"]
+    for commit, record in zip(published_rounds, rounds, strict=True):
+        files=git(published,"show","--format=","--name-only",commit).splitlines()
+        report=f'{report_dir}/round-{record["index"]:02}.md'
+        if record["decision"]=="accepted":
+            assert report in files and any(path.startswith("bot/") for path in files)
+            retained=record["candidate"]
+        else:
+            assert files==[report]
+        assert git(published,"ls-tree","-r",commit,"--","bot") == git(control,"ls-tree","-r",retained,"--","bot")
+        message=git(published,"show","-s","--format=%B",commit)
+        assert retained in message and record["parent"] in message
+        if "candidate" in record:
+            assert record["candidate"] in message
+            absent=subprocess.run(["git","-C",str(published),"cat-file","-e",record["candidate"]],
+                                  capture_output=True)
+            assert absent.returncode!=0
+    assert git(published,"ls-tree","-r",published_rounds[0],"--","bot/answers/bootstrap.py").startswith("100755 ")
+    assert "D\tbot/answers/bootstrap.py" in git(published,"show","--format=","--name-status",published_rounds[2])
+    history=git(published,"log","--format=full","-p",branch,"--")
+    assert all(marker not in history for marker in private_canaries)
+    assert not git(published,"remote")
+    if emit_public_history:
+        if emit_public_history.exists():
+            raise FileExistsError(emit_public_history)
+        git(published,"bundle","create",str(emit_public_history.resolve()),"refs/heads/"+branch)
+    return {
+        "branch":branch,
+        "commits":len(commits),
+        "log":git(published,"log","--first-parent","--format=%h %an | %s",branch,"--"),
+        "rollback_message":git(published,"show","-s","--format=%B",published_rounds[1]),
+    }
 
 
-def run(root, emit=None):
+def run(root, emit=None, emit_public_history=None):
     dispatch_fault(root)
-    replay_controller(root)
+    publication=replay_controller(root,emit_public_history)
     repo=root/"git"
     repo.mkdir()
     subprocess.run(["git","init","-q",str(repo)],check=True)
@@ -195,6 +264,8 @@ def run(root, emit=None):
         "test_reopen_rejected": True, "wrong_handoff_rejected":True,
         "abort_failure_stopped_and_ledger_persisted": True,
         "coordinator_git_fetch_merge_and_freeze": True,
+        "public_history_scope_verified": True,
+        "public_history":publication,
         "test_pair_counts": {key: result[key]["stats"]["multi"]["strict_pair"] for key in result},
         "test_objective_first_turn": {key:result[key]["stats"]["single"]["objective"] for key in result},
     }
@@ -204,14 +275,15 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out",type=Path)
     parser.add_argument("--emit-handoff",type=Path,help="Write a fake handoff for a second Unix account.")
+    parser.add_argument("--emit-public-history",type=Path,help="Write a Git bundle containing only the fake run branch.")
     parser.add_argument("--receive-handoff",type=Path,help="Open only a hash-unwrapped fake preflight bundle.")
     parser.add_argument("--expected-sha256")
     args=parser.parse_args()
     with TemporaryDirectory(prefix="rsi-full-chain-") as temp:
         root=Path(temp)
         if args.receive_handoff:
-            if args.emit_handoff or not args.expected_sha256:
-                parser.error("receiving expects --expected-sha256 and no --emit-handoff")
+            if args.emit_handoff or args.emit_public_history or not args.expected_sha256:
+                parser.error("receiving expects --expected-sha256 and no emit options")
             manifest={}
             for name in ("validation","test"):
                 path=root/(name+".json")
@@ -222,7 +294,7 @@ def main():
                                           {"validation_min_pair_gain":2,"validation_candidate_cap":3})
             results={name:version["stats"]["multi"]["strict_pair"] for name,version in result.items()}
         else:
-            results=run(root,args.emit_handoff)
+            results=run(root,args.emit_handoff,args.emit_public_history)
     if args.out:
         save(args.out,results)
     print(results)
