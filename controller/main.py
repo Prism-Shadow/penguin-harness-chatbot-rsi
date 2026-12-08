@@ -11,7 +11,7 @@ from penguin_tasks import DEFAULT_TASK_HARD_SECONDS, DEFAULT_TASK_STALL_SECONDS,
 from public_history import PublicHistory
 from roster import DEFAULT_PARALLEL, DEFAULT_REQUESTS, LANES, MAX_TASK_REQUESTS, PROMPT
 from workflow import (ROOT, CAPABILITY_PATHS, Development, Rejected, clone_local, development_rank, digest, evaluate_bundle,
-                      export, frozen_handoff, git, git_bytes, independent_evaluation, inspect, lock, rank,
+                      export, frozen_handoff, git, git_bytes, independent_evaluation, inspect, interceptions, lock, rank,
                       read, regression, save)
 
 
@@ -57,7 +57,8 @@ def bootstrap_order(parent, attempt, rows):
 
 def work_order(parent, role, previous, current):
     lane=LANES[role]
-    feedback=[{key:row[key] for key in ("role","decision","rank","regressed") if key in row} for row in previous]
+    feedback=[{key:row[key] for key in ("role","decision","rank","regressed","intercepted") if key in row}
+              for row in previous]
     return (f"本轮席位：{lane['name']}。只改 {lane['path']}。已核对父版 Git 提交 {parent}。\n"
             "工作区内只有必要的本地源码和约定，分离 HEAD 可直接提交。"
             "用一次工具调用读当前模块（如存在）和入口。选下面的一个公开问题直接开始写。\n"
@@ -130,6 +131,7 @@ def integrate(job, task, control, run, history, development, rows, checkpoints, 
                 save(run/f"answers-{index:02}.json",output)
                 record.update(before_rank=rank(before),rank=rank(output))
                 record.update(before_development_rank=development_rank(before),development_rank=development_rank(output))
+                record["intercepted"]=interceptions(before,output)
             record.update(decision=decision,regressed=regressed)
         except (Rejected, subprocess.CalledProcessError, subprocess.TimeoutExpired, UnicodeError) as error:
             record.update(decision="invalid", detail=str(error) if isinstance(error,Rejected) else type(error).__name__)

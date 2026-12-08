@@ -119,7 +119,7 @@ def main():
         "created_session_recoverable","no_b1_stops_before_evaluation",
         "bootstrap_orders_use_distinct_public_tasks",
         "task_watchdogs_and_reservation_verified","read_only_observation_verified",
-        "parallel_candidates_rebased_and_retested",
+        "parallel_candidates_rebased_and_retested","route_interception_recorded",
     )):
         parser.error("Run the fake-chain preflight again for this version of the controller")
     owned_dir(args.optimizer,args.optimizer_root)

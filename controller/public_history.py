@@ -1,9 +1,10 @@
 """Publish structured development evidence to a separate local Git branch."""
+from pathlib import Path
 import re
 import shutil
 import subprocess
 
-from workflow import HEX, git, git_bytes, materialize
+from workflow import HEX, git, git_bytes, interceptions, materialize
 from roster import LANES
 
 
@@ -18,6 +19,7 @@ REASONS = {
 }
 ROLES = {role: lane["name"] for role,lane in LANES.items()}
 MODULES = tuple(lane["path"] for lane in LANES.values())
+ROUTE_NAMES = {Path(path).stem for path in MODULES} | {"fallback", "bot"}
 SCORE_NAMES = ("客观首句", "严格配对", "开放内容检查", "续聊检查点")
 
 
@@ -56,8 +58,14 @@ def public_evidence(before, after):
             groups["退步"].append(case)
         elif prior[case] is False and passed is False:
             groups["仍错"].append(case)
-    return "；".join(f"{label} {len(cases)} 个，例 {cases[0]}" for label, cases in groups.items() if cases
-                    ) or "没有可列出的判定变化。"
+    parts = [f"{label} {len(cases)} 个，例 {cases[0]}" for label, cases in groups.items() if cases]
+    taken = [item for item in interceptions(before, after)
+             if re.fullmatch(r"[a-zA-Z0-9_:-]{1,100}", item["id"])
+             and item["from"] in ROUTE_NAMES and item["by"] in ROUTE_NAMES]
+    if taken:
+        first = taken[0]
+        parts.append(f'抢答误伤 {len(taken)} 个，例 {first["by"]} 截走 {first["from"]} 的 {first["id"]}')
+    return "；".join(parts) or "没有可列出的判定变化。"
 
 
 def five_sections(problem, finding, change, effect, evidence):
