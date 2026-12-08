@@ -190,6 +190,7 @@ def execute(bundle, rows, checkpoints):
                 raise Rejected("isolated candidate emitted invalid JSON") from None
     if (not isinstance(result, dict)
             or not isinstance(result.get("fixed"), list) or len(rows) != len(result["fixed"])
+            or not isinstance(result.get("routed"), list) or len(rows) != len(result["routed"])
             or not isinstance(result.get("live"), list) or len(checkpoints) != len(result["live"])):
         raise Rejected("isolated reply count or type mismatch")
     for check, answers in zip(checkpoints, result["live"], strict=True):
@@ -198,12 +199,16 @@ def execute(bundle, rows, checkpoints):
     replies = result["fixed"] + [text for turns in result["live"] for text in turns]
     if not all(isinstance(text, str) and len(text) <= 1500 for text in replies):
         raise Rejected("isolated reply type or length mismatch")
+    if not all(isinstance(name, str) and 0 < len(name) <= 64 for name in result["routed"]):
+        raise Rejected("isolated route attribution mismatch")
     return result
 
 
 def evaluate_bundle(bundle, rows, checkpoints=()):
     replies = execute(bundle, rows, checkpoints)
     summary = score(rows, replies["fixed"])
+    for item, module in zip(summary["rows"], replies["routed"], strict=True):
+        item["module"] = module
     summary["answers"] = replies["fixed"]
     summary["checks"] = {}
     for item, outputs in zip(checkpoints, replies["live"], strict=True):
@@ -233,6 +238,15 @@ def regression(before, after):
     protected.extend(key for key, item in before["checks"].items()
                      if item["pass"] and not after["checks"][key]["pass"])
     return protected
+
+
+def interceptions(before, after):
+    if list(row["id"] for row in before["rows"]) != list(row["id"] for row in after["rows"]):
+        raise ValueError("cannot compare different frozen decks")
+    return [{"id": a["id"], "from": a.get("module"), "by": b.get("module"), "reason": b["reason"]}
+            for a, b in zip(before["rows"], after["rows"], strict=True)
+            if a["pass"] and not b["pass"]
+            and b.get("module") not in {None, "fallback", "bot", a.get("module")}]
 
 
 @dataclass

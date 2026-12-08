@@ -283,7 +283,12 @@ def replay_controller(root, emit_public_history=None):
     finished=read(run_dir/"round-04.json")
     assert finished["decision"]=="accepted"
     assert finished["assigned_parent"]!=finished["parent"] and finished["submitted_candidate"]!=finished["candidate"]
-    assert read(run_dir/"round-05.json")["decision"]=="regression"
+    regressed_round=read(run_dir/"round-05.json")
+    assert regressed_round["decision"]=="regression"
+    assert regressed_round["intercepted"]==[
+        {"id":"mock-loop-2-a","from":"answer_routing","by":"followup","reason":"required_detail_missing"},
+        {"id":"mock-loop-2-b","from":"answer_routing","by":"followup","reason":"required_detail_missing"},
+    ]
     assert read(run_dir/"handoff.json")["handoff"]["candidates"][0]["commit"]==finished["candidate"]
     assert private_canaries[2] in (run_dir/"round-03.json").read_text(encoding="utf-8")
     assert private_canaries[3] in (run_dir/"answers-03.json").read_text(encoding="utf-8")
@@ -342,6 +347,8 @@ def replay_controller(root, emit_public_history=None):
         "log":git(published,"log","--first-parent","--format=%h %an | %s",branch,"--"),
         "rollback_message":git(published,"show","-s","--format=%B",published_rounds[3]),
         "parallel_stale_candidate_merged":True,
+        "route_interception_recorded":"抢答误伤 2 个，例 followup 截走 answer_routing 的 mock-loop-2-a"
+        in git(published,"show","-s","--format=%B",published_rounds[3]),
     }
 
 
@@ -431,6 +438,7 @@ def run(root, emit=None, emit_public_history=None):
         "abort_failure_stopped_and_ledger_persisted": True,
         "coordinator_git_fetch_merge_and_freeze": True,
         "parallel_candidates_rebased_and_retested": publication["parallel_stale_candidate_merged"],
+        "route_interception_recorded": publication["route_interception_recorded"],
         "public_history_scope_verified": True,
         "detached_tag_preflight_verified": True,
         "validation_probe_regression_rejected": True,
