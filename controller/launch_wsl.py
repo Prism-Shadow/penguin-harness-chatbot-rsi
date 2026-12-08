@@ -8,7 +8,7 @@ import re
 import subprocess
 import sys
 
-from workflow import ROOT, controller_fingerprint, read, sha
+from workflow import ROOT, controller_fingerprint, git, read, sha
 
 
 def as_user(user, *commands, **kwargs):
@@ -37,6 +37,45 @@ def owned_dir(user,path):
         raise ValueError("run parent directory is not owned by its configured account")
 
 
+def pinned_source(source, optimizer, tag):
+    def source_git(*args):
+        return as_user(optimizer, "git", "-c", "core.hooksPath=/dev/null", "-C", source, *args,
+                       capture_output=True, text=True, timeout=35).stdout.strip()
+
+    if (git(ROOT, "status", "--porcelain") or source_git("status", "--porcelain")
+            or source_git("rev-parse", "--show-toplevel") != str(source)):
+        raise ValueError("expected clean controller and optimizer checkouts at repository roots")
+    commit = git(ROOT, "rev-parse", "HEAD")
+    if source_git("rev-parse", "HEAD") != commit:
+        raise ValueError("controller and optimizer source do not point to the same commit")
+    if tag:
+        ref = f"refs/tags/{tag}"
+        git(ROOT, "check-ref-format", ref)
+        if (git(ROOT, "rev-parse", "--verify", ref + "^{commit}") != commit
+                or source_git("rev-parse", "--verify", ref + "^{commit}") != commit):
+            raise ValueError("selected tag does not pin both checkouts")
+    return commit
+
+
+def run_pipeline(args, dev, evaluator, evaluator_home):
+    entry=ROOT/"controller"/"main.py"
+    try:
+        as_user(args.optimizer,sys.executable,"-B",entry,"optimize","--source",args.source,
+                "--run-dir",dev,"--server",args.dev_api,"--token-file",args.token_file,
+                "--seconds",args.seconds,"--requests",args.requests,"--mask-root",evaluator_home,"--start-real")
+    except subprocess.CalledProcessError as error:
+        if error.returncode!=2:
+            raise
+        print("实验按规则收束：未形成 B1，独立评测尚未开始。")
+        return 2
+    as_user(args.evaluator,"mkdir","-m","0700",evaluator)
+    frozen=evaluator/"candidate-handoff.json"
+    trusted_sha=transfer(args.optimizer,dev/"handoff.json",args.evaluator,frozen)
+    as_user(args.evaluator,sys.executable,"-B",entry,"evaluate","--sealed",args.sealed,"--out",evaluator,
+            "--handoff",frozen,"--expected-sha256",trusted_sha,"--start-real")
+    return 0
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source",required=True,type=Path,help="Trusted development checkout on WSL.")
@@ -49,12 +88,13 @@ def main():
     parser.add_argument("--token-file",required=True,type=Path)
     parser.add_argument("--sealed",required=True,type=Path)
     parser.add_argument("--preflight",required=True,type=Path)
+    parser.add_argument("--source-tag",help="Require both checkouts to point at this local tag.")
     parser.add_argument("--seconds",type=int,default=3000)
     parser.add_argument("--requests",type=int,default=64)
-    parser.add_argument("--start-real",action="store_true")
+    mode=parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--start-real",action="store_true")
+    mode.add_argument("--check-only",action="store_true",help="Verify inputs and isolation without creating a run.")
     args=parser.parse_args()
-    if not args.start_real:
-        parser.error("Formal launch requires --start-real")
     if os.geteuid()!=0 or args.optimizer==args.evaluator or "root" in (args.optimizer,args.evaluator):
         parser.error("Launch as operator root using two different non-root accounts")
     if not re.fullmatch(r"[a-z][a-z0-9_-]{2,35}",args.run_id):
@@ -65,6 +105,8 @@ def main():
     if receipt.get("controller_sha256")!=controller_fingerprint() or not all(receipt.get(field) is True for field in (
         "coordinator_git_fetch_merge_and_freeze","protected_regression_rejected","test_reopen_rejected",
         "abort_failure_stopped_and_ledger_persisted","public_history_scope_verified",
+        "detached_tag_preflight_verified","validation_probe_regression_rejected",
+        "created_session_recoverable","no_b1_stops_before_evaluation",
     )):
         parser.error("Run the fake-chain preflight again for this version of the controller")
     owned_dir(args.optimizer,args.optimizer_root)
@@ -72,26 +114,33 @@ def main():
     evaluator_home=Path(pwd.getpwnam(args.evaluator).pw_dir)
     if evaluator_home not in args.sealed.resolve().parents:
         parser.error("the sealed deck must be inside the evaluator account's hidden home")
-    if not args.source.is_absolute() or not args.source.is_dir():
-        parser.error("--source must be an absolute trusted development checkout")
-    for name in ("validation.json","validation-robustness.json","test.json","test-robustness.json"):
-        path=args.sealed/name
-        as_user(args.evaluator,"test","-r",path)
-        concealed=subprocess.run(["runuser","-u",args.optimizer,"--","test","-r",str(path)])
-        if concealed.returncode!=1:
-            parser.error(f"Optimizer account can read sealed {name} or its access check failed")
+    if not args.source.is_absolute() or not args.source.is_dir() or args.source.resolve()!=args.source:
+        parser.error("--source must be an absolute canonical development checkout")
+    try:
+        starting_commit=pinned_source(args.source,args.optimizer,args.source_tag)
+    except (ValueError,subprocess.CalledProcessError,subprocess.TimeoutExpired) as error:
+        parser.error(f"Could not verify pinned source: {error}")
+    manifest=read(ROOT/"benchmark"/"corpus-manifest.json")["decks"]
+    for split in ("validation","test"):
+        for suffix, key in (("", "dataset_sha256"),("-robustness","robustness_sha256")):
+            name=f"{split}{suffix}.json"
+            path=args.sealed/name
+            concealed=subprocess.run(["runuser","-u",args.optimizer,"--","test","-r",str(path)])
+            if concealed.returncode!=1:
+                parser.error(f"Optimizer account can read sealed {name} or its access check failed")
+            checksum=as_user(args.evaluator,"sha256sum","--",path,capture_output=True,text=True).stdout.split()[0]
+            if checksum!=manifest[split][key]:
+                parser.error(f"Fingerprint differs for sealed {name}")
     dev=args.optimizer_root/args.run_id
     evaluator=args.evaluation_root/args.run_id
-    as_user(args.evaluator,"mkdir","-m","0700",evaluator)
-    entry=ROOT/"controller"/"main.py"
-    as_user(args.optimizer,sys.executable,"-B",entry,"optimize","--source",args.source,
-            "--run-dir",dev,"--server",args.dev_api,"--token-file",args.token_file,
-            "--seconds",args.seconds,"--requests",args.requests,"--mask-root",evaluator_home,"--start-real")
-    frozen=evaluator/"candidate-handoff.json"
-    trusted_sha=transfer(args.optimizer,dev/"handoff.json",args.evaluator,frozen)
-    as_user(args.evaluator,sys.executable,"-B",entry,"evaluate","--sealed",args.sealed,"--out",evaluator,
-            "--handoff",frozen,"--expected-sha256",trusted_sha,"--start-real")
+    if os.path.lexists(dev) or os.path.lexists(evaluator):
+        parser.error("Run name already exists on the optimization or evaluation side")
+    if args.check_only:
+        print(json.dumps({"source":starting_commit,"tag":args.source_tag,
+                          "sealed_permissions_and_hashes_checked":4,"run_id":args.run_id,"started":False}))
+        return 0
+    return run_pipeline(args,dev,evaluator,evaluator_home)
 
 
 if __name__=="__main__":
-    main()
+    sys.exit(main())

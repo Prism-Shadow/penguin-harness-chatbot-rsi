@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import main as controller
+import launch_wsl as launcher
 from penguin_tasks import Dispatch
 from workflow import (Development, Rejected, controller_fingerprint, digest, evaluate_bundle, export, frozen_handoff, git,
                       independent_evaluation, inspect, rank, read, save)
@@ -77,17 +78,45 @@ def dispatch_fault(root):
     saved=read(ledger)
     assert saved["state"]=="halted_after_dispatch" and saved["used"]==9 and saved["pending"]
     assert saved["tasks"][0]["result"]=="abort_failed"
+    dispatch.used=0
+    dispatch.routes.clear()
+    dispatch.records.clear()
+    dispatch.api.call.side_effect=[{"config":{"maxTurns":8}},{"session":{"sessionId":"created"}}]
+    dispatch.state.side_effect=ConnectionError("simulated status failure before dispatch")
+    try:
+        dispatch.run("answer_routing",root,"fake",8)
+    except ConnectionError:
+        pass
+    else:
+        raise AssertionError("expected the session status check to fail")
+    saved=read(ledger)
+    assert saved["state"]=="session_created" and saved["sessions"]==["/api/sessions/created"]
+    assert dispatch.api.call.call_args.args[:2]==("POST","/api/projects/fake-dev/agents/answer_routing/sessions")
+
+
+def no_b1_exit(root):
+    args=SimpleNamespace(optimizer="fake-opt",source=root,dev_api="fake",token_file=root,seconds=10,requests=16)
+    with (patch.object(launcher,"as_user",side_effect=subprocess.CalledProcessError(2,"optimize")) as commands,
+          patch.object(launcher,"transfer") as transfer):
+        assert launcher.run_pipeline(args,root/"optimizer",root/"evaluator",root)==2
+    commands.assert_called_once()
+    transfer.assert_not_called()
 
 
 def replay_controller(root, emit_public_history=None):
     seed=root/"empty-source"
     seed.mkdir()
-    subprocess.run(["git","init","-q","--object-format=sha256",str(seed)],check=True)
+    subprocess.run(["git","init","-q","-b","main","--object-format=sha256",str(seed)],check=True)
     git(seed,"config","user.name","RSI Preflight")
     git(seed,"config","user.email","preflight@local.invalid")
     (seed/"AGENTS.md").write_text("假卷预检\n",encoding="utf-8")
     git(seed,"add","AGENTS.md")
     git(seed,"commit","-m","空起点")
+    git(seed,"switch","-c","experiment/pilot")
+    git(seed,"commit","--allow-empty","-m","固定非 main 起跑点")
+    git(seed,"tag","-a","fake-pilot","-m","标签预检")
+    git(seed,"commit","--allow-empty","-m","标签之后的提交")
+    git(seed,"switch","--detach","fake-pilot")
     rows=deck("mock-loop")
     run_dir=root/"fake-publication"
     private_canaries = ("PRECHECK_PRIVATE_VALIDATION", "PRECHECK_PRIVATE_TEST", "PRECHECK_RAW_TASK",
@@ -204,6 +233,7 @@ def replay_controller(root, emit_public_history=None):
 
 def run(root, emit=None, emit_public_history=None):
     dispatch_fault(root)
+    no_b1_exit(root)
     publication=replay_controller(root,emit_public_history)
     repo=root/"git"
     repo.mkdir()
@@ -257,6 +287,19 @@ def run(root, emit=None, emit_public_history=None):
     result=independent_evaluation(envelope,envelope["sha256"],metadata,control,control,policy)
     assert result["final"]["commit"]==good["commit"]
     rejected(lambda: independent_evaluation(envelope,envelope["sha256"],metadata,control,control,policy),"")
+    # B1 holds this additional case while the otherwise stronger candidate guesses.
+    probe={"id":"fake-probe-guard","skill":"revision","kind":"probe","variant":"distractor",
+           "metric":"objective","turns":2,"history":["额外场景","收到"],"prompt":"保留什么？",
+           "label":label("无法作答。","云海")}
+    for phase in ("validation","test"):
+        path=control/(phase+"-robustness.json")
+        save(path,[probe])
+        metadata[phase]["robustness_sha256"]=digest(path)
+    second=root/"evaluator-with-probes"
+    second.mkdir()
+    checked=independent_evaluation(envelope,envelope["sha256"],metadata,control,second,policy,
+                                   supplied_robustness=True)
+    assert checked["final"]["commit"]==b1["commit"]
     return {
         "controller_sha256": controller_fingerprint(),
         "protected_regression_rejected": True, "no_regression_candidate_accepted": True,
@@ -265,6 +308,10 @@ def run(root, emit=None, emit_public_history=None):
         "abort_failure_stopped_and_ledger_persisted": True,
         "coordinator_git_fetch_merge_and_freeze": True,
         "public_history_scope_verified": True,
+        "detached_tag_preflight_verified": True,
+        "validation_probe_regression_rejected": True,
+        "created_session_recoverable": True,
+        "no_b1_stops_before_evaluation": True,
         "public_history":publication,
         "test_pair_counts": {key: result[key]["stats"]["multi"]["strict_pair"] for key in result},
         "test_objective_first_turn": {key:result[key]["stats"]["single"]["objective"] for key in result},
