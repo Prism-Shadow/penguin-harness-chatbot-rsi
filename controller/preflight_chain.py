@@ -293,16 +293,32 @@ def salvage_and_memory_and_fault_isolation(root):
     history=PublicHistory(run_dir/"public-git","salvage-check",seed,starting_commit,control)
     history.baseline(b0,base_outcome)
 
-    # 1) Fault isolation in starter_bot.py & module_error in self_check.py
+    # 1) Fault isolation in starter_bot.py & module_error + paired_capability gate in self_check.py
+    paired_picks=controller.choose_cases(base_outcome,rows,0,"followup",paired_capability=True)
+    assert [c["id"] for c in paired_picks]==[
+        "salvage-deck-0-a","salvage-deck-0-b","salvage-deck-1-a","salvage-deck-1-b"
+    ]
+    partial_outcome=json.loads(json.dumps(base_outcome))
+    partial_outcome["rows"][0]["pass"]=True
+    paired_partial=controller.choose_cases(partial_outcome,rows,0,"followup",paired_capability=True)
+    assert [c["id"] for c in paired_partial[:2]]==["salvage-deck-0-a","salvage-deck-0-b"]
+    single_3_deck=[
+        {"id":f"life-s{k}","skill":"life","kind":"single","metric":"objective","turns":1,"history":[],
+         "prompt":f"场景{k}","label":label("甲","乙")}
+        for k in range(3)
+    ]+[
+        {"id":"write-s0","skill":"writing","kind":"single","metric":"open","turns":1,"history":[],
+         "prompt":"写作0","label":label("丙","丁")}
+    ]
+    single_3_out={
+        "rows":[{"id":r["id"],"pass":False,"reason":"wrong"} for r in single_3_deck],
+        "answers":["错"]*len(single_3_deck),
+    }
+    single_picks=controller.choose_cases(single_3_out,single_3_deck,0,"answer_routing",paired_capability=True)
+    assert len(single_picks)==3 and {c["skill"] for c in single_picks}=={"life"}
+
     job1=controller.prepare_task(1,"followup",control,run_dir,dev,rows,False,[])
     ws1=job1.workspace
-    (ws1/"bot/followup.py").write_text(
-        'def answer(history, memory):\n'
-        '    if len(history)==1:\n'
-        '        return float("毛")\n'
-        '    return "山河" if "山河" in history[0] else "云海"\n',
-        encoding="utf-8",
-    )
     (ws1/"bot/knowledge.py").write_text(
         'def answer(history, memory):\n'
         '    if len(history)==1:\n'
@@ -310,10 +326,32 @@ def salvage_and_memory_and_fault_isolation(root):
         '    return None\n',
         encoding="utf-8",
     )
+    # Only passing -a side while failing -b side must be rejected by self_check (pairs_passed=0)
+    (ws1/"bot/followup.py").write_text(
+        'def answer(history, memory):\n'
+        '    if len(history)>1:\n'
+        '        return "山河"\n'
+        '    return None\n',
+        encoding="utf-8",
+    )
+    chk1_half=subprocess.run([sys.executable,"-B",str(ws1/".local/self_check.py")],
+                             capture_output=True,text=True,timeout=15)
+    chk1_half_data=json.loads(chk1_half.stdout)
+    assert chk1_half.returncode==1 and chk1_half_data["ok"] is False
+    assert chk1_half_data["targets_passed"]==2 and chk1_half_data["pairs_passed"]==0 and chk1_half_data["pairs_total"]==2
+    assert "pairs_passed=0/2" in chk1_half_data["next_step"]
+
+    (ws1/"bot/followup.py").write_text(
+        'def answer(history, memory):\n'
+        '    if len(history)==1:\n'
+        '        return float("毛")\n'
+        '    return "山河" if "山河" in history[0] else "云海"\n',
+        encoding="utf-8",
+    )
     chk1=subprocess.run([sys.executable,"-B",str(ws1/".local/self_check.py")],
                         capture_output=True,text=True,timeout=15)
     chk1_data=json.loads(chk1.stdout)
-    assert chk1.returncode==0 and chk1_data["ok"] is True
+    assert chk1.returncode==0 and chk1_data["ok"] is True and chk1_data["pairs_passed"]==2
     (ws1/"bot/followup.py").write_text(
         'def _notice(text):\n'
         '    return "山河"\n\n'
@@ -378,6 +416,8 @@ def salvage_and_memory_and_fault_isolation(root):
 
     # 4) Salvage multi-commit + staged dirty broken working tree (revert staged+dirty to valid HEAD & backup draft)
     job5=controller.prepare_task(5,"followup",control,run_dir,dev,rows,False,[rec4])
+    assert "memory_observed" in job5.message and "turn_count" in job5.message
+    assert "memory['facts']" in job5.message and "bot/memory.py" in job5.message
     ws5=job5.workspace
     (ws5/"bot/followup.py").write_text(
         'def answer(history, memory):\n'
@@ -416,10 +456,11 @@ def salvage_and_memory_and_fault_isolation(root):
     fh=frozen_handoff(b0,art2,[(art2,(1,1)),(art3,(1,1))],True,3)
     assert fh["handoff"]["candidates"][0]["commit"]==art3["commit"]
 
-    # 5) Verify report_run salvaged_rounds and --passes in launch_wsl
+    # 5) Verify report_run salvaged_rounds, multi.item, and --passes in launch_wsl
     rep=report_run.summarize_run(run_dir)
-    assert rep["salvaged_rounds"]==4
-    assert "轮末自动挽救轮数 (`salvaged_rounds`)" in report_run.render_run_markdown(rep)
+    assert rep["salvaged_rounds"]==4 and rep["final_multi_item"]==[6,6]
+    rep_md=report_run.render_run_markdown(rep)
+    assert "轮末自动挽救轮数 (`salvaged_rounds`)" in rep_md and "多轮单段命中 (`multi.item`)" in rep_md
     args_pass=SimpleNamespace(optimizer="fake-opt",source=root,dev_api="fake",token_file=root,
                               task_stall_seconds=5,task_hard_seconds=10,requests=64,parallel=1,passes=5)
     with patch.object(launcher,"as_user",side_effect=subprocess.CalledProcessError(2,"optimize")) as cmd_mock:
@@ -902,6 +943,9 @@ def run(root, emit=None, emit_public_history=None):
     checked=independent_evaluation(envelope,envelope["sha256"],metadata,control,second,policy,
                                    supplied_robustness=True)
     assert checked["final"]["commit"]==b1["commit"]
+    eval_rep=report_run.summarize_run(root/"fake-publication",eval_dir=second)
+    assert "sealed_evaluation" in eval_rep and "final" in eval_rep["sealed_evaluation"]["test"]
+    assert "独立封存验证与测试卷成绩表" in report_run.render_run_markdown(eval_rep)
     return {
         "controller_sha256": controller_fingerprint(),
         "protected_regression_rejected": True, "no_regression_candidate_accepted": True,

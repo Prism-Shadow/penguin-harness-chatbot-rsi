@@ -29,14 +29,82 @@ def _denominators(outcome):
     return [pairs, single, content]
 
 
-def _format_score(rank_vals, denoms=None):
+def _multi_item(outcome):
+    if not isinstance(outcome, dict) or "stats" not in outcome:
+        return None
+    item = outcome["stats"].get("multi", {}).get("item")
+    if not isinstance(item, dict):
+        return None
+    return [int(item.get("passed", 0)), int(item.get("total", 0))]
+
+
+def _format_multi_item(mi_vals):
+    if not mi_vals or len(mi_vals) != 2:
+        return "—"
+    return f"{mi_vals[0]}/{mi_vals[1]}"
+
+
+def _format_score(rank_vals, denoms=None, multi_item=None):
     if not rank_vals:
         return "未测"
     p, s = rank_vals[0], rank_vals[1]
     c = rank_vals[2] if len(rank_vals) > 2 else 0
+    mi_part = f" · 单段 {multi_item[0]}/{multi_item[1]}" if (multi_item and len(multi_item) == 2 and multi_item[1]) else ""
     if denoms and len(denoms) == 3 and any(denoms):
-        return f"配对 {p}/{denoms[0]} · 首句 {s}/{denoms[1]} · 内容 {c}/{denoms[2]}"
-    return f"配对 {p} · 首句 {s} · 内容 {c}"
+        return f"配对 {p}/{denoms[0]}{mi_part} · 首句 {s}/{denoms[1]} · 内容 {c}/{denoms[2]}"
+    return f"配对 {p}{mi_part} · 首句 {s} · 内容 {c}"
+
+
+def _extract_split_metrics(stats):
+    if not isinstance(stats, dict):
+        return None
+    multi = stats.get("multi") or {}
+    single = stats.get("single") or {}
+    rob = stats.get("robustness") or {}
+    return {
+        "strict_pair": multi.get("strict_pair", {"passed": 0, "total": 0}),
+        "multi_item": multi.get("item", {"passed": 0, "total": 0}),
+        "single_objective": single.get("objective", {"passed": 0, "total": 0}),
+        "content_proxy": single.get("content_proxy", {"passed": 0, "total": 0}),
+        "distractor": rob.get("distractor", {"passed": 0, "total": 0}),
+        "paraphrase": rob.get("paraphrase", {"passed": 0, "total": 0}),
+    }
+
+
+def summarize_sealed_evaluation(eval_dir):
+    if eval_dir is None:
+        return None
+    eval_dir = Path(eval_dir)
+    if not eval_dir.is_dir():
+        return None
+    val_file = eval_dir / "validation-scores.json"
+    lock_file = eval_dir / "final-lock.json"
+    test_file = eval_dir / "test-summary.json"
+    if not (val_file.is_file() or lock_file.is_file() or test_file.is_file()):
+        return None
+    val_scores = read(val_file) if val_file.is_file() else {}
+    final_lock = read(lock_file) if lock_file.is_file() else {}
+    test_summary = read(test_file) if test_file.is_file() else {}
+    validation_rows = []
+    for commit, stats in val_scores.items():
+        validation_rows.append({
+            "commit": commit,
+            "is_final": commit == final_lock.get("commit"),
+            "metrics": _extract_split_metrics(stats),
+        })
+    test_rows = {}
+    for label_name in ("B0", "B1", "final"):
+        entry = test_summary.get(label_name)
+        if isinstance(entry, dict):
+            test_rows[label_name] = {
+                "commit": entry.get("commit"),
+                "metrics": _extract_split_metrics(entry.get("stats")),
+            }
+    return {
+        "final_lock": final_lock,
+        "validation": validation_rows,
+        "test": test_rows,
+    }
 
 
 def _detect_uncommitted(run_dir, record, valid):
@@ -55,7 +123,7 @@ def _detect_uncommitted(run_dir, record, valid):
     return [line.strip().split()[-1] for line in status.splitlines() if line.strip()]
 
 
-def summarize_run(run_dir):
+def summarize_run(run_dir, eval_dir=None):
     run_dir = Path(run_dir)
     config = read(run_dir / "run-config.json") if (run_dir / "run-config.json").is_file() else {}
     dispatch = read(run_dir / "dispatch.json") if (run_dir / "dispatch.json").is_file() else {}
@@ -66,6 +134,8 @@ def summarize_run(run_dir):
     denoms = _denominators(b0_outcome)
     b0_rank = _rank_list(b0_outcome)
     current_rank = list(b0_rank) if b0_rank else None
+    b0_multi_item = _multi_item(b0_outcome)
+    current_multi_item = list(b0_multi_item) if b0_multi_item else None
 
     round_files = sorted(run_dir.glob("round-*.json"))
     trajectory = []
@@ -103,12 +173,13 @@ def summarize_run(run_dir):
         seconds = round(float(task.get("seconds", 0.0)), 2)
 
         ans_path = run_dir / f"answers-{index:02}.json"
+        ans_out = read(ans_path) if ans_path.is_file() else None
+        if ans_out is not None and denoms is None:
+            denoms = _denominators(ans_out)
+        round_multi_item = _multi_item(ans_out)
         if record.get("development_rank") is not None:
             round_rank = list(record["development_rank"])
-        elif ans_path.is_file():
-            ans_out = read(ans_path)
-            if denoms is None:
-                denoms = _denominators(ans_out)
+        elif ans_out is not None:
             round_rank = _rank_list(ans_out)
         elif record.get("rank") is not None:
             r = list(record["rank"])
@@ -126,6 +197,8 @@ def summarize_run(run_dir):
 
         if accepted and round_rank is not None:
             current_rank = list(round_rank)
+        if accepted and round_multi_item is not None:
+            current_multi_item = list(round_multi_item)
 
         role_note = record.get("role_note") or {}
         note_text = role_note.get("tried") or record.get("detail") or decision
@@ -139,6 +212,8 @@ def summarize_run(run_dir):
             "salvaged": salvaged,
             "rank": round_rank,
             "retained_rank": list(current_rank) if current_rank else None,
+            "multi_item": round_multi_item,
+            "retained_multi_item": list(current_multi_item) if current_multi_item else None,
             "requests": requests,
             "seconds": seconds,
             "regressed": regressed,
@@ -193,7 +268,7 @@ def summarize_run(run_dir):
     total_seconds = round(sum(r["seconds"] for r in trajectory), 2)
     requests_per_acceptance = round(settled_requests / accepted_candidates, 2) if accepted_candidates else None
 
-    return {
+    result = {
         "run_id": run_dir.name,
         "state": dispatch.get("state", "frozen" if handoff else "completed"),
         "stop_reason": dispatch.get("stop_reason"),
@@ -212,12 +287,24 @@ def summarize_run(run_dir):
         "b0_commit": b0_artifact.get("commit") or (handoff["handoff"]["b0"]["commit"] if handoff else None),
         "b0_rank": b0_rank,
         "final_rank": current_rank,
+        "b0_multi_item": b0_multi_item,
+        "final_multi_item": current_multi_item,
         "denominators": denoms,
         "handoff_sha256": handoff.get("sha256") if handoff else None,
         "trajectory": trajectory,
         "lane_funnel": [item for item in funnel_by_role.values() if item["dispatched"] > 0]
         or list(funnel_by_role.values()),
     }
+    sealed_eval = summarize_sealed_evaluation(eval_dir)
+    if sealed_eval is not None:
+        result["sealed_evaluation"] = sealed_eval
+    return result
+
+
+def _fmt_stat_cell(stat_dict):
+    if not isinstance(stat_dict, dict):
+        return "—"
+    return f"{int(stat_dict.get('passed', 0))}/{int(stat_dict.get('total', 0))}"
 
 
 def render_run_markdown(summary):
@@ -243,15 +330,17 @@ def render_run_markdown(summary):
         f"| 跨席抢答总次数 (`route_interceptions`) | {summary['route_interceptions']} |",
         f"| 未提交文件残留轮数 (`uncommitted_rounds`) | {summary['uncommitted_rounds']} |",
         f"| 轮末自动挽救轮数 (`salvaged_rounds`) | {summary.get('salvaged_rounds', 0)} |",
-        f"| 起点 B0 公开得分 | {_format_score(summary.get('b0_rank'), denoms)} |",
-        f"| 保留版最终公开得分 | {_format_score(summary.get('final_rank'), denoms)} |",
+        f"| 起点 B0 多轮单段命中 (`multi.item`) | {_format_multi_item(summary.get('b0_multi_item'))} |",
+        f"| 保留版多轮单段命中 (`multi.item`) | {_format_multi_item(summary.get('final_multi_item'))} |",
+        f"| 起点 B0 公开得分 | {_format_score(summary.get('b0_rank'), denoms, summary.get('b0_multi_item'))} |",
+        f"| 保留版最终公开得分 | {_format_score(summary.get('final_rank'), denoms, summary.get('final_multi_item'))} |",
         "",
         "## 2. 逐轮得分演化表（Trajectory）",
         "",
         "| 轮号 | 席位 | 决定 | 候选得分 | 保留版得分 | 请求数 | 耗时(s) | 退步 / 抢答 / 未提交说明 |",
         "| --- | --- | --- | --- | --- | ---: | ---: | --- |",
-        f"| B0 | 基线 | baseline | {_format_score(summary.get('b0_rank'), denoms)} | "
-        f"{_format_score(summary.get('b0_rank'), denoms)} | 0 | 0.00 | 初始固定兜底基线 |",
+        f"| B0 | 基线 | baseline | {_format_score(summary.get('b0_rank'), denoms, summary.get('b0_multi_item'))} | "
+        f"{_format_score(summary.get('b0_rank'), denoms, summary.get('b0_multi_item'))} | 0 | 0.00 | 初始固定兜底基线 |",
     ]
     for row in summary["trajectory"]:
         details = [row["note"]]
@@ -267,7 +356,8 @@ def render_run_markdown(summary):
         detail_str = "；".join(part for part in details if part).replace("|", "｜")
         lines.append(
             f"| R{row['round']:02} | {row['role_name']} (`{row['role']}`) | `{row['decision']}` | "
-            f"{_format_score(row['rank'], denoms)} | {_format_score(row['retained_rank'], denoms)} | "
+            f"{_format_score(row['rank'], denoms, row.get('multi_item'))} | "
+            f"{_format_score(row['retained_rank'], denoms, row.get('retained_multi_item'))} | "
             f"{row['requests']} | {row['seconds']:.2f} | {detail_str} |"
         )
     lines.extend([
@@ -284,6 +374,34 @@ def render_run_markdown(summary):
             f"{item['invalid_or_stopped']} | {item['uncommitted']} | {item['intercepted']} | "
             f"{item['requests']} | {item['seconds']:.2f} |"
         )
+    sealed = summary.get("sealed_evaluation")
+    if sealed:
+        lines.extend([
+            "",
+            "## 4. 独立封存验证与测试卷成绩表",
+            "",
+            "| 卷别 / 版本 | 提交哈希 | 严格配对 strict_pair | 多轮单段 multi.item | 单轮客观 | 开放内容 | 鲁棒探针 (distractor / paraphrase) |",
+            "| --- | --- | ---: | ---: | ---: | ---: | ---: |",
+        ])
+        for idx, item in enumerate(sealed.get("validation", ())):
+            m = item.get("metrics") or {}
+            commit_short = str(item.get("commit") or "")[:12]
+            tag = "validation (final锁定)" if item.get("is_final") else f"validation #{idx}"
+            probe_str = f"{_fmt_stat_cell(m.get('distractor'))} / {_fmt_stat_cell(m.get('paraphrase'))}"
+            lines.append(
+                f"| `{tag}` | `{commit_short}` | {_fmt_stat_cell(m.get('strict_pair'))} | "
+                f"{_fmt_stat_cell(m.get('multi_item'))} | {_fmt_stat_cell(m.get('single_objective'))} | "
+                f"{_fmt_stat_cell(m.get('content_proxy'))} | {probe_str} |"
+            )
+        for label_name, item in (sealed.get("test") or {}).items():
+            m = item.get("metrics") or {}
+            commit_short = str(item.get("commit") or "")[:12]
+            probe_str = f"{_fmt_stat_cell(m.get('distractor'))} / {_fmt_stat_cell(m.get('paraphrase'))}"
+            lines.append(
+                f"| `test/{label_name}` | `{commit_short}` | {_fmt_stat_cell(m.get('strict_pair'))} | "
+                f"{_fmt_stat_cell(m.get('multi_item'))} | {_fmt_stat_cell(m.get('single_objective'))} | "
+                f"{_fmt_stat_cell(m.get('content_proxy'))} | {probe_str} |"
+            )
     return "\n".join(lines) + "\n"
 
 
@@ -369,11 +487,12 @@ def main():
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("--run-dir", type=Path, help="Single optimization run directory.")
     target.add_argument("--compare-dir", type=Path, help="Paired comparison output directory.")
+    parser.add_argument("--eval-dir", type=Path, help="Optional sealed evaluator output directory.")
     parser.add_argument("--out-json", type=Path, help="Optional path to write structured JSON summary.")
     parser.add_argument("--out-md", type=Path, help="Optional path to write rendered Markdown report.")
     args = parser.parse_args()
     if args.run_dir:
-        summary = summarize_run(args.run_dir)
+        summary = summarize_run(args.run_dir, eval_dir=args.eval_dir)
         markdown = render_run_markdown(summary)
     else:
         summary = summarize_comparison(args.compare_dir)
