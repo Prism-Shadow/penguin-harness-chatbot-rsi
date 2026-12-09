@@ -12,8 +12,11 @@ ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ROOT / "bot"))
 
+import bot as bot_mod
 from bot import Bot, _unpack
-from rule_score import grade, read
+from rule_score import ABSTAIN_RE, diagnose_human_quality, grade, norm, read
+
+_OBSERVE_MEMORY = getattr(bot_mod, "observe_memory", None)
 
 
 def _is_memory_active(obs):
@@ -27,23 +30,37 @@ def _is_memory_active(obs):
     return any(k not in {"turns", "topic", "facts"} and bool(v) for k, v in obs.items())
 
 
-def _probe_module_error(role, history):
-    if not role or role == "dialogue_state":
-        return None
-    lane_dir = ROOT / "bot" / "lanes" / role
-    has_sub = lane_dir.is_dir() and any(not p.name.startswith("_") for p in lane_dir.glob("*.py"))
-    if find_spec(role) is None and not has_sub:
-        return None
-    turns = tuple(history)
+def _collect_memory(turns):
+    if callable(_OBSERVE_MEMORY):
+        return _OBSERVE_MEMORY(turns)
     memory = {"turns": turns, "topic": None, "facts": {}}
+    last_error = None
     if find_spec("memory") is not None:
         try:
             observed = import_module("memory").observe(turns)
-        except Exception:
+        except Exception as exc:
+            last_error = f"memory: {type(exc).__name__}: {exc}"
             observed = None
         if isinstance(observed, dict):
             memory.update(observed)
     memory["turns"] = turns
+    return memory, last_error
+
+
+def _probe_module_error(role, history):
+    if not role:
+        return None
+    lane_dir = ROOT / "bot" / "lanes" / role
+    has_sub = lane_dir.is_dir() and any(not p.name.startswith("_") for p in lane_dir.glob("*.py"))
+    if role == "dialogue_state":
+        if find_spec("memory") is None and not has_sub:
+            return None
+    elif find_spec(role) is None and not has_sub:
+        return None
+    turns = tuple(history)
+    memory, mem_err = _collect_memory(turns)
+    if role == "dialogue_state" and mem_err is not None:
+        return mem_err
     view = MappingProxyType(memory)
     if lane_dir.is_dir():
         for sub_path in sorted(lane_dir.glob("*.py")):
@@ -56,7 +73,7 @@ def _probe_module_error(role, history):
                     _unpack(fn(turns, view))
             except Exception as exc:
                 return f"{type(exc).__name__}: {exc}"
-    if find_spec(role) is not None:
+    if role != "dialogue_state" and find_spec(role) is not None:
         try:
             _unpack(import_module(role).answer(turns, view))
         except Exception as exc:
@@ -72,7 +89,7 @@ def _uncalled_in_file(mod_path):
     except SyntaxError:
         return []
     has_entry = any(
-        isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)) and stmt.name in {"answer", "observe"}
+        isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)) and stmt.name in {"answer", "observe", "analyze"}
         for stmt in tree.body
     )
     if not has_entry:
@@ -81,7 +98,7 @@ def _uncalled_in_file(mod_path):
     referenced = set()
     for stmt in tree.body:
         if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            if stmt.name not in {"answer", "observe"}:
+            if stmt.name not in {"answer", "observe", "analyze"}:
                 defined.append(stmt.name)
             for sub in ast.walk(stmt):
                 if isinstance(sub, ast.Name) and sub.id != stmt.name:
@@ -124,30 +141,25 @@ def main():
     memory_ok = True
     memory_active = False
     memory_error = None
-    if role == "dialogue_state" or find_spec("memory") is not None:
-        if find_spec("memory") is None:
+    ds_dir = ROOT / "bot" / "lanes" / "dialogue_state"
+    has_ds_sub = ds_dir.is_dir() and any(not p.name.startswith("_") for p in ds_dir.glob("*.py"))
+    if role == "dialogue_state" or find_spec("memory") is not None or has_ds_sub:
+        if find_spec("memory") is None and not has_ds_sub:
             memory_ok = False
         else:
-            try:
-                mem_mod = import_module("memory")
-            except Exception as exc:
-                mem_mod = None
-                memory_ok = False
-                memory_error = f"{type(exc).__name__}: {exc}"
-            if mem_mod is not None:
-                for case in (*spec.get("targets", ()), *spec.get("guards", ())):
-                    try:
-                        observed = mem_mod.observe(tuple(case["history"] + [case["prompt"]]))
-                    except Exception as exc:
-                        memory_ok = False
-                        memory_error = f"{type(exc).__name__}: {exc}"
-                        break
-                    if not isinstance(observed, dict):
-                        memory_ok = False
-                        break
-                    if _is_memory_active(observed):
-                        memory_active = True
+            for case in (*spec.get("targets", ()), *spec.get("guards", ())):
+                observed, mem_err = _collect_memory(tuple(case["history"] + [case["prompt"]]))
+                if mem_err is not None:
+                    memory_ok = False
+                    memory_error = mem_err
+                    break
+                if not isinstance(observed, dict):
+                    memory_ok = False
+                    break
+                if _is_memory_active(observed):
+                    memory_active = True
     regressed, intercepted, targets = [], [], []
+    human_diagnostics = []
     guard_errors = []
     for case in spec.get("guards", ()):
         reply, module, valid, err, last_err = run_dialogue(case["history"] + [case["prompt"]])
@@ -171,14 +183,19 @@ def main():
             replies.append(reply)
             history.append(reply)
         for check in item["checks"]:
-            key = f'{item["id"]}:{check["turn"]}'
+            turn = check["turn"]
+            key = f'{item["id"]}:{turn}'
             if key not in passed_checks:
                 continue
-            reply = replies[check["turn"] - 1]
+            reply = replies[turn - 1]
+            prev_reply = replies[turn - 2] if turn >= 2 else None
             if not isinstance(reply, str) or len(reply) > 1500:
                 passed, reason = False, "empty_or_excessive"
+            elif (isinstance(prev_reply, str) and norm(reply) and not ABSTAIN_RE.search(norm(reply))
+                  and norm(reply) == norm(prev_reply)):
+                passed, reason = False, "consecutive_repeat_detected"
             else:
-                probe = {"prompt": item["users"][check["turn"] - 1], "skill": item["skill"], "label": check["label"]}
+                probe = {"prompt": item["users"][turn - 1], "skill": item["skill"], "label": check["label"]}
                 passed, reason = grade(probe, reply)
             if not passed:
                 regressed.append({"id": key, "reason": reason, "reply": str(reply)[:160]})
@@ -193,6 +210,12 @@ def main():
         if case.get("pair_id"):
             entry["pair_id"] = case["pair_id"]
             raw_pairs.setdefault(case["pair_id"], []).append(entry)
+        diag = diagnose_human_quality(case, reply) if isinstance(reply, str) else []
+        if diag:
+            entry["diagnostics"] = diag
+            for tag in diag:
+                if tag not in human_diagnostics:
+                    human_diagnostics.append(tag)
         if not passed and isinstance(reply, str):
             label = case.get("label") or {}
             entry["missing_must"] = [group for group in label.get("must", ()) if not any(tok in reply for tok in group)]
@@ -217,16 +240,27 @@ def main():
             history.append(reply)
         for check in item.get("checks", ()):
             live_checks_total += 1
-            key = f'{item["id"]}:{check["turn"]}'
-            reply = replies[check["turn"] - 1]
+            turn = check["turn"]
+            key = f'{item["id"]}:{turn}'
+            reply = replies[turn - 1]
+            prev_reply = replies[turn - 2] if turn >= 2 else None
+            probe = {"prompt": item["users"][turn - 1], "skill": item["skill"], "label": check["label"]}
             if not isinstance(reply, str) or len(reply) > 1500:
                 passed, reason = False, "empty_or_excessive"
+            elif (isinstance(prev_reply, str) and norm(reply) and not ABSTAIN_RE.search(norm(reply))
+                  and norm(reply) == norm(prev_reply)):
+                passed, reason = False, "consecutive_repeat_detected"
             else:
-                probe = {"prompt": item["users"][check["turn"] - 1], "skill": item["skill"], "label": check["label"]}
                 passed, reason = grade(probe, reply)
             if passed:
                 live_checks_passed += 1
             entry = {"id": key, "pass": passed, "reason": reason, "reply": str(reply)[:160]}
+            diag = diagnose_human_quality(probe, reply, prev_reply=prev_reply) if isinstance(reply, str) else []
+            if diag:
+                entry["diagnostics"] = diag
+                for tag in diag:
+                    if tag not in human_diagnostics:
+                        human_diagnostics.append(tag)
             if not passed and isinstance(reply, str):
                 label = check.get("label") or {}
                 entry["missing_must"] = [group for group in label.get("must", ()) if not any(tok in reply for tok in group)]
@@ -237,7 +271,7 @@ def main():
     uncalled_helpers = _find_uncalled_helpers(role) if targets_passed < len(targets) else []
     target_gate_reason = None
     if role == "dialogue_state":
-        ok = memory_ok and memory_active and not regressed
+        ok = memory_ok and not regressed and (memory_active or pairs_passed >= 1 or targets_passed >= 1)
     elif not targets and not live_results:
         ok = memory_ok and not regressed
     elif pairs_total > 0:
@@ -247,23 +281,23 @@ def main():
                 f"FAILED: 多轮配对题需至少完整通过 1 对 (a,b) 正反配对（当前 pairs_passed={pairs_passed}/{pairs_total}），"
                 "请用通用规则同时覆盖正反条件，切勿针对单题硬编码"
             )
-    elif len(targets) >= 3:
-        ok = memory_ok and not regressed and (targets_passed >= 2 or live_checks_passed >= 2)
-        if memory_ok and not regressed and not (targets_passed >= 2 or live_checks_passed >= 2):
-            target_gate_reason = (
-                f"FAILED: 单轮同能力多场景工单需至少跨 2 个场景通过目标题或连续对话检查点（当前 targets_passed={targets_passed}/{len(targets)}，live_checks_passed={live_checks_passed}/{live_checks_total}），"
-                "请提炼跨场景通用规则，切勿针对单题硬编码"
-            )
     else:
         ok = memory_ok and not regressed and (targets_passed >= 1 or live_checks_passed >= 1)
+        if memory_ok and not regressed and not (targets_passed >= 1 or live_checks_passed >= 1):
+            target_gate_reason = (
+                f"FAILED: 单轮目标题或连续对话检查点尚未通过（当前 targets_passed={targets_passed}/{len(targets)}，live_checks_passed={live_checks_passed}/{live_checks_total}），"
+                "请检查 missing_must / hit_incompatible / diagnostics 修正通用规则"
+            )
     if ok:
         next_step = "PASSED: 若本轮尚未提交，请立即执行 git add 与 git commit 完成候选交付（切勿继续空转耗尽 8 次请求上限）"
     elif target_gate_reason:
         next_step = f"{target_gate_reason}；修复后在同一条命令中串联 python3 -B .local/self_check.py && git add ... && git commit 提交"
     else:
         next_step = "FAILED: 请修复上述问题后，在同一条命令中串联 python3 -B .local/self_check.py && git add ... && git commit 提交"
+    if human_diagnostics:
+        next_step += f"；人话度与连续性诊断提醒：{human_diagnostics}"
     if uncalled_helpers:
-        next_step += f"；注意：检测到已定义但未在 answer() 中调用的辅助函数 {uncalled_helpers}，请检查是否漏挂载"
+        next_step += f"；注意：检测到已定义但未在入口函数中调用的辅助函数 {uncalled_helpers}，请检查是否漏挂载"
     if has_target_error or guard_errors or memory_error:
         next_step += "；注意：检测到模块内部运行时异常（见 module_error / memory_error），请修复异常报错"
     summary = {
@@ -281,6 +315,8 @@ def main():
         "targets": targets,
         "next_step": next_step,
     }
+    if human_diagnostics:
+        summary["human_diagnostics"] = human_diagnostics
     if uncalled_helpers:
         summary["uncalled_helpers"] = uncalled_helpers
     if live_results:

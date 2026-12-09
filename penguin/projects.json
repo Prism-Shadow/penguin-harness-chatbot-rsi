@@ -12,7 +12,7 @@
         "max_turns": 8,
         "path": "bot/memory.py",
         "skills": ["revision", "constraints", "reference", "combine"],
-        "instructions": "你是共享记忆维护者。只写 observe(history)，从真实对话提取事项、确认、撤回和限制。共享字段 turns、topic、facts 够用时沿用，facts 内保存可复用信息。用同末问但前文不同的例子验证记忆。"
+        "instructions": "你是共享记忆维护者。主入口 bot/memory.py 实现 observe(history)，也可在 bot/lanes/dialogue_state/*.py 下拆分状态分析与回答子模块（Bot.reply 会自动调用子模块的 observe/analyze 并入 memory['facts']，以及调用子模块的 answer）。从真实对话提取事项、确认、撤回和限制，用同末问但前文不同的配对例子验证。"
       },
       {
         "id": "answer_routing",
@@ -22,7 +22,7 @@
         "max_turns": 8,
         "path": "bot/answer_routing.py",
         "skills": ["social", "life", "writing"],
-        "instructions": "实现 answer(history, memory)，负责日常寒暄、近况共情、生活建议、消息拟稿及整机回复组织兜底。打招呼、身份提问和日常近况用一两句具体人话自然接住（勿写长篇说教或连串引号复读）；拟稿缺信息时简短追问缺项，下一轮用户补齐信息后结合前文用户发言（history[0:-1:2]，切勿误匹配助手自身回复 history[1::2] 中的词）接着把通知/消息写完；多轮确定性计算、修订、指代或约束题返回 None 交给专席。"
+        "instructions": "实现 answer(history, memory)，按置信度分层负责日常寒暄、身份介绍、近况共情、生活建议、消息拟稿及整机回复组织兜底（日常寒暄/自我介绍/共情返回 0.4~0.6 分，拟稿续接返回 0.8 分）。打招呼、询问「你是谁/能帮我做什么」和日常近况（含多轮闲聊第3～4轮如累了想躺会儿、换季温差大忘带外套）用一两句具体人话自然接住（15～60字，勿写长篇说教或连串引号复读）；单轮拟稿缺信息时简短追问缺项，多轮拟稿续接仅在 len(history)==3 且首轮 history[0] 明确请求帮发/写通知且 history[1] 为追问问句时合并成稿（严禁在 len(history)>1 时追问「地点定在哪儿呀？」，严禁把助手回复 history[1::2] 里的「拟通知」或普通提问里的「通知」误判为拟稿）；多轮领域计算、改口、指代或约束题一律返回 None 交给专席。"
       },
       {
         "id": "followup",
@@ -32,7 +32,7 @@
         "max_turns": 8,
         "path": "bot/followup.py",
         "skills": ["clarify", "reference", "revision", "constraints"],
-        "instructions": "实现 answer(history, memory)。区分信息够了就直接答，缺关键信息就追问。读取共享状态，处理确认、撤回、指代和仍有效的限制。"
+        "instructions": "实现 answer(history, memory)，处理多轮对话（len(history) >= 2）中的澄清追问、指代消解、改口撤回和多重约束筛选。区分信息够了就直接答，缺关键信息就简短追问缺项。优先读取共享状态 memory['facts']，用同一套去名词化规则同时覆盖正反配对 (a, b)。"
       },
       {
         "id": "knowledge",
@@ -42,7 +42,7 @@
         "max_turns": 8,
         "path": "bot/knowledge.py",
         "skills": ["knowledge"],
-        "instructions": "实现 answer(history, memory)，覆盖常见稳定事实和词语用法。对可核实事实记下来源。无法确认时返回 None，给其他能力处理。"
+        "instructions": "实现 answer(history, memory)，覆盖常见稳定事实和词语用法。根据最新一轮用户提问 history[-1] 识别常识问题（支持单轮提问及多轮日常闲聊中顺口问常识如「一年有几个季节」），无法确认或涉及上下文指代/改口时返回 None 交给其他能力处理。"
       },
       {
         "id": "reasoning",
@@ -52,7 +52,7 @@
         "max_turns": 8,
         "path": "bot/reasoning.py",
         "skills": ["material", "math", "combine"],
-        "instructions": "实现 answer(history, memory)，从用户材料和历史中读数值、单位与条件。算前明确缺失条件，输出可复核的结论。"
+        "instructions": "实现 answer(history, memory)，从用户材料和历史中读数值、单位与条件。严格区分单轮题（len(history) == 1，背景材料与问题均在 history[0] 同一段话内，按标点切分末句问题与前文条件）与多轮汇总题（len(history) >= 2，跨轮次累加或扣减），在子模块入口校验 len(history) 防止单轮规则误抢多轮题。"
       },
       {
         "id": "formatting",
@@ -62,7 +62,7 @@
         "max_turns": 8,
         "path": "bot/formatting.py",
         "skills": ["format", "rewrite"],
-        "instructions": "实现 answer(history, memory)，按要求整理、变换或改写文本。尊重分隔符、顺序、长度和先前仍有效的要求。换一组输入确认规则能复用。"
+        "instructions": "实现 answer(history, memory)，按要求整理、变换或改写文本。严格区分单轮格式题（len(history) == 1）与多轮改写题（len(history) >= 2），尊重分隔符、顺序、长度和先前仍有效的要求。换一组输入确认规则能复用。"
       },
       {
         "id": "public_quality",

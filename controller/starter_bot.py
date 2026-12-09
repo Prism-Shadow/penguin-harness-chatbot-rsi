@@ -34,6 +34,40 @@ def _unpack(raw):
     return float(score), reply
 
 
+def observe_memory(turns):
+    memory = {"turns": turns, "topic": None, "facts": {}}
+    last_error = None
+    if find_spec("memory") is not None:
+        try:
+            observed = import_module("memory").observe(turns)
+        except Exception as exc:
+            last_error = f"memory: {type(exc).__name__}: {exc}"
+            observed = None
+        if isinstance(observed, dict):
+            memory.update(observed)
+    if not isinstance(memory.get("facts"), dict):
+        memory["facts"] = {}
+    else:
+        memory["facts"] = dict(memory["facts"])
+    ds_dir = Path(_HERE) / "lanes" / "dialogue_state"
+    if ds_dir.is_dir():
+        for sub_path in sorted(ds_dir.glob("*.py")):
+            if sub_path.name.startswith("_"):
+                continue
+            mod_name = f"lanes.dialogue_state.{sub_path.stem}"
+            try:
+                sub_mod = import_module(mod_name)
+                fn = getattr(sub_mod, "observe", None) or getattr(sub_mod, "analyze", None)
+                sub_obs = fn(turns) if callable(fn) else None
+            except Exception as exc:
+                last_error = f"{mod_name}: {type(exc).__name__}: {exc}"
+                sub_obs = None
+            if isinstance(sub_obs, dict) and any(bool(v) for v in sub_obs.values()):
+                memory["facts"][sub_path.stem] = sub_obs
+    memory["turns"] = turns
+    return memory, last_error
+
+
 class Bot:
     last_module = "fallback"
     last_score = 0.0
@@ -46,16 +80,9 @@ class Bot:
         turns = tuple(history)
         if not turns:
             return "暂时无法作答。"
-        memory = {"turns": turns, "topic": None, "facts": {}}
-        if find_spec("memory") is not None:
-            try:
-                observed = import_module("memory").observe(turns)
-            except Exception as exc:
-                self.last_error = f"memory: {type(exc).__name__}: {exc}"
-                observed = None
-            if isinstance(observed, dict):
-                memory.update(observed)
-        memory["turns"] = turns
+        memory, mem_err = observe_memory(turns)
+        if mem_err is not None:
+            self.last_error = mem_err
         view = MappingProxyType(memory)
         candidates = []
         base_dir = Path(_HERE)
@@ -85,6 +112,23 @@ class Bot:
                 if parsed is not None:
                     score, text = parsed
                     candidates.append((score, -index, -999, name, text))
+        ds_dir = base_dir / "lanes" / "dialogue_state"
+        if ds_dir.is_dir():
+            ds_index = ORDER.index("followup") + 1 if "followup" in ORDER else len(ORDER)
+            for sub_idx, sub_path in enumerate(sorted(ds_dir.glob("*.py")), start=1):
+                if sub_path.name.startswith("_"):
+                    continue
+                mod_name = f"lanes.dialogue_state.{sub_path.stem}"
+                try:
+                    sub_mod = import_module(mod_name)
+                    fn = getattr(sub_mod, "answer", None)
+                    parsed = _unpack(fn(turns, view)) if callable(fn) else None
+                except Exception as exc:
+                    self.last_error = f"{mod_name}: {type(exc).__name__}: {exc}"
+                    parsed = None
+                if parsed is not None:
+                    score, text = parsed
+                    candidates.append((score, -ds_index, -500 - sub_idx, "dialogue_state", text))
         if candidates:
             score, _, _, name, text = max(candidates, key=lambda item: (item[0], item[1], item[2]))
             self.last_module = name

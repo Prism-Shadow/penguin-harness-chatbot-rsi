@@ -4,7 +4,10 @@ from importlib.util import find_spec
 import json
 import sys
 
+import bot as bot_mod
 from bot import Bot
+
+_OBSERVE_MEMORY = getattr(bot_mod, "observe_memory", None)
 
 
 def _is_memory_active(obs):
@@ -30,11 +33,18 @@ def main():
         except Exception:
             mem_mod = None
     for history in request["fixed"]:
-        if mem_mod is not None and not memory_active:
-            try:
-                observed = mem_mod.observe(tuple(history))
-            except Exception:
-                observed = None
+        if not memory_active:
+            observed = None
+            if callable(_OBSERVE_MEMORY):
+                try:
+                    observed, _ = _OBSERVE_MEMORY(tuple(history))
+                except Exception:
+                    observed = None
+            elif mem_mod is not None:
+                try:
+                    observed = mem_mod.observe(tuple(history))
+                except Exception:
+                    observed = None
             if _is_memory_active(observed):
                 memory_active = True
         bot = Bot()

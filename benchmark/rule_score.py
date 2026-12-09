@@ -380,6 +380,27 @@ def grade_detail(case, reply):
     return {"pass": True, "reason": "matched", "keypoint_hits": hits, "keypoint_total": total}
 
 
+def diagnose_human_quality(case, reply, prev_reply=None):
+    if not isinstance(reply, str) or not norm(reply):
+        return []
+    text = norm(reply)
+    label = case.get("label") or {}
+    action = label.get("action")
+    skill = case.get("skill")
+    history = case.get("history") or ()
+    tags = []
+    if action != "exact" and (ROBOTIC_RE.search(reply) or reply.count("「") >= 3):
+        tags.append("robotic_template_detected")
+    if action != "exact" and ((skill == "social" and len(text) > 95) or (skill == "clarify" and len(text) > 105)):
+        tags.append("excessive_length_for_casual_chat")
+    if (len(history) >= 2 or prev_reply is not None) and ABSTAIN_RE.search(text) and not ABSTAIN_RE.search(norm(label.get("reference") or "")):
+        tags.append("abstain_on_followup_turn")
+    prior = prev_reply if prev_reply is not None else (history[-1] if len(history) >= 2 else None)
+    if isinstance(prior, str) and norm(prior) and not ABSTAIN_RE.search(text) and text == norm(prior):
+        tags.append("consecutive_repeat_detected")
+    return tags
+
+
 def grade(case, reply):
     detail = grade_detail(case, reply)
     return detail["pass"], detail["reason"]
