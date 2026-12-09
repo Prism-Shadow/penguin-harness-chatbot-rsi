@@ -288,6 +288,18 @@ def lane_blackboard_and_scheduling():
         reas_notes.append({"round":step_idx,"role":"reasoning","target_ids":[c["id"] for c in picked]})
     assert set(reas_skills_seen)=={"material","math","combine"}
 
+    fup_notes=[]
+    fup_modes_seen=[]
+    for step_idx in (5, 9, 15, 18, 24):
+        picked=controller.choose_cases(pub_zero_out,pub_rows,step_idx,"followup",
+                                       role_note=fup_notes,paired_capability=True)
+        mode="pair" if picked[0].get("pair_id") else "single"
+        fup_modes_seen.append(f'{mode}/{picked[0]["skill"]}')
+        fup_notes.append({"round":step_idx,"role":"followup","target_ids":[c["id"] for c in picked]})
+    assert set(fup_modes_seen)=={
+        "pair/clarify","single/clarify","pair/constraints","pair/reference","pair/revision"
+    }
+
     full_sched=controller.schedule_lanes(all_lanes,{},pub_zero_out,pub_rows,first_pass=False)
     assert full_sched.count("followup")==2 and full_sched.count("reasoning")==2 and full_sched.count("formatting")==2
     assert full_sched.count("knowledge")==1 and full_sched.count("dialogue_state")==1

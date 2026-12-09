@@ -169,7 +169,38 @@ def choose_cases(outcome, deck, attempt, role, limit=2, role_note=None, *, paire
                     item["pair_id"]=row.get("pair_id")
                 (judge_only if row.get("metric")=="judge_only" else scored)[skill].append(item)
     if paired_capability:
-        skill_attempts={skill:0 for skill in skills}
+        non_probe_modes={
+            (r.get("skill"), "pair" if r.get("pair_id") else "single")
+            for r in deck if r.get("kind")!="probe"
+        }
+        def _subskill(row):
+            sk=row.get("skill")
+            if sk not in skills:
+                return None
+            mode="pair" if row.get("pair_id") else "single"
+            if row.get("kind")=="probe" and (sk,mode) not in non_probe_modes:
+                mode="pair" if (sk,"pair") in non_probe_modes else "single"
+            return f"{mode}/{sk}"
+
+        subskills=[]
+        for sk in skills:
+            for mode in ("pair","single"):
+                if (sk,mode) in non_probe_modes:
+                    subskills.append(f"{mode}/{sk}")
+        if not subskills:
+            subskills=[f"single/{sk}" for sk in skills]
+        scored_sub={k:[] for k in subskills}
+        judge_sub={k:[] for k in subskills}
+        for sk in skills:
+            for item in scored[sk]:
+                key=_subskill(byid[item["id"]])
+                if key in scored_sub:
+                    scored_sub[key].append(item)
+            for item in judge_only[sk]:
+                key=_subskill(byid[item["id"]])
+                if key in judge_sub:
+                    judge_sub[key].append(item)
+        skill_attempts={k:0 for k in subskills}
         last_skill=None
         for note in notes:
             if not isinstance(note,dict):
@@ -177,21 +208,21 @@ def choose_cases(outcome, deck, attempt, role, limit=2, role_note=None, *, paire
             note_skills=[]
             for cid in (*note.get("target_ids",()),
                         *(c.get("id") for c in note.get("cases",()) if isinstance(c,dict) and c.get("id"))):
-                if cid in byid and byid[cid].get("skill") in skill_attempts:
-                    sk=byid[cid]["skill"]
-                    if sk not in note_skills:
+                if cid in byid:
+                    sk=_subskill(byid[cid])
+                    if sk in skill_attempts and sk not in note_skills:
                         note_skills.append(sk)
             for sk in note_skills:
                 skill_attempts[sk]+=1
                 last_skill=sk
-        skill_passed={skill:0 for skill in skills}
+        skill_passed={k:0 for k in subskills}
         for verdict in outcome["rows"]:
             if verdict.get("pass") is True and verdict.get("id") in byid:
-                sk=byid[verdict["id"]].get("skill")
+                sk=_subskill(byid[verdict["id"]])
                 if sk in skill_passed:
                     skill_passed[sk]+=1
-        for tier in (scored, judge_only):
-            avail_skills=[skill for skill in skills if tier[skill]]
+        for tier in (scored_sub, judge_sub):
+            avail_skills=[k for k in subskills if tier[k]]
             if not avail_skills:
                 continue
             rot_idx=attempt+len(notes)
@@ -202,12 +233,15 @@ def choose_cases(outcome, deck, attempt, role, limit=2, role_note=None, *, paire
                         skill_attempts[sk],
                         1 if sk==last_skill else 0,
                         skill_passed[sk],
-                        skills.index(sk),
+                        subskills.index(sk),
                     ),
                 )
                 bucket=tier[chosen_skill]
             else:
                 bucket=tier[avail_skills[rot_idx%len(avail_skills)]]
+            non_probes=[item for item in bucket if byid[item["id"]].get("kind")!="probe"]
+            if non_probes:
+                bucket=non_probes
             if any(item.get("pair_id") for item in bucket):
                 pair_ids=list(dict.fromkeys(item["pair_id"] for item in bucket if item.get("pair_id")))
                 tried_pids={byid[cid].get("pair_id") for cid in tried_ids if cid in byid and byid[cid].get("pair_id")}
@@ -293,7 +327,8 @@ def schedule_lanes(lanes, role_history, outcome, deck, *, first_pass=False):
                     unsolved_total[role]+=1
                     if scored:
                         unsolved_scored[role]+=1
-                        unsolved_skills[role].add(skill)
+                        mode="pair" if row.get("pair_id") else "single"
+                        unsolved_skills[role].add(f"{mode}/{skill}")
     if not any(unsolved_total.values()):
         return lane_list
     active=[role for role in lane_list if unsolved_total[role]>0]
