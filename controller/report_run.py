@@ -87,6 +87,8 @@ def _extract_split_metrics(stats):
     multi = stats.get("multi") or {}
     single = stats.get("single") or {}
     rob = stats.get("robustness") or {}
+    pillars = stats.get("by_pillar") or {}
+    health = stats.get("health") or {}
     mi = multi.get("item", {"passed": 0, "total": 0})
     so = single.get("objective", {"passed": 0, "total": 0})
     cp = single.get("content_proxy", {"passed": 0, "total": 0})
@@ -98,9 +100,18 @@ def _extract_split_metrics(stats):
         "total_passed": tp,
         "keypoints": stats.get("keypoints", {"passed": 0, "total": 0}),
         "strict_pair": multi.get("strict_pair", {"passed": 0, "total": 0}),
+        "partial_pair": multi.get("partial_pair", {"passed": 0, "total": 0}),
         "multi_item": mi,
         "single_objective": so,
         "content_proxy": cp,
+        "everyday": pillars.get("everyday", cp),
+        "knowledge_task": pillars.get("knowledge_task", so),
+        "multi_turn": pillars.get("multi_turn", mi),
+        "health": {
+            "abstain": health.get("abstain", {"count": 0, "total": 0}),
+            "over_clarify": health.get("over_clarify", {"count": 0, "total": 0}),
+            "fact_error": health.get("fact_error", {"count": 0, "total": 0}),
+        },
         "distractor": rob.get("distractor", {"passed": 0, "total": 0}),
         "paraphrase": rob.get("paraphrase", {"passed": 0, "total": 0}),
         "improved_families": list(stats.get("improved_families") or ()),
@@ -177,6 +188,13 @@ def summarize_run(run_dir, eval_dir=None):
     current_total_passed = list(b0_total_passed) if b0_total_passed else None
     b0_keypoints = _keypoints(b0_outcome)
     current_keypoints = list(b0_keypoints) if b0_keypoints else None
+    b0_split_metrics = _extract_split_metrics(b0_outcome.get("stats")) if isinstance(b0_outcome, dict) else None
+    current_split_metrics = b0_split_metrics
+    b0_checks = [
+        sum(1 for v in (b0_outcome.get("checks") or {}).values() if v.get("pass") is True),
+        len(b0_outcome.get("checks") or {}),
+    ] if isinstance(b0_outcome, dict) and b0_outcome.get("checks") is not None else None
+    current_checks = list(b0_checks) if b0_checks else None
 
     round_files = sorted(run_dir.glob("round-*.json"))
     trajectory = []
@@ -246,6 +264,14 @@ def summarize_run(run_dir, eval_dir=None):
             current_total_passed = list(round_total_passed)
         if accepted and round_keypoints is not None:
             current_keypoints = list(round_keypoints)
+        if accepted and isinstance(ans_out, dict):
+            if "stats" in ans_out:
+                current_split_metrics = _extract_split_metrics(ans_out["stats"])
+            if ans_out.get("checks") is not None:
+                current_checks = [
+                    sum(1 for v in ans_out["checks"].values() if v.get("pass") is True),
+                    len(ans_out["checks"]),
+                ]
 
         role_note = record.get("role_note") or {}
         note_text = role_note.get("tried") or record.get("detail") or decision
@@ -340,6 +366,10 @@ def summarize_run(run_dir, eval_dir=None):
         "final_total_passed": current_total_passed,
         "b0_keypoints": b0_keypoints,
         "final_keypoints": current_keypoints,
+        "b0_checks": b0_checks,
+        "final_checks": current_checks,
+        "b0_metrics": b0_split_metrics,
+        "final_metrics": current_split_metrics,
         "denominators": denoms,
         "handoff_sha256": handoff.get("sha256") if handoff else None,
         "trajectory": trajectory,
@@ -356,6 +386,14 @@ def _fmt_stat_cell(stat_dict):
     if not isinstance(stat_dict, dict):
         return "—"
     return f"{int(stat_dict.get('passed', 0))}/{int(stat_dict.get('total', 0))}"
+
+
+def _fmt_health_cell(stat_dict):
+    if not isinstance(stat_dict, dict) or not stat_dict.get("total"):
+        return "—"
+    c = int(stat_dict.get("count", 0))
+    t = int(stat_dict.get("total", 0))
+    return f"{c}/{t} ({100.0 * c / t:.1f}%)"
 
 
 def render_run_markdown(summary):
@@ -387,8 +425,31 @@ def render_run_markdown(summary):
         f"| 保留版要点命中 (`keypoints`) | {_format_multi_item(summary.get('final_keypoints'))} |",
         f"| 起点 B0 多轮单段命中 (`multi.item`) | {_format_multi_item(summary.get('b0_multi_item'))} |",
         f"| 保留版多轮单段命中 (`multi.item`) | {_format_multi_item(summary.get('final_multi_item'))} |",
+        f"| 起点 B0 连续对话检查点 (`live_checkpoints`) | {_format_multi_item(summary.get('b0_checks'))} |",
+        f"| 保留版连续对话检查点 (`live_checkpoints`) | {_format_multi_item(summary.get('final_checks'))} |",
         f"| 起点 B0 公开得分 | {_format_score(summary.get('b0_rank'), denoms, summary.get('b0_multi_item'))} |",
         f"| 保留版最终公开得分 | {_format_score(summary.get('final_rank'), denoms, summary.get('final_multi_item'))} |",
+    ]
+    b0_m = summary.get("b0_metrics") or {}
+    fin_m = summary.get("final_metrics") or {}
+    if b0_m or fin_m:
+        b0_h = b0_m.get("health") or {}
+        fin_h = fin_m.get("health") or {}
+        lines.extend([
+            "",
+            "### 1.1 四维对话健康度与三支柱指标（SmolTalkBench Pillars & 4D Health Metrics）",
+            "",
+            "| 维度 / 指标 | 起点 B0 | 保留版 Final | 说明 |",
+            "| --- | ---: | ---: | --- |",
+            f"| 日常寒暄/生活/拟稿 (`everyday`) | {_fmt_stat_cell(b0_m.get('everyday'))} | {_fmt_stat_cell(fin_m.get('everyday'))} | `social` + `life` + `writing` 全量通过数 |",
+            f"| 知识/计算/材料/格式/澄清 (`knowledge_task`) | {_fmt_stat_cell(b0_m.get('knowledge_task'))} | {_fmt_stat_cell(fin_m.get('knowledge_task'))} | 单轮客观题全量通过数 |",
+            f"| 多轮半步命中对数 (`multi.partial_pair`) | {_fmt_stat_cell(b0_m.get('partial_pair'))} | {_fmt_stat_cell(fin_m.get('partial_pair'))} | 配对题至少单侧通过的对数 |",
+            f"| 多轮严格配对通过 (`multi.strict_pair`) | {_fmt_stat_cell(b0_m.get('strict_pair'))} | {_fmt_stat_cell(fin_m.get('strict_pair'))} | 配对题正反双侧同时通过的对数 |",
+            f"| 通用兜底/拒答率 (`health.abstain`) | {_fmt_health_cell(b0_h.get('abstain'))} | {_fmt_health_cell(fin_h.get('abstain'))} | 触发固定兜底或原句复读（越低越好） |",
+            f"| 无效反问/套话超长率 (`health.over_clarify`) | {_fmt_health_cell(b0_h.get('over_clarify'))} | {_fmt_health_cell(fin_h.get('over_clarify'))} | 信息充足反问或客服套话/超长（越低越好） |",
+            f"| 明显答错/抢答率 (`health.fact_error`) | {_fmt_health_cell(b0_h.get('fact_error'))} | {_fmt_health_cell(fin_h.get('fact_error'))} | 事实/数值/格式错误或未澄清先瞎猜（越低越好） |",
+        ])
+    lines.extend([
         "",
         "## 2. 逐轮得分演化表（Trajectory）",
         "",
@@ -396,7 +457,7 @@ def render_run_markdown(summary):
         "| --- | --- | --- | --- | --- | ---: | ---: | --- |",
         f"| B0 | 基线 | baseline | {_format_score(summary.get('b0_rank'), denoms, summary.get('b0_multi_item'))} | "
         f"{_format_score(summary.get('b0_rank'), denoms, summary.get('b0_multi_item'))} | 0 | 0.00 | 初始固定兜底基线 |",
-    ]
+    ])
     for row in summary["trajectory"]:
         details = [row["note"]]
         if row.get("salvaged"):
@@ -435,11 +496,12 @@ def render_run_markdown(summary):
             "",
             "## 4. 独立封存验证与测试卷成绩表",
             "",
-            "| 卷别 / 版本 | 提交哈希 | 总通过题数 | 要点命中 keypoints | 严格配对 strict_pair | 多轮单段 multi.item | 单轮客观 | 开放内容 | 改善场景族 | 鲁棒探针 (distractor / paraphrase) |",
-            "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+            "| 卷别 / 版本 | 提交哈希 | 总通过题数 | 要点命中 keypoints | 严格配对 strict_pair | 半步配对 partial_pair | 多轮单段 multi.item | 单轮客观 | 日常开放 everyday | 通用兜底 abstain | 无效追问/套话 over_clarify | 明显答错 fact_error | 改善场景族 | 鲁棒探针 (distractor / paraphrase) |",
+            "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
         ])
         for idx, item in enumerate(sealed.get("validation", ())):
             m = item.get("metrics") or {}
+            h = m.get("health") or {}
             commit_short = str(item.get("commit") or "")[:12]
             if item.get("is_final") and item.get("is_dev_final"):
                 tag = "validation (dev_final+final锁定)"
@@ -455,18 +517,23 @@ def render_run_markdown(summary):
             lines.append(
                 f"| `{tag}` | `{commit_short}` | {_fmt_stat_cell(m.get('total_passed'))} | "
                 f"{_fmt_stat_cell(m.get('keypoints'))} | {_fmt_stat_cell(m.get('strict_pair'))} | "
-                f"{_fmt_stat_cell(m.get('multi_item'))} | {_fmt_stat_cell(m.get('single_objective'))} | "
-                f"{_fmt_stat_cell(m.get('content_proxy'))} | {fam_str} | {probe_str} |"
+                f"{_fmt_stat_cell(m.get('partial_pair'))} | {_fmt_stat_cell(m.get('multi_item'))} | "
+                f"{_fmt_stat_cell(m.get('single_objective'))} | {_fmt_stat_cell(m.get('content_proxy'))} | "
+                f"{_fmt_health_cell(h.get('abstain'))} | {_fmt_health_cell(h.get('over_clarify'))} | "
+                f"{_fmt_health_cell(h.get('fact_error'))} | {fam_str} | {probe_str} |"
             )
         for label_name, item in (sealed.get("test") or {}).items():
             m = item.get("metrics") or {}
+            h = m.get("health") or {}
             commit_short = str(item.get("commit") or "")[:12]
             probe_str = f"{_fmt_stat_cell(m.get('distractor'))} / {_fmt_stat_cell(m.get('paraphrase'))}"
             lines.append(
                 f"| `test/{label_name}` | `{commit_short}` | {_fmt_stat_cell(m.get('total_passed'))} | "
                 f"{_fmt_stat_cell(m.get('keypoints'))} | {_fmt_stat_cell(m.get('strict_pair'))} | "
-                f"{_fmt_stat_cell(m.get('multi_item'))} | {_fmt_stat_cell(m.get('single_objective'))} | "
-                f"{_fmt_stat_cell(m.get('content_proxy'))} | — | {probe_str} |"
+                f"{_fmt_stat_cell(m.get('partial_pair'))} | {_fmt_stat_cell(m.get('multi_item'))} | "
+                f"{_fmt_stat_cell(m.get('single_objective'))} | {_fmt_stat_cell(m.get('content_proxy'))} | "
+                f"{_fmt_health_cell(h.get('abstain'))} | {_fmt_health_cell(h.get('over_clarify'))} | "
+                f"{_fmt_health_cell(h.get('fact_error'))} | — | {probe_str} |"
             )
     return "\n".join(lines) + "\n"
 

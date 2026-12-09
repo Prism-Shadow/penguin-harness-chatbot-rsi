@@ -19,6 +19,12 @@ def score(rows, replies):
         "by_skill": {},
         "by_turns": {},
         "by_family": {},
+        "by_pillar": {},
+        "health": {
+            "abstain": {"count": 0, "total": 0},
+            "over_clarify": {"count": 0, "total": 0},
+            "fact_error": {"count": 0, "total": 0},
+        },
         "total_passed": {"passed": 0, "total": 0},
         "keypoints": {"passed": 0, "total": 0},
     }
@@ -31,10 +37,6 @@ def score(rows, replies):
         counts["total"] += 1
 
     for row, reply in zip(rows, replies, strict=True):
-        if row["metric"] == "judge_only":
-            trial.append({"id": row["id"], "pass": None, "reason": "blind_judgment_required",
-                          "keypoint_hits": 0, "keypoint_total": 0})
-            continue
         detail = grade_detail(row, reply)
         passed, reason = detail["pass"], detail["reason"]
         kp_hits, kp_total = detail["keypoint_hits"], detail["keypoint_total"]
@@ -47,12 +49,23 @@ def score(rows, replies):
         report["total_passed"]["total"] += 1
         report["keypoints"]["passed"] += kp_hits
         report["keypoints"]["total"] += kp_total
+        for key_name, reasons in (
+            ("abstain", {"fallback_or_echo", "empty_or_excessive"}),
+            ("over_clarify", {"should_answer_directly", "robotic_or_verbose"}),
+            ("fact_error", {"conflicting_claim", "guesses_before_clarifying", "wrong_format_or_value"}),
+        ):
+            report["health"][key_name]["total"] += 1
+            if reason in reasons:
+                report["health"][key_name]["count"] += 1
         family_id = row.get("family_id") or row.get("pair_id") or row["id"]
         add(report["by_family"], family_id, passed)
         if row["kind"] == "single":
-            add(report["single"], "content_proxy" if row["metric"] == "open" else "objective", passed)
+            add(report["single"], "content_proxy" if row["metric"] in {"open", "judge_only"} else "objective", passed)
+            pillar = "everyday" if row["skill"] in {"social", "life", "writing"} else "knowledge_task"
+            add(report["by_pillar"], pillar, passed)
         else:
             add(report["multi"], "item", passed)
+            add(report["by_pillar"], "multi_turn", passed)
             pairs[row["pair_id"]].append((row, passed))
         add(report["by_skill"], row["kind"] + "/" + row["skill"], passed)
         add(report["by_turns"], row["turns"], passed)
@@ -62,7 +75,9 @@ def score(rows, replies):
         if len(records) != 2 or {r["variant"] for r, _ in records} != {"a", "b"}:
             raise ValueError("Each counterfactual pair needs its two sides and no probes")
         passed = all(ok for _, ok in records)
+        any_passed = any(ok for _, ok in records)
         add(report["multi"], "strict_pair", passed)
+        add(report["multi"], "partial_pair", any_passed)
         add(report["pair_by_skill"], records[0][0]["skill"], passed)
     return {"stats": report, "rows": trial}
 

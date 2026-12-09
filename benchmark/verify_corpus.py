@@ -19,13 +19,11 @@ def verify(split, deck, probes, declared):
     for row in main + extras:
         if row["split"] != split:
             raise SystemExit(f"{split}: row belongs to a different split")
-        if row["metric"] == "judge_only":
-            continue
         label = row["label"]
         if not all(grade(row, label[k])[0] for k in ("reference", "alternate")):
-            raise SystemExit(f"{split}: reference or alternate failed")
+            raise SystemExit(f"{split}: reference or alternate failed on {row['id']}")
         if row["kind"] != "probe" and grade(row, label["hard_negative"])[0]:
-            raise SystemExit(f"{split}: hard negative was accepted")
+            raise SystemExit(f"{split}: hard negative was accepted on {row['id']}")
         checked += 1
     return {"rows":len(main), "probes":len(extras),"rule_checked_including_probes":checked}
 

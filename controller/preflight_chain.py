@@ -999,8 +999,18 @@ def run(root, emit=None, emit_public_history=None):
     assert "final_total_passed" in eval_rep and "final_keypoints" in eval_rep
     eval_md=report_run.render_run_markdown(eval_rep)
     assert "独立封存验证与测试卷成绩表" in eval_md and "test/dev_final" in eval_md and "要点命中 (`keypoints`)" in eval_md
-    ar_order=controller.work_order("fake-parent","answer_routing",[],[{"id":"x","prompt":"测"}])
-    assert "len(history) > 1" in ar_order and "去名词化" in ar_order
+    assert "四维对话健康度与三支柱指标" in eval_md and "health.abstain" in eval_md and "everyday" in eval_md
+    pub_rows_chk, pub_cps_chk, _=controller.public_deck()
+    live_t=controller.choose_live_targets({"checks":{}},pub_cps_chk,"answer_routing")
+    assert {item["id"] for item in live_t}=={"development-live-notice-001","development-live-chat-001"}
+    ar_order=controller.work_order("fake-parent","answer_routing",[],[{"id":"x","prompt":"测"}],live_targets=live_t)
+    assert "len(history) > 1" in ar_order and "去名词化" in ar_order and "连续对话检查点目标" in ar_order
+    ar_picks=controller.choose_cases(
+        {"rows":[{"id":r["id"],"pass":False,"reason":"unsolved"} for r in pub_rows_chk],
+         "answers":["暂不作答"]*len(pub_rows_chk)},
+        pub_rows_chk, 5, "answer_routing", paired_capability=True,
+    )
+    assert len(ar_picks)==3 and all(item["label"].get("must") for item in ar_picks)
     return {
         "controller_sha256": controller_fingerprint(),
         "protected_regression_rejected": True, "no_regression_candidate_accepted": True,

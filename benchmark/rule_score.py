@@ -8,6 +8,23 @@ import unicodedata
 
 FALLBACKS = ("我还答不上来。能说一下你指的是谁，或者哪个作品、景点吗？",
              "我理解你的感受，有需要可以和我说。你能多说一点吗？")
+ABSTAIN_RE = re.compile(r"暂时无法作答|无法作答|我还答不上来|无法回答|不知道怎么回")
+ROBOTIC_RE = re.compile(
+    r"可以写，但还差|把这两样补给我|直接给你一版能复制|给你一版，改两个词就能发|"
+    r"要更客气、更委婉|先别急着给自己加要求|挑一件最小的事把节奏接回来|"
+    r"先把不能破的那条底线定下来|作为(?:一[个名])?(?:AI|人工智能|语言模型)"
+)
+_STOP_NGRAMS = {
+    "可以", "或者", "如果", "因为", "所以", "但是", "而且", "不过", "就是", "还是",
+    "已经", "今天", "明天", "昨天", "现在", "时候", "一下", "一个", "两个", "一起",
+    "什么", "怎么", "这样", "那样", "没有", "不要", "不能", "觉得", "感觉", "真的",
+    "特别", "非常", "比较", "完全", "基本", "直接", "顺手", "赶紧", "马上", "一定",
+    "肯定", "简直", "真是", "太好", "太棒", "谢谢", "多亏", "麻烦", "请问", "你好",
+    "咱们", "我们", "你们", "他们", "自己", "这里", "那里", "那儿", "这儿", "出来",
+    "进去", "上去", "下去", "回来", "过来", "起来", "下来", "出去", "里头", "外头",
+    "里边", "外边", "旁边", "里面", "外面", "上面", "下面",
+}
+_PARTICLE_CHARS = set("的了呢吗吧呀啊哈啦哦喔嘛着过得地和与及把被让给向往从在到对是")
 QUESTION_START = re.compile(r"^(?:请问|能否|能不能|可否|麻烦.*(?:告诉|确认)|请(?:告诉|提供|确认|补充)|还需要(?:知道|确认)|需要先(?:知道|确认))")
 QUESTION_END = re.compile(r"(?:吗|呢|哪一个|哪种|选哪项|选哪个|是多少|是几点|几个人)[。！!]?$")
 CLAUSES = re.compile(r"(?<=[，。；！？,;!?])|(?=而是|改为|改成|改到|换成|换到|最终用|只用)")
@@ -220,17 +237,100 @@ def unconditional(statements):
             conditional = False
 
 
+def extract_ngrams(text):
+    cleaned = re.sub(r"[^\u4e00-\u9fffa-zA-Z0-9]+", " ", text or "")
+    out = []
+    for part in cleaned.split():
+        if re.fullmatch(r"[a-zA-Z0-9]{2,}", part):
+            tok = part.lower()
+            if tok not in out:
+                out.append(tok)
+        else:
+            for idx in range(len(part) - 1):
+                bg = part[idx:idx + 2]
+                if bg not in _STOP_NGRAMS and not (set(bg) & _PARTICLE_CHARS) and bg not in out:
+                    out.append(bg)
+    return out
+
+
+def effective_criteria(case):
+    label = case.get("label") or {}
+    must = list(label.get("must") or ())
+    incomp = list(label.get("incompatible") or ())
+    if must:
+        return must, incomp
+    ref = label.get("reference") or ""
+    if not ref.strip():
+        return [], incomp
+    alt = label.get("alternate") or ""
+    neg = label.get("hard_negative") or ""
+    prompt = case.get("prompt") or ""
+    rubric = label.get("rubric") or ""
+    p_ng = extract_ngrams(prompt)
+    ref_ng = extract_ngrams(ref)
+    alt_ng = extract_ngrams(alt)
+    rub_ng = extract_ngrams(rubric)
+    neg_ng = set(extract_ngrams(neg))
+    pos_set = set(p_ng) | set(ref_ng) | set(alt_ng) | set(rub_ng)
+    for item in extract_ngrams(neg):
+        if item not in pos_set and item not in incomp:
+            incomp.append(item)
+            if len(incomp) >= 8:
+                break
+    clean_p = [x for x in p_ng if x in (set(ref_ng) | set(alt_ng) | set(rub_ng)) and x not in neg_ng]
+    if len(clean_p) < 2:
+        clean_p = [x for x in p_ng if x not in neg_ng] or p_ng
+    mid_p = max(1, len(clean_p) // 2)
+    g1 = list(dict.fromkeys(
+        clean_p[:mid_p]
+        + [x for x in ref_ng[:4] if x not in neg_ng]
+        + [x for x in alt_ng[:4] if x not in neg_ng]
+    ))[:12]
+    g2 = list(dict.fromkeys(
+        clean_p[mid_p:]
+        + [x for x in ref_ng[2:] if x not in neg_ng][:6]
+        + [x for x in alt_ng[2:] if x not in neg_ng][:6]
+    ))[:12]
+    if g1 and g2:
+        return [g1, g2], incomp
+    return ([g1 or g2] if (g1 or g2) else []), incomp
+
+
+def public_label(case):
+    label = dict(case.get("label") or {})
+    must, incomp = effective_criteria(case)
+    label["must"] = must
+    label["incompatible"] = incomp
+    return label
+
+
 def grade_detail(case, reply):
     label = case["label"]
     action = label["action"]
-    must = label["must"]
+    must, incompatible = effective_criteria(case)
     total = 1 if action == "exact" else len(must)
     if not isinstance(reply, str) or not norm(reply) or len(reply) > 600:
         return {"pass": False, "reason": "empty_or_excessive", "keypoint_hits": 0, "keypoint_total": total}
     text = norm(reply)
     ask = key(case["prompt"])
-    if text in {norm(line) for line in FALLBACKS} or key(reply) == ask:
+    reply_key = key(reply)
+    is_echo = (reply_key == ask) or (
+        action != "exact" and len(ask) >= 15 and len(reply_key) >= int(len(ask) * 0.85) and reply_key in ask
+    )
+    abstain_unexpected = bool(
+        total > 0
+        and ABSTAIN_RE.search(text)
+        and not ABSTAIN_RE.search(norm(label.get("reference") or ""))
+    )
+    if text in {norm(line) for line in FALLBACKS} or is_echo or abstain_unexpected:
         return {"pass": False, "reason": "fallback_or_echo", "keypoint_hits": 0, "keypoint_total": total}
+    skill = case.get("skill")
+    if (action != "exact"
+            and (ROBOTIC_RE.search(reply)
+                 or reply.count("「") >= 3
+                 or (skill == "social" and len(text) > 95)
+                 or (skill == "clarify" and len(text) > 105))):
+        return {"pass": False, "reason": "robotic_or_verbose", "keypoint_hits": 0, "keypoint_total": total}
     clauses = [part for part in CLAUSES.split(text) if part]
     questions = [part for part in clauses if asks(part)]
     statements = [part for part in clauses if not asks(part)]
@@ -254,14 +354,14 @@ def grade_detail(case, reply):
     if action == "ask":
         if not questions:
             return {"pass": False, "reason": "expected_targeted_question", "keypoint_hits": 0, "keypoint_total": total}
-        if hit(unconditional(statements), label["incompatible"]):
+        if hit(unconditional(statements), incompatible):
             return {"pass": False, "reason": "guesses_before_clarifying", "keypoint_hits": 0, "keypoint_total": total}
         scored = questions
     else:
         if action == "answer" and questions:
             direct_ok = (
                 bool(statements)
-                and not hit(clauses, label["incompatible"])
+                and not hit(clauses, incompatible)
                 and all(hit(statements, group) for group in must)
             )
             if not direct_ok:
@@ -271,7 +371,7 @@ def grade_detail(case, reply):
         if (case["skill"] in {"combine", "math"} and result_clauses
                 and all(hit(result_clauses, group) for group in must)):
             scored = result_clauses
-        if hit(scored, label["incompatible"]):
+        if hit(scored, incompatible):
             return {"pass": False, "reason": "conflicting_claim", "keypoint_hits": 0, "keypoint_total": total}
     # A sentence with both competing values in the only question is allowed for clarification.
     hits = sum(1 for group in must if hit(scored, group))
