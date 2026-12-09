@@ -28,7 +28,11 @@ def _is_memory_active(obs):
 
 
 def _probe_module_error(role, history):
-    if not role or role == "dialogue_state" or find_spec(role) is None:
+    if not role or role == "dialogue_state":
+        return None
+    lane_dir = ROOT / "bot" / "lanes" / role
+    has_sub = lane_dir.is_dir() and any(not p.name.startswith("_") for p in lane_dir.glob("*.py"))
+    if find_spec(role) is None and not has_sub:
         return None
     turns = tuple(history)
     memory = {"turns": turns, "topic": None, "facts": {}}
@@ -41,23 +45,37 @@ def _probe_module_error(role, history):
             memory.update(observed)
     memory["turns"] = turns
     view = MappingProxyType(memory)
-    try:
-        _unpack(import_module(role).answer(turns, view))
-    except Exception as exc:
-        return f"{type(exc).__name__}: {exc}"
+    if lane_dir.is_dir():
+        for sub_path in sorted(lane_dir.glob("*.py")):
+            if sub_path.name.startswith("_"):
+                continue
+            try:
+                sub_mod = import_module(f"lanes.{role}.{sub_path.stem}")
+                fn = getattr(sub_mod, "answer", None)
+                if callable(fn):
+                    _unpack(fn(turns, view))
+            except Exception as exc:
+                return f"{type(exc).__name__}: {exc}"
+    if find_spec(role) is not None:
+        try:
+            _unpack(import_module(role).answer(turns, view))
+        except Exception as exc:
+            return f"{type(exc).__name__}: {exc}"
     return None
 
 
-def _find_uncalled_helpers(role):
-    if not role:
-        return []
-    filename = "memory.py" if role == "dialogue_state" else f"{role}.py"
-    mod_path = ROOT / "bot" / filename
+def _uncalled_in_file(mod_path):
     if not mod_path.is_file():
         return []
     try:
         tree = ast.parse(mod_path.read_text(encoding="utf-8", errors="replace"))
     except SyntaxError:
+        return []
+    has_entry = any(
+        isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)) and stmt.name in {"answer", "observe"}
+        for stmt in tree.body
+    )
+    if not has_entry:
         return []
     defined = []
     referenced = set()
@@ -73,6 +91,21 @@ def _find_uncalled_helpers(role):
                 if isinstance(sub, ast.Name):
                     referenced.add(sub.id)
     return [name for name in defined if name not in referenced]
+
+
+def _find_uncalled_helpers(role):
+    if not role:
+        return []
+    filename = "memory.py" if role == "dialogue_state" else f"{role}.py"
+    uncalled = list(_uncalled_in_file(ROOT / "bot" / filename))
+    lane_dir = ROOT / "bot" / "lanes" / role
+    if lane_dir.is_dir():
+        for sub_path in sorted(lane_dir.glob("*.py")):
+            if not sub_path.name.startswith("_"):
+                for name in _uncalled_in_file(sub_path):
+                    if name not in uncalled:
+                        uncalled.append(name)
+    return uncalled
 
 
 def run_dialogue(history):

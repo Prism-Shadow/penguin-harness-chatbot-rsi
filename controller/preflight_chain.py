@@ -272,6 +272,28 @@ def lane_blackboard_and_scheduling():
     )
     assert scheduled_mem[-1]=="dialogue_state"
 
+    # Verify least-attempted skill round-robin in choose_cases(paired_capability=True) & multi-slot wave scheduling
+    pub_rows, _, _=controller.public_deck()
+    pub_zero_out={
+        "rows":[{"id":r["id"],"pass":False,"reason":"unsolved"} for r in pub_rows],
+        "answers":["暂不作答"]*len(pub_rows),
+    }
+    reas_notes=[]
+    reas_skills_seen=[]
+    for step_idx in (7, 9, 16):
+        picked=controller.choose_cases(pub_zero_out,pub_rows,step_idx,"reasoning",
+                                       role_note=reas_notes,paired_capability=True)
+        sk=picked[0]["skill"]
+        reas_skills_seen.append(sk)
+        reas_notes.append({"round":step_idx,"role":"reasoning","target_ids":[c["id"] for c in picked]})
+    assert set(reas_skills_seen)=={"material","math","combine"}
+
+    full_sched=controller.schedule_lanes(all_lanes,{},pub_zero_out,pub_rows,first_pass=False)
+    assert full_sched.count("followup")==2 and full_sched.count("reasoning")==2 and full_sched.count("formatting")==2
+    assert full_sched.count("knowledge")==1 and full_sched.count("dialogue_state")==1
+    assert controller.next_wave_lanes(["dialogue_state","followup","reasoning"],4,isolate_memory=True)==["dialogue_state"]
+    assert controller.next_wave_lanes(["followup","reasoning","followup"],4,isolate_memory=True)==["followup","reasoning"]
+
 
 def salvage_and_memory_and_fault_isolation(root):
     seed=root/"salvage-seed"
@@ -548,6 +570,22 @@ def arbiter_and_lane_subdir(root):
     assert by_id["subdir-deck-0-a"]["module"]=="reasoning"
     assert by_id["subdir-deck-1-a"]["module"]=="answer_routing"
     assert by_id["subdir-deck-2-a"]["module"]=="answer_routing"
+    # Verify standalone skill plugin in bot/lanes/<role>/<skill>.py is auto-discovered by Bot.reply()
+    auto_plugin=control/"bot/lanes/followup/revision.py"
+    auto_plugin.parent.mkdir(parents=True,exist_ok=True)
+    auto_plugin.write_text(
+        'def answer(history, memory):\n'
+        '    if len(history)>1 and history[0].startswith("第1组"):\n'
+        '        return (1.5, "山河" if "山河" in history[0] else "云海")\n'
+        '    return None\n',
+        encoding="utf-8",
+    )
+    git(control,"add","--","bot/lanes/followup/revision.py")
+    git(control,"commit","-m",msg)
+    plugin_bundle=export(control,git(control,"rev-parse","HEAD"))
+    plugin_outcome=evaluate_bundle(plugin_bundle,rows)
+    by_id_plugin={r["id"]:r for r in plugin_outcome["rows"]}
+    assert by_id_plugin["subdir-deck-1-a"]["module"]=="followup" and by_id_plugin["subdir-deck-1-a"]["pass"] is True
     for bad in ((0,"答"),(True,"答"),"  "[2:],(1.0,""),{"score":-1,"reply":"答"},123):
         try:
             starter_bot._unpack(bad)

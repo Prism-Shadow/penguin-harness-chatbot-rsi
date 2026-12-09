@@ -58,7 +58,24 @@ class Bot:
         memory["turns"] = turns
         view = MappingProxyType(memory)
         candidates = []
+        base_dir = Path(_HERE)
         for index, name in enumerate(ORDER):
+            lane_dir = base_dir / "lanes" / name
+            if lane_dir.is_dir():
+                for sub_idx, sub_path in enumerate(sorted(lane_dir.glob("*.py")), start=1):
+                    if sub_path.name.startswith("_"):
+                        continue
+                    mod_name = f"lanes.{name}.{sub_path.stem}"
+                    try:
+                        sub_mod = import_module(mod_name)
+                        fn = getattr(sub_mod, "answer", None)
+                        parsed = _unpack(fn(turns, view)) if callable(fn) else None
+                    except Exception as exc:
+                        self.last_error = f"{mod_name}: {type(exc).__name__}: {exc}"
+                        parsed = None
+                    if parsed is not None:
+                        score, text = parsed
+                        candidates.append((score, -index, -sub_idx, name, text))
             if find_spec(name) is not None:
                 try:
                     parsed = _unpack(import_module(name).answer(turns, view))
@@ -67,9 +84,9 @@ class Bot:
                     parsed = None
                 if parsed is not None:
                     score, text = parsed
-                    candidates.append((score, -index, name, text))
+                    candidates.append((score, -index, -999, name, text))
         if candidates:
-            score, _, name, text = max(candidates, key=lambda item: (item[0], item[1]))
+            score, _, _, name, text = max(candidates, key=lambda item: (item[0], item[1], item[2]))
             self.last_module = name
             self.last_score = score
             return text

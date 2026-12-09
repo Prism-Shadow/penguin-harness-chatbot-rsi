@@ -4,7 +4,7 @@
 
 ## 任务和职责
 
-- [共同工单](prompts/system.md)定义所有席位遵守的工作方式，[岗位配置](penguin/projects.json)登记各席位的角色和文件范围。同批 Agent 各自在统一接口下修改本席主入口 `bot/<module>.py`（如需拆分辅助子模块，可放在本席专属子目录 `bot/lanes/<role>/` 下，提交时一并 `git add`），共享记忆由对话状态席维护。`answer(history, memory)` 既可返回普通非空字符串（默认置信度 `1.0`），也可返回 `(score, reply)` 或 `{"score": score, "reply": reply}` 供 `Bot.reply` 按置信度仲裁，返回 `None` 则放弃作答。
+- [共同工单](prompts/system.md)定义所有席位遵守的工作方式，[岗位配置](penguin/projects.json)登记各席位的角色和文件范围。同批 Agent 各自在统一接口下修改本席主入口 `bot/<module>.py` 或专属子技能插件 `bot/lanes/<role>/<skill>.py`（`Bot.reply` 会自动扫描并调用 `bot/lanes/<role>/*.py` 中定义的 `answer(history, memory)`，也可存放辅助子模块，提交时一并 `git add`），共享记忆由对话状态席维护。`answer(history, memory)` 既可返回普通非空字符串（默认置信度 `1.0`），也可返回 `(score, reply)` 或 `{"score": score, "reply": reply}` 供 `Bot.reply` 按置信度仲裁，返回 `None` 则放弃作答。
 - 未来机器人从空目录写起，用标准库实现 `Bot.reply(history) -> str`。运行在 CPU，离线作答；如需知识数据，先在本次实验登记来源、许可证和版本。旧机器人、知识库、旧答卷和整块规则都不作为起点。
 - 优化 Agent 只读写批准的代码工作区，只看公开训练开发题和逐题反馈。公开质量席有同样的题目访问范围；独立评测角色保管验证卷和测试卷及评分日志。模型密钥、验证与测试数据不进工作树或 Git。
 - 禁止用题号、完整试题字符串、固定答案列表、试卷路径或顺序当作答题依据。规则需能换情境、换说法、换输入值复用。应写清对照用例为什么能检验所修的问题。
