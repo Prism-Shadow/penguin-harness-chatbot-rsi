@@ -62,7 +62,8 @@ def pinned_source(source, optimizer, tag):
 
 def run_pipeline(args, dev, evaluator, evaluator_home):
     entry=ROOT/"controller"/"main.py"
-    extra=() if getattr(args,"self_check",True) else ("--no-self-check",)
+    extra=tuple(flag for flag,cond in (("--no-self-check",not getattr(args,"self_check",True)),
+                                       ("--resume",getattr(args,"resume",False))) if cond)
     passes=getattr(args,"passes",MAX_LANE_PASSES)
     try:
         as_user(args.optimizer,sys.executable,"-B",entry,"optimize","--source",args.source,
@@ -105,6 +106,8 @@ def main():
     parser.add_argument("--passes",type=int,default=MAX_LANE_PASSES)
     parser.add_argument("--no-self-check",dest="self_check",action="store_false",
                         help="Disable workspace-local public self-check before candidate commits.")
+    parser.add_argument("--resume",action="store_true",
+                        help="Idempotently resume an interrupted optimization run from its latest persisted round.")
     parser.add_argument("--development-only",action="store_true",help="Run the public development loop without opening an independent deck.")
     mode=parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--start-real",action="store_true")
@@ -161,7 +164,7 @@ def main():
             if checksum!=manifest[split][key]:
                 parser.error(f"Fingerprint differs for sealed {name}")
     dev=args.optimizer_root/args.run_id
-    if os.path.lexists(dev) or (evaluator is not None and os.path.lexists(evaluator)):
+    if (not args.resume and os.path.lexists(dev)) or (evaluator is not None and os.path.lexists(evaluator)):
         parser.error("Run name already exists on the optimization or evaluation side")
     if args.check_only:
         print(json.dumps({"source":starting_commit,"tag":args.source_tag,

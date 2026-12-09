@@ -1,0 +1,26 @@
+---
+name: dialogue-autoresearch-rsi
+description: Autoresearch & RSI loop for growing a natural Chinese dialogue bot — 4-way human dialogue taxonomy, confidence-tiered routing, modular lane sub-plugins, and zero-regression atomic commits within an 8-request cap.
+---
+
+# Dialogue Autoresearch & RSI Skill
+
+Use this skill in every development round to evolve `bot/` through small, generalizable, zero-regression commits.
+
+## 1. Native Context & Durable State
+- **User Memory (`MEMORY.md` / `rsi-state.md`)**: Automatically injected by PenguinHarness in `# Memory -> ## User memory`. Check it first for this lane's current sub-skill scores, active sub-plugins, and regression guardrails from earlier rounds of the current run.
+- **Persistent Plan (`.local/PLAN.md`) & Experiment Ledger (`.local/results.tsv`)**: Track 3-pillar (`everyday`, `knowledge_task`, `multi_turn`) progress and Keep/Discard history across rounds.
+- **Lane Blackboard (`.local/lane-notes/<role>.md`) & Saved Drafts (`.local/drafts/`)**: If the previous round left an uncommitted draft, copy or refine `.local/drafts/<file>.py` and run `python3 -B .local/self_check.py && git add ... && git commit` immediately.
+
+## 2. 4-Way Human Dialogue Taxonomy & Confidence Tiers
+1. **Greeting & Persona (`answer_routing`, score `0.5`)**: Warm, natural 1-2 sentence greeting or offline assistant self-introduction.
+2. **Sharing & Empathy (`answer_routing`, score `0.45~0.55`)**: Respond to the specific scenario (commute seat, 3-pointer, rain delay, cooking, quilt blown by wind, tiredness, farewell) with genuine human words not copied from the user's prompt. Never use robotic templates (`已收到您的…`, `确实得当心…别硬来`, `1. … 2. …`).
+3. **Stating Facts / Constraints (`answer_routing`, score `0.2` on multi-turn non-question turns)**: Acknowledge user facts/corrections (`好嘞，记清楚了，不会弄混的`) without premature clarifying questions.
+4. **Asking / Requesting (`1.0` specialist lanes; `0.8` 3-turn notice completion; `0.6` missing-slot clarification)**:
+   - Single-turn modules (`len(history) == 1`) must guard `if len(history) != 1: return None`.
+   - Multi-turn modules (`len(history) >= 2`) must guard `if len(history) < 2: return None` and iterate only over user turns `history[0::2]` (`memory["user_turns"]`).
+
+## 3. Cross-Plugin Guardrails (Preventing False Positive Interceptions)
+- **`single_clarify` (`bot/lanes/followup/single_clarify.py`)**: Trigger (`1.0`) ONLY when `len(history) == 1` AND the user explicitly delegates an action (`帮我/替我/麻烦/请你/通知/转告/预约/去借/去还/去买/去印`) with a missing slot. Never trigger on multi-item expense statements (`花了X元`) or preference declarations (`我想选…不超过X元`).
+- **`constraints` (`bot/lanes/followup/constraints.py`)**: Parse candidate options ONLY when the final question explicitly lists parallel named options (via `：`, `；`, `、`, or `A…B…`). Never split an ordinary comma-separated question into fake options, and return `None` when revision/accounting cues (`备选/改成/换成/撤回/一共/平均/多少元/几点/几号`) appear.
+- **`revision` (`bot/lanes/dialogue_state/revision.py`) & `reference` (`bot/lanes/followup/reference.py`)**: Scan all user turns after the initial primary/backup listing (`users[listing_index + 1:]`, including the non-question clauses of `users[-1]`) and support switching to `"备选/另一个"` directly; `reference.py` must return `None` whenever revision/cancellation cues (`备选/改成/换成/取消/撤回/撞了/冲突/加班`) are present.
