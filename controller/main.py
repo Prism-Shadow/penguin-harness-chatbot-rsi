@@ -102,13 +102,13 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
         role_guard=(
             "本单目标均为单轮题（运行时 len(history) == 1，背景材料与末句均在 history[0] 同一段话内，"
             "请按标点切分前文条件与末句，并在该单轮子模块入口守卫 if len(history) != 1: return None 以免误抢多轮题；"
-            "若向用户发出单轮缺项追问请返回 0.85 分）；"
+            "命中本类规则时统一返回 1.0 分）；"
         )
     elif role in {"reasoning","formatting","followup"} and is_multi_batch:
         role_guard=(
             "本单目标均为多轮配对题（运行时 len(history) >= 2，前文对话在 history[:-1]、末轮提问在 history[-1]，"
             "请在该多轮子模块入口守卫 if len(history) < 2: return None 且校验末轮 history[-1] 为明确提问句，切勿将日常倾诉「换季」里的「换」误判为改口提问；"
-            "已定位到确定答案时返回 0.95~1.0 分，向用户发出的澄清反问句返回 0.85 分以免误拦其他专席的确定性直答）；"
+            "命中本类规则时统一返回 1.0 分，严禁用 0.96/0.99 跨子模块抢分）；"
         )
     else:
         role_guard=""

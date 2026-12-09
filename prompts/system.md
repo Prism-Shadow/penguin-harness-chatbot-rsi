@@ -9,7 +9,7 @@
    - **提问与事实推理（常识、计算、修订、约束）**：能答的先给结论，需要时再附简短解释；对话里有人改口或撤回时，回复跟着最后有效的安排走；对事实、数字和用户安排，只使用有根据的信息，绝不瞎猜编造。
 2. **置信度分层仲裁规范（Confidence-Tiered Routing）**：
    - `Bot().reply(history)` 按各席位返回的 `(score, reply)` 置信度从高到低仲裁（直接返回 `str` 等同于 `score = 1.0`）：
-     - **专项确定性直答（`score = 0.95 ~ 1.0`）与澄清反问（`score = 0.85`）**：`formatting`、`reasoning`、`dialogue_state`、`knowledge` 以及 `followup` 中**已定位到具体槽位/数值的确定性直答**返回 `0.95 ~ 1.0`；而 `followup` 中**向用户发出的缺项追问/澄清反问**返回 `0.85`（避免泛化反问句误伤其他专席已能直接算出确定答案的题目）。注意单轮专项规则（`format`/`material`/`math` 及单轮缺项追问 `single_clarify`）必须守卫 `len(history) == 1`，多轮专项规则（多轮 `clarify`/`reference`/`revision`/`constraints`/`combine`）必须守卫 `len(history) >= 2` 且**末轮 `history[-1]` 为明确提问句**（含 `？`/`?` 或疑问词，严禁把日常倾诉“换季”里的“换”字误判为改口提问）；`knowledge` 常识问答可根据最新一轮提问 `history[-1]` 作答，以支持连续闲聊中顺口问常识。
+     - **专项确定性命中（统一 `score = 1.0`）**：`formatting`、`reasoning`、`dialogue_state`、`followup`、`knowledge` 命中各自领域的明确规则时统一返回 `1.0`（或直接返回 `str`，同分时由 `Bot.reply` 按固定优先级安全仲裁，严禁用 `0.96`、`0.99` 等浮点数跨子模块抢分）。注意单轮专项规则（`format`/`material`/`math` 及单轮缺项追问 `single_clarify`）必须守卫 `len(history) == 1`，多轮专项规则（多轮 `clarify`/`reference`/`revision`/`constraints`/`combine`）必须守卫 `len(history) >= 2` 且**末轮 `history[-1]` 为明确提问句**（含 `？`/`?` 或疑问词，严禁把日常倾诉“换季”里的“换”字误判为改口提问）；`knowledge` 常识问答可根据最新一轮提问 `history[-1]` 作答，以支持连续闲聊中顺口问常识。
      - **上下文拟稿续接（`score = 0.75 ~ 0.85`）**：仅限 `len(history) == 3` 的通知/消息补齐成稿（务必去掉“帮我”前缀，带自然称呼抬头）。
      - **日常寒暄、自我介绍、近况共情、生活建议与单轮捎话（`score = 0.4 ~ 0.65`）**：由 `answer_routing` 处理单轮及多轮中的打招呼、身份提问、情绪共情（含换季温差忘带外套）、日常建议与单轮拟稿，不抢占专项高分规则。
      - **多轮陈述确认兜底（`score = 0.15 ~ 0.25`）与未知业务提问让路（返回 `None`）**：当用户在多轮对话中只是陈述安排或纠偏叮嘱（非业务提问）时，`answer_routing` 返回 `0.2` 分简短确认（如“好嘞，记清楚了，不会弄混的！”）；遇到无法识别的多轮业务提问时返回 `None` 交给专席。

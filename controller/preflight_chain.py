@@ -123,6 +123,13 @@ def dispatch_fault(root):
 
 
 def watchdogs(root):
+    from penguin_tasks import _count_requests
+    assert _count_requests([
+        {"type":"request_begin"},
+        {"type":"request_end","status":"retryable"},
+        {"type":"request_begin"},
+        {"type":"request_end","status":"completed"},
+    ])==1
     sandbox={"mode":"workspace-write","network":"none","backendsInUse":["penguin-bwrap"],
              "confinementSupported":True,"noNetworkSupported":True,"masksPaths":True}
     requests=[{"type":"request_begin"}]*8

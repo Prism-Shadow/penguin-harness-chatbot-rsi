@@ -17,7 +17,11 @@ DEFAULT_TASK_HARD_SECONDS = 900
 
 def _count_requests(events):
     raw = sum(e.get("type") == "request_begin" for e in events)
-    retries = sum(e.get("type") == "turn_retried" for e in events)
+    retries = sum(
+        e.get("type") == "turn_retried"
+        or (e.get("type") == "request_end" and e.get("status") == "retryable")
+        for e in events
+    )
     return max(0, raw - retries)
 
 
