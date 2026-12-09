@@ -75,13 +75,17 @@ def five_sections(problem, finding, change, effect, evidence):
 
 
 class PublicHistory:
-    def __init__(self, directory, run_id, source, starting_commit, control):
+    def __init__(self, directory, run_id, source, starting_commit, control, *, resume=False):
         if not re.fullmatch(r"[a-z][a-z0-9_-]{2,35}", run_id):
             raise ValueError("invalid public run-id")
         self.directory = directory
         self.control = control
         self.branch = f"runs/{run_id}"
         self.report_dir = self.branch
+        if resume and (directory / ".git").is_dir():
+            git(directory, "switch", self.branch)
+            (directory / self.report_dir).mkdir(parents=True, exist_ok=True)
+            return
         # Only fetch the trusted seed's reachable history. Never fetch candidate commits.
         subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "clone", "--quiet", "--no-local",
                         "--single-branch", "--no-tags", str(source), str(directory)], check=True, timeout=45)

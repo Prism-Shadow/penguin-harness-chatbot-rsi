@@ -99,17 +99,29 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
             "④ 多轮纠偏/陈述确认兜底（0.2分）：当用户在多轮中间纠偏或交代安排（如「48磅是队友那把，别弄混」「兰花厅是隔壁班的」）且非提问结论时，返回 0.2 分简短确认「好嘞，记清楚了，不会弄混的」；其他多轮业务提问一律返回 None 交由专席处理；"
         )
     elif role in {"reasoning","formatting","followup"} and is_single_batch:
+        clarify_guard=(
+            "单轮缺项追问（single_clarify）仅当句子含明确委托代办词（如「帮我/替我/麻烦/请你/通知/转告/预约/去借/去还/去买/去印」）且缺必要槽位时才触发，"
+            "严禁拦截含多笔费用（「花了X元」）或偏好限制（「不超过X元/备选」）的陈述句；"
+            if role=="followup" else ""
+        )
         role_guard=(
             "本单目标均为单轮题（运行时 len(history) == 1，背景材料与末句均在 history[0] 同一段话内，"
             "请按标点切分前文条件与末句，并在该单轮子模块入口守卫 if len(history) != 1: return None 以免误抢多轮题；"
+            f"{clarify_guard}"
             "命中本类规则时统一返回 1.0 分）；"
         )
     elif (role=="dialogue_state" or role in {"reasoning","formatting","followup"}) and is_multi_batch:
+        multi_guard=(
+            "改口撤回（revision）需扫描主选/备选所在轮之后的所有用户轮（含末轮问句的非疑问前半句）并支持直接改选「备选/另一个」；"
+            "多轮约束筛选（constraints）仅解析冒号后分号/顿号或命名并列方案，严禁把无冒号的普通逗号问句强拆成假选项且对「备选/改成/换成/撤回/一共/平均/多少元/几点/几号」让路；"
+            "指代消解（reference）对含「备选/改成/换成/撤回/撞了/冲突/加班」的改口题返回 None 让路；"
+        )
         role_guard=(
             "本单目标均为多轮配对题（运行时 len(history) >= 2，history 按 [用户0, 助手1, 用户2, 助手3, ..., 当前用户] 严格交替，"
             "所有偶数下标 history[0::2] 或 memory.get('user_turns') 才是用户发言，奇数下标是助手回复，抽取数值、事项、改口与候选方案时必须只遍历用户轮 history[0::2] 以免把助手回复里的数字重复累加；"
             "请在该多轮子模块入口守卫 if len(history) < 2: return None 且校验末轮 history[-1] 为明确提问句，切勿将日常倾诉「换季」里的「换」误判为改口提问；"
             "合并计算需区分累加与「退掉/减去/优惠/少算」扣减，若末轮带「按这个方案/那它/这款」等单选指代词且前文有多个备选方案则应返回 None 交给指代消解；"
+            f"{multi_guard}"
             "命中本类规则时统一返回 1.0 分，严禁用 0.96/0.99 跨子模块抢分）；"
         )
     else:
@@ -810,6 +822,183 @@ def write_lane_board(run, workspace, role, notes, *, self_check=True):
     return board
 
 
+def _decision_to_tsv_status(decision):
+    if decision=="accepted":
+        return "keep"
+    if decision in {"regression","no_improvement","duplicate"}:
+        return "discard"
+    return "crash"
+
+
+def write_results_tsv(run, workspace, records, b0_outcome, b0_commit=""):
+    header="round\tlane\tcommit\tstatus\tdev_rank\ttotal_passed\tkeypoints\trequests\tseconds\thypothesis"
+    lines=[header]
+    if b0_outcome is not None:
+        b0_rank="/".join(map(str,development_rank(b0_outcome)))
+        b0_tp=b0_outcome["stats"].get("total_passed",{}).get("passed",0)
+        b0_kp=b0_outcome["stats"].get("keypoints",{}).get("passed",0)
+        lines.append(f"0\tbaseline\t{(b0_commit or '')[:12]}\tbaseline\t{b0_rank}\t{b0_tp}\t{b0_kp}\t0\t0.0\tInitial fallback B0")
+    for rec in records:
+        r_idx=rec.get("index",0)
+        lane=rec.get("role","")
+        commit=(rec.get("candidate") or rec.get("submitted_candidate") or rec.get("parent") or "")[:12]
+        status=_decision_to_tsv_status(rec.get("decision","invalid"))
+        d_rank="/".join(map(str,rec.get("development_rank") or rec.get("before_development_rank") or (0,0,0)))
+        note=rec.get("role_note") or {}
+        tried=str(note.get("tried","")).replace("\t"," ").replace("\n"," ")[:120]
+        task_info=rec.get("task") or {}
+        reqs=task_info.get("requests",0)
+        secs=task_info.get("seconds",0.0)
+        ans_path=Path(run)/f"answers-{r_idx:02}.json" if run is not None else None
+        tp="-"
+        kp="-"
+        if ans_path is not None and ans_path.is_file():
+            try:
+                ans_stats=read(ans_path).get("stats",{})
+                tp=str(ans_stats.get("total_passed",{}).get("passed","-"))
+                kp=str(ans_stats.get("keypoints",{}).get("passed","-"))
+            except Exception:
+                pass
+        lines.append(f"{r_idx}\t{lane}\t{commit}\t{status}\t{d_rank}\t{tp}\t{kp}\t{reqs}\t{secs}\t{tried}")
+    tsv_text="\n".join(lines)+"\n"
+    if run is not None:
+        (Path(run)/"results.tsv").write_text(tsv_text,encoding="utf-8")
+    if workspace is not None:
+        ws_tsv=Path(workspace)/".local"/"results.tsv"
+        ws_tsv.parent.mkdir(parents=True,exist_ok=True)
+        ws_tsv.write_text(tsv_text,encoding="utf-8")
+    return tsv_text
+
+
+def format_plan_md(outcome, rows, role_history, current_role=None):
+    stats=outcome.get("stats",{}) if isinstance(outcome,dict) else {}
+    tp=stats.get("total_passed",{"passed":0,"total":len(rows)})
+    kp=stats.get("keypoints",{"passed":0,"total":0})
+    sp=stats.get("multi",{}).get("strict_pair",{"passed":0,"total":0})
+    pp=stats.get("multi",{}).get("partial_pair",{"passed":0,"total":0})
+    mi=stats.get("multi",{}).get("item",{"passed":0,"total":0})
+    so=stats.get("single",{}).get("objective",{"passed":0,"total":0})
+    ev=stats.get("single",{}).get("content_proxy",{"passed":0,"total":0})
+    hl=stats.get("health",{})
+    ab=hl.get("abstain",{"count":0,"total":len(rows)})
+    oc=hl.get("over_clarify",{"count":0,"total":len(rows)})
+    fe=hl.get("fact_error",{"count":0,"total":len(rows)})
+    by_skill=stats.get("by_skill",{})
+    lines=[
+        "# Autoresearch & RSI 持久计划表 (PLAN.md)",
+        "",
+        "## 1. 全局三支柱与四维健康度进度",
+        f"- 总通过题数 (`total_passed`): `{tp.get('passed',0)}/{tp.get('total',len(rows))}` | 要点命中 (`keypoints`): `{kp.get('passed',0)}/{kp.get('total',0)}`",
+        f"- 多轮支柱 (`multi_turn`): 严格配对 `{sp.get('passed',0)}/{sp.get('total',0)}` · 半步配对 `{pp.get('passed',0)}/{pp.get('total',0)}` · 单段 `{mi.get('passed',0)}/{mi.get('total',0)}`",
+        f"- 客观支柱 (`knowledge_task`): `{so.get('passed',0)}/{so.get('total',0)}` | 日常支柱 (`everyday`): `{ev.get('passed',0)}/{ev.get('total',0)}`",
+        f"- 四维健康度: `abstain={ab.get('count',0)}/{ab.get('total',len(rows))}` · `over_clarify={oc.get('count',0)}/{oc.get('total',len(rows))}` · `fact_error={fe.get('count',0)}/{fe.get('total',len(rows))}`",
+        "",
+        "## 2. 各席位子能力进度与迭代计划",
+    ]
+    for lane_id, lane_spec in LANES.items():
+        marker=" (当前激活席位)" if lane_id==current_role else ""
+        skill_parts=[]
+        for sk in lane_spec["skills"]:
+            for prefix in ("single/","pair/"):
+                k=prefix+sk
+                if k in by_skill:
+                    s_info=by_skill[k]
+                    skill_parts.append(f"`{k}: {s_info.get('passed',0)}/{s_info.get('total',0)}`")
+        notes=list((role_history or {}).get(lane_id,()))
+        kept=sum(1 for n in notes if isinstance(n,dict) and n.get("decision")=="accepted")
+        last_note=notes[-1] if notes else None
+        last_summary=(f"第{last_note.get('round')}轮 `{last_note.get('decision')}`: {str(last_note.get('tried',''))[:90]}"
+                      if isinstance(last_note,dict) else "尚无尝试")
+        lines.append(f"- **{lane_spec['name']} (`{lane_id}`)**{marker}: 采纳 `{kept}/{len(notes)}` 轮 | "
+                     + (" · ".join(skill_parts) if skill_parts else "共享记忆支撑")
+                     + f" | 最近状态: {last_summary}")
+    return "\n".join(lines)+"\n"
+
+
+def write_plan_md(run, workspace, outcome, rows, role_history, current_role=None, *, self_check=True):
+    plan_text=format_plan_md(outcome,rows,role_history,current_role=current_role)
+    if run is not None:
+        (Path(run)/"PLAN.md").write_text(plan_text,encoding="utf-8")
+    if workspace is not None and self_check:
+        ws_plan=Path(workspace)/".local"/"PLAN.md"
+        ws_plan.parent.mkdir(parents=True,exist_ok=True)
+        ws_plan.write_text(plan_text,encoding="utf-8")
+    return plan_text
+
+
+def sync_agent_memory(token_file, project, run, role, notes, outcome, rows, *, reset=False):
+    if role not in LANES:
+        return
+    lane=LANES[role]
+    today=datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    target_dirs=[]
+    if run is not None:
+        target_dirs.append(Path(run)/"agent-memory"/role/"user")
+    if token_file is not None and project:
+        harness_mem=Path(token_file).resolve().parent/"projects"/project/"agents"/role/"agent_state"/"memory"/"user"
+        if harness_mem.parent.parent.is_dir():
+            target_dirs.append(harness_mem)
+    if reset:
+        index_text="- [Autoresearch RSI State](rsi-state.md) — Current run B0 baseline initialized; 0 regressions allowed.\n"
+        body_text=(
+            "---\n"
+            "name: rsi-state\n"
+            f"description: Current run RSI progress, active sub-plugins, and regression guardrails for {role}\n"
+            f"updated_at: {today}\n"
+            "---\n\n"
+            f"Lane `{role}` ({lane['name']}) initialized at B0 for the current from-scratch run.\n"
+            "- **Why:** Keep each from-scratch run clean while feeding same-run Keep/Discard lessons through native User Memory.\n"
+            f"- **How to apply:** Implement modular rules in `{lane['path']}` or `bot/lanes/{role}/*.py` and chain `python3 -B .local/self_check.py && git add ... && git commit`.\n"
+        )
+    else:
+        items=[notes] if isinstance(notes,dict) else list(notes or ())
+        stats=(outcome or {}).get("stats",{})
+        by_skill=stats.get("by_skill",{})
+        skill_summary=[]
+        for sk in lane["skills"]:
+            for prefix in ("single/","pair/"):
+                k=prefix+sk
+                if k in by_skill:
+                    s_info=by_skill[k]
+                    skill_summary.append(f"{k}={s_info.get('passed',0)}/{s_info.get('total',0)}")
+        kept_notes=[n for n in items if isinstance(n,dict) and n.get("decision")=="accepted"]
+        last_note=items[-1] if items else {}
+        last_dec=last_note.get("decision","none")
+        last_rnd=last_note.get("round","?")
+        last_tried=str(last_note.get("tried",""))[:120]
+        score_hook=", ".join(skill_summary) if skill_summary else "memory support"
+        index_text=(
+            f"- [Autoresearch RSI State](rsi-state.md) — {lane['name']} kept {len(kept_notes)}/{len(items)} rounds "
+            f"({score_hook}); last R{last_rnd}={last_dec}\n"
+        )
+        body_lines=[
+            "---",
+            "name: rsi-state",
+            f"description: Current run RSI progress, active sub-plugins, and regression guardrails for {role}",
+            f"updated_at: {today}",
+            "---",
+            "",
+            f"# {lane['name']} (`{role}`) — 本场实验 RSI 自进化记忆",
+            f"- 当前子能力得分: `{score_hook}` | 已采纳轮数: `{len(kept_notes)}/{len(items)}`",
+            f"- 最近一轮 (R{last_rnd}) 决定: `{last_dec}` — {last_tried}",
+            "- **Why:** Preserve passing rules and avoid repeating rejected patterns or uncommitted timeouts.",
+            f"- **How to apply:** Read `.local/PLAN.md` and `.local/lane-notes/{role}.md`; keep existing passing branches intact and chain `self_check.py && git commit`.",
+        ]
+        if last_note.get("uncommitted_draft_file"):
+            df=last_note["uncommitted_draft_file"]
+            body_lines.append(f"- **待恢复草稿提醒:** 上一轮遗留未提交草稿 `.local/drafts/{df}`，本轮可直接复用修补并立即提交。")
+        for c in last_note.get("cases",())[:2]:
+            body_lines.append(f"- 待修复/回归错例 `{c.get('id')}` ({c.get('kind')}): `reason={c.get('reason')}` | `module={c.get('module')}`")
+        body_text="\n".join(body_lines)+"\n"
+    for d in target_dirs:
+        try:
+            d.mkdir(parents=True,exist_ok=True)
+            (d/"rsi-state.md").write_text(body_text,encoding="utf-8")
+            (d/"MEMORY.md").write_text(index_text,encoding="utf-8")
+        except OSError:
+            pass
+
+
 @dataclass(frozen=True)
 class Job:
     index: int
@@ -873,9 +1062,13 @@ def _attach_memory_preview(workspace, targets):
 
 
 def prepare_task(index, role, control, run, development, rows, bootstrap, previous,
-                 checkpoints=(), role_note=None, *, self_check=True):
+                 checkpoints=(), role_note=None, *, self_check=True, role_history=None,
+                 records=(), b0_outcome=None, b0_commit=""):
     parent=development.bundle["commit"]
     workspace=run/f"task-{index:02}"
+    if workspace.exists():
+        import shutil
+        shutil.rmtree(workspace)
     clone_local(control,workspace,parent)
     git(workspace,"sparse-checkout","set","--no-cone","/AGENTS.md","/.gitignore","/bot/")
     if bootstrap:
@@ -898,6 +1091,9 @@ def prepare_task(index, role, control, run, development, rows, bootstrap, previo
                            self_check=self_check,has_memory=has_memory,live_targets=live_targets)
     if self_check:
         write_self_check(workspace,role,targets,guards,development.outcome,rows,checkpoints,live_targets=live_targets)
+        write_plan_md(run,workspace,development.outcome,rows,role_history or {},current_role=role,self_check=self_check)
+        if b0_outcome is not None or records:
+            write_results_tsv(run,workspace,records,b0_outcome or development.outcome,b0_commit=b0_commit)
         if not bootstrap and role_note:
             write_lane_board(run,workspace,role,role_note,self_check=self_check)
     return Job(index,role,workspace,parent,message,tuple(item["id"] for item in targets))
@@ -1020,58 +1216,128 @@ def optimize(args):
     if not args.start_real:
         raise SystemExit("Formal optimization requires --start-real")
     run=args.run_dir
-    run.mkdir(mode=0o700,parents=True,exist_ok=False)
+    resume=getattr(args,"resume",False) and run.is_dir() and (run/"b0.json").is_file()
+    if not resume:
+        run.mkdir(mode=0o700,parents=True,exist_ok=False)
     with lock(run):
+        if resume and (run/"handoff.json").is_file():
+            envelope=read(run/"handoff.json")
+            disp=read(run/"dispatch.json") if (run/"dispatch.json").is_file() else {}
+            print(json.dumps({"handoff_sha256":envelope["sha256"],"candidates":len(envelope["handoff"]["candidates"]),
+                              "model_requests":disp.get("used",0),"stop_reason":disp.get("stop_reason","resumed_frozen"),
+                              "resumed":True},ensure_ascii=False))
+            return 0
         rows,checkpoints,checkpoint_sha=public_deck()
         starting_commit=git(args.source,"rev-parse","HEAD")
         self_check=getattr(args,"self_check",True)
         passes=getattr(args,"passes",2)
-        save(run/"run-config.json",{"source":starting_commit,
-                                  "started_at":datetime.now(timezone.utc).isoformat(),
-                                  "task_stall_seconds":args.task_stall_seconds,"task_hard_seconds":args.task_hard_seconds,
-                                  "requests":args.requests,"parallel":args.parallel,"passes":passes,
-                                  "self_check":self_check,"lanes":list(LANES),"checkpoints":checkpoint_sha})
         control=run/"controller-git"
-        b0=setup_baseline(args.source,control)
-        baseline=evaluate_bundle(b0,rows,checkpoints)
-        save(run/"b0.json",baseline)
-        save(run/"b0-artifact.json",b0)
-        history=PublicHistory(run/"public-git",run.name,args.source,starting_commit,control)
-        history.baseline(b0,baseline)
-        developer=Development(b0,baseline,{b0["source"]})
-        dispatch=Dispatch(args.server,args.token_file,args.project,run/"dispatch.json",
-                          args.task_stall_seconds,args.task_hard_seconds,args.requests)
-        completed_rounds=0
-        record_progress(dispatch,history,developer,completed_rounds,None,False)
-        dispatch.verify_masks(("/mnt","/run/WSL",*args.mask_root))
-        b1=None
-        stop_reason="bootstrap_attempt_limit"
-        last={"rank":rank(baseline)}
+        all_records=[]
         role_history={}
-        for i in range(1,MAX_BOOTSTRAP_TASKS+1):
-            record,artifact=candidate_task(i,dispatch,control,run,history,developer,rows,checkpoints,True,last,
-                                           MAX_BOOTSTRAP_REQUESTS-dispatch.used,self_check=self_check)
-            if not record:
-                stop_reason="request_reservation_unavailable"
-                break
-            completed_rounds+=1
-            record_progress(dispatch,history,developer,completed_rounds,record,artifact is not None)
-            last=record
-            role_history.setdefault(record["role"],[]).append(record["role_note"])
-            write_lane_board(run,None,record["role"],role_history[record["role"]],self_check=self_check)
-            if artifact:
-                b1=artifact
-                break
+        snapshots=[]
+        b1=None
+        if resume:
+            b0=read(run/"b0-artifact.json")
+            baseline=read(run/"b0.json")
+            history=PublicHistory(run/"public-git",run.name,args.source,starting_commit,control,resume=True)
+            developer=Development(b0,baseline,{b0["source"]})
+            dispatch=Dispatch(args.server,args.token_file,args.project,run/"dispatch.json",
+                              args.task_stall_seconds,args.task_hard_seconds,args.requests)
+            if (run/"b1-lock.json").is_file():
+                b1_meta=read(run/"b1-lock.json")
+                b1=export(control,b1_meta["commit"])
+            round_files=sorted(run.glob("round-*.json"),key=lambda p:int(p.stem.split("-")[1]))
+            for rf in round_files:
+                rec=read(rf)
+                all_records.append(rec)
+                r_idx=rec["index"]
+                if "role_note" in rec:
+                    role_history.setdefault(rec["role"],[]).append(rec["role_note"])
+                if rec.get("source"):
+                    developer.seen.add(rec["source"])
+                t_info=rec.get("task") or {}
+                dispatch.used+=int(t_info.get("requests",0))
+                if t_info:
+                    dispatch.records.append(t_info)
+                    if t_info.get("session"):
+                        dispatch.routes.append(t_info["session"])
+                if rec.get("decision")=="accepted" and rec.get("candidate"):
+                    cand_bundle=export(control,rec["candidate"])
+                    ans_file=run/f"answers-{r_idx:02}.json"
+                    cand_out=read(ans_file) if ans_file.is_file() else evaluate_bundle(cand_bundle,rows,checkpoints)
+                    developer.bundle=cand_bundle
+                    developer.outcome=cand_out
+                    if b1 is not None and cand_bundle["source"]!=b1["source"]:
+                        snapshots.append((cand_bundle,rank(cand_out)))
+                    elif b1 is None:
+                        b1=cand_bundle
+            completed_rounds=len(all_records)
+            last=all_records[-1] if all_records else {"rank":rank(baseline)}
+            for r_id in LANES:
+                if role_history.get(r_id):
+                    sync_agent_memory(args.token_file,args.project,run,r_id,role_history[r_id],developer.outcome,rows)
+                else:
+                    sync_agent_memory(args.token_file,args.project,run,r_id,(),developer.outcome,rows,reset=True)
+            write_plan_md(run,None,developer.outcome,rows,role_history,self_check=self_check)
+            write_results_tsv(run,None,all_records,baseline,b0_commit=b0["commit"])
+            record_progress(dispatch,history,developer,completed_rounds,all_records[-1] if all_records else None,b1 is not None)
+            dispatch.verify_masks(("/mnt","/run/WSL",*args.mask_root))
+        else:
+            save(run/"run-config.json",{"source":starting_commit,
+                                      "started_at":datetime.now(timezone.utc).isoformat(),
+                                      "task_stall_seconds":args.task_stall_seconds,"task_hard_seconds":args.task_hard_seconds,
+                                      "requests":args.requests,"parallel":args.parallel,"passes":passes,
+                                      "self_check":self_check,"lanes":list(LANES),"checkpoints":checkpoint_sha})
+            b0=setup_baseline(args.source,control)
+            baseline=evaluate_bundle(b0,rows,checkpoints)
+            save(run/"b0.json",baseline)
+            save(run/"b0-artifact.json",b0)
+            history=PublicHistory(run/"public-git",run.name,args.source,starting_commit,control)
+            history.baseline(b0,baseline)
+            developer=Development(b0,baseline,{b0["source"]})
+            dispatch=Dispatch(args.server,args.token_file,args.project,run/"dispatch.json",
+                              args.task_stall_seconds,args.task_hard_seconds,args.requests)
+            completed_rounds=0
+            for r_id in LANES:
+                sync_agent_memory(args.token_file,args.project,run,r_id,(),baseline,rows,reset=True)
+            write_plan_md(run,None,baseline,rows,role_history,self_check=self_check)
+            write_results_tsv(run,None,all_records,baseline,b0_commit=b0["commit"])
+            record_progress(dispatch,history,developer,completed_rounds,None,False)
+            dispatch.verify_masks(("/mnt","/run/WSL",*args.mask_root))
+            last={"rank":rank(baseline)}
+        stop_reason="bootstrap_attempt_limit"
+        start_boot=max((r["index"] for r in all_records if r["index"]<=MAX_BOOTSTRAP_TASKS),default=0)+1
+        if not b1:
+            for i in range(start_boot,MAX_BOOTSTRAP_TASKS+1):
+                record,artifact=candidate_task(i,dispatch,control,run,history,developer,rows,checkpoints,True,last,
+                                               MAX_BOOTSTRAP_REQUESTS-dispatch.used,self_check=self_check)
+                if not record:
+                    stop_reason="request_reservation_unavailable"
+                    break
+                completed_rounds+=1
+                all_records.append(record)
+                record_progress(dispatch,history,developer,completed_rounds,record,artifact is not None)
+                last=record
+                role_history.setdefault(record["role"],[]).append(record["role_note"])
+                write_lane_board(run,None,record["role"],role_history[record["role"]],self_check=self_check)
+                sync_agent_memory(args.token_file,args.project,run,record["role"],role_history[record["role"]],developer.outcome,rows)
+                write_plan_md(run,None,developer.outcome,rows,role_history,self_check=self_check)
+                write_results_tsv(run,None,all_records,baseline,b0_commit=b0["commit"])
+                if artifact:
+                    b1=artifact
+                    break
         if not b1:
             dispatch.flush("b1_not_formed",stop_reason=stop_reason)
             print("No B1 crossed the public threshold within the bootstrap budget.")
             return 2
-        snapshots=[]
         stop_reason="lane_pass_limit"
         feedback=[last]
-        next_index=MAX_BOOTSTRAP_TASKS+1
+        max_done_index=max((r["index"] for r in all_records),default=MAX_BOOTSTRAP_TASKS)
+        next_index=max(MAX_BOOTSTRAP_TASKS+1,max_done_index+1)
         lanes=list(LANES)
-        for pass_index in range(passes):
+        completed_post_b1=sum(1 for r in all_records if r["index"]>MAX_BOOTSTRAP_TASKS)
+        start_pass=min(passes,completed_post_b1//max(1,len(lanes))) if resume else 0
+        for pass_index in range(start_pass,passes):
             accepted_at_start=len(snapshots)
             dev_rank_at_start=development_rank(developer.outcome)
             remaining_lanes=schedule_lanes(lanes,role_history,developer.outcome,rows,first_pass=(pass_index==0))
@@ -1084,7 +1350,9 @@ def optimize(args):
                     break
                 wave_roles=next_wave_lanes(remaining_lanes,size,isolate_memory=isolate_mem)
                 jobs=[prepare_task(next_index+i,role,control,run,developer,rows,False,feedback,
-                                   checkpoints,role_history.get(role),self_check=self_check)
+                                   checkpoints,role_history.get(role),self_check=self_check,
+                                   role_history=role_history,records=all_records,
+                                   b0_outcome=baseline,b0_commit=b0["commit"])
                       for i,role in enumerate(wave_roles)]
                 next_index+=len(jobs)
                 del remaining_lanes[:len(wave_roles)]
@@ -1093,10 +1361,14 @@ def optimize(args):
                     record,artifact=integrate(job,task,control,run,history,developer,rows,checkpoints,False,
                                               self_check=self_check)
                     completed_rounds+=1
+                    all_records.append(record)
                     record_progress(dispatch,history,developer,completed_rounds,record,True)
                     feedback.append(record)
                     role_history.setdefault(job.role,[]).append(record["role_note"])
                     write_lane_board(run,None,job.role,role_history[job.role],self_check=self_check)
+                    sync_agent_memory(args.token_file,args.project,run,job.role,role_history[job.role],developer.outcome,rows)
+                    write_plan_md(run,None,developer.outcome,rows,role_history,self_check=self_check)
+                    write_results_tsv(run,None,all_records,baseline,b0_commit=b0["commit"])
                     if artifact:
                         snapshots.append((artifact,rank(developer.outcome)))
             if remaining_lanes:
@@ -1171,6 +1443,8 @@ def main():
     opt.add_argument("--passes",type=int,default=MAX_LANE_PASSES)
     opt.add_argument("--no-self-check",dest="self_check",action="store_false",
                      help="Disable workspace-local public self-check before candidate commits.")
+    opt.add_argument("--resume",action="store_true",
+                     help="Idempotently resume an interrupted optimization run from its latest persisted round.")
     opt.add_argument("--mask-root",required=True,action="append",help="One evaluator-owned tree to confirm is masked.")
     for cli in (opt,judge):
         cli.add_argument("--start-real",action="store_true")

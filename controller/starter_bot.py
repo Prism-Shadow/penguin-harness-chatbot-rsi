@@ -66,6 +66,7 @@ def observe_memory(turns):
             if isinstance(sub_obs, dict) and any(bool(v) for v in sub_obs.values()):
                 memory["facts"][sub_path.stem] = sub_obs
     memory["turns"] = turns
+    memory["user_turns"] = user_turns
     return memory, last_error
 
 

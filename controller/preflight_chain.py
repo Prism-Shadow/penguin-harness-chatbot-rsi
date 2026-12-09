@@ -1028,6 +1028,27 @@ def run(root, emit=None, emit_public_history=None):
     assert "excessive_length_for_casual_chat" in diagnose_human_quality({"skill":"social","label":{"action":"write"},"history":[]},"好"*100)
     assert "abstain_on_followup_turn" in diagnose_human_quality({"skill":"social","label":{"action":"write"},"history":["你好","你好呀"]},"暂时无法作答。")
     assert "consecutive_repeat_detected" in diagnose_human_quality({"skill":"social","label":{"action":"write"},"history":["你好","在呢！"]},"在呢！")
+    fu_single_order=controller.work_order("fake-parent","followup",[],[{"id":"x","prompt":"测","skill":"clarify","history":[]}])
+    assert "single_clarify" in fu_single_order and "花了X元" in fu_single_order
+    fu_multi_order=controller.work_order("fake-parent","followup",[],[{"id":"x","prompt":"测","skill":"constraints","history":["前文","收到"]}])
+    assert "constraints" in fu_multi_order and "revision" in fu_multi_order and "reference" in fu_multi_order
+    plan_txt=controller.write_plan_md(root,root,good_score,dev,{"formatting":[{"round":1,"decision":"accepted","tried":"去重"}]},current_role="formatting")
+    assert "Autoresearch & RSI 持久计划表" in plan_txt and (root/"PLAN.md").is_file() and (root/".local/PLAN.md").is_file()
+    tsv_txt=controller.write_results_tsv(root,root,[{"index":1,"role":"formatting","candidate":b1_commit,"decision":"accepted","development_rank":(0,1,0),"role_note":{"tried":"去重"},"task":{"requests":4,"seconds":12.3}}],content_start,b0_commit=b0["commit"])
+    assert "round\tlane\tcommit\tstatus" in tsv_txt and "\tkeep\t" in tsv_txt and (root/"results.tsv").is_file()
+    controller.sync_agent_memory(None,"chatbot_rsi_scratch_dev",root,"formatting",[{"round":1,"decision":"accepted","tried":"去重"}],good_score,dev)
+    mem_idx=(root/"agent-memory/formatting/user/MEMORY.md").read_text(encoding="utf-8")
+    mem_body=(root/"agent-memory/formatting/user/rsi-state.md").read_text(encoding="utf-8")
+    assert "rsi-state.md" in mem_idx and "name: rsi-state" in mem_body
+    from configure import sync_native_agent_state
+    fake_harness=root/"fake-harness"
+    fake_state=fake_harness/"projects/chatbot_rsi_scratch_dev/agents/formatting/agent_state"
+    fake_state.mkdir(parents=True)
+    fake_token=fake_harness/"api-token"
+    fake_token.write_text("tok\n",encoding="utf-8")
+    native_res=sync_native_agent_state(fake_token,"chatbot_rsi_scratch_dev","formatting",True)
+    assert native_res["skill_installed"] is True and native_res["memory_ready"] is True
+    assert (fake_state/"skills/dialogue-autoresearch-rsi/SKILL.md").is_file()
     return {
         "controller_sha256": controller_fingerprint(),
         "protected_regression_rejected": True, "no_regression_candidate_accepted": True,

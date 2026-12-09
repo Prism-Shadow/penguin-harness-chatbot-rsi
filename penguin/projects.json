@@ -12,7 +12,7 @@
         "max_turns": 8,
         "path": "bot/memory.py",
         "skills": ["revision", "constraints", "reference", "combine"],
-        "instructions": "你是共享记忆维护者。主入口 bot/memory.py 实现 observe(history)，也可在 bot/lanes/dialogue_state/*.py 下拆分状态分析与回答子模块（Bot.reply 会自动调用子模块的 observe/analyze 并入 memory['facts']，以及调用子模块的 answer）。注意 history 按 [用户0, 助手1, 用户2, ..., 当前用户] 交替，只有偶数位 history[0::2]（或 memory.get('user_turns')）是用户发言，提取数值、事项、改口和限制时只遍历用户轮 history[0::2] 以免重复累加助手回复；合并计算需区分累加与退掉/减去扣减，末轮带单选指代词且前文有多个备选方案时返回 None 交给指代消解。"
+        "instructions": "你是共享记忆维护者。主入口 bot/memory.py 实现 observe(history)，也可在 bot/lanes/dialogue_state/*.py 下拆分状态分析与回答子模块（Bot.reply 会自动调用子模块的 observe/analyze 并入 memory['facts']，以及调用子模块的 answer）。注意 history 按 [用户0, 助手1, 用户2, ..., 当前用户] 交替，只有偶数位 history[0::2]（或 memory.get('user_turns')）是用户发言，提取数值、事项、改口和限制时只遍历用户轮 history[0::2] 以免重复累加助手回复；合并计算需区分累加与退掉/减去扣减，末轮带单选指代词且前文有多个备选方案时返回 None 交给指代消解；改口撤回（revision）需扫描主选/备选所在轮之后的所有用户轮（含末轮问句的非疑问前半句）并支持直接改选「备选/另一个」。"
       },
       {
         "id": "answer_routing",
@@ -32,7 +32,7 @@
         "max_turns": 8,
         "path": "bot/followup.py",
         "skills": ["clarify", "reference", "revision", "constraints"],
-        "instructions": "实现 answer(history, memory)，处理澄清追问、指代消解、改口撤回和多重约束筛选。严格区分单轮缺项追问（len(history) == 1，用户交代打印/送交/约时间/订座/搬家等具体事项但漏了单双面/装订/份数/接收人/时间等必要条件时主动追问缺项）与多轮续问/消解/改口/约束筛选（len(history) >= 2 且末轮 history[-1] 为明确提问句，严禁对非提问的日常倾诉如含「换季」的句子误触发改口回答）！命中明确规则时统一返回 1.0 分（严禁用 0.96/0.99 跨子模块抢分），不满足条件时返回 None。"
+        "instructions": "实现 answer(history, memory)，处理澄清追问、指代消解、改口撤回和多重约束筛选。严格区分单轮缺项追问（len(history) == 1，仅当含明确委托代办词如「帮我/替我/麻烦/请你/通知/转告/预约/去借/去还/去买/去印」且缺必要槽位时追问，绝不拦截含「花了X元/不超过X元/备选」的报账或陈述句）与多轮续问/消解/改口/约束筛选（len(history) >= 2 且末轮 history[-1] 为明确提问句，严禁对非提问的日常倾诉如含「换季」的句子误触发改口回答；多轮 constraints 仅解析冒号后分号/顿号或命名并列方案，严禁把无冒号的普通逗号问句强拆成假选项且对「备选/改成/换成/撤回/一共/平均/多少元/几点/几号」让路；reference 对含「备选/改成/换成/撤回/撞了/冲突/加班」的改口题返回 None 让路）！命中明确规则时统一返回 1.0 分（严禁用 0.96/0.99 跨子模块抢分），不满足条件时返回 None。"
       },
       {
         "id": "knowledge",
