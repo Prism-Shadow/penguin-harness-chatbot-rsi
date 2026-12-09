@@ -928,7 +928,7 @@ def run(root, emit=None, emit_public_history=None):
     envelope=read(root/"handoff.json")
     rejected(lambda: independent_evaluation(envelope,"invalid",metadata,control,control,policy),"unverified")
     result=independent_evaluation(envelope,envelope["sha256"],metadata,control,control,policy)
-    assert result["final"]["commit"]==good["commit"]
+    assert result["final"]["commit"]==good["commit"] and result["dev_final"]["commit"]==good["commit"]
     rejected(lambda: independent_evaluation(envelope,envelope["sha256"],metadata,control,control,policy),"")
     # B1 holds this additional case while the otherwise stronger candidate guesses.
     probe={"id":"fake-probe-guard","skill":"revision","kind":"probe","variant":"distractor",
@@ -942,10 +942,15 @@ def run(root, emit=None, emit_public_history=None):
     second.mkdir()
     checked=independent_evaluation(envelope,envelope["sha256"],metadata,control,second,policy,
                                    supplied_robustness=True)
-    assert checked["final"]["commit"]==b1["commit"]
+    assert checked["final"]["commit"]==b1["commit"] and checked["dev_final"]["commit"]==good["commit"]
     eval_rep=report_run.summarize_run(root/"fake-publication",eval_dir=second)
     assert "sealed_evaluation" in eval_rep and "final" in eval_rep["sealed_evaluation"]["test"]
-    assert "独立封存验证与测试卷成绩表" in report_run.render_run_markdown(eval_rep)
+    assert "dev_final" in eval_rep["sealed_evaluation"]["test"]
+    assert "final_total_passed" in eval_rep and "final_keypoints" in eval_rep
+    eval_md=report_run.render_run_markdown(eval_rep)
+    assert "独立封存验证与测试卷成绩表" in eval_md and "test/dev_final" in eval_md and "要点命中 (`keypoints`)" in eval_md
+    ar_order=controller.work_order("fake-parent","answer_routing",[],[{"id":"x","prompt":"测"}])
+    assert "len(history) > 1" in ar_order and "去名词化" in ar_order
     return {
         "controller_sha256": controller_fingerprint(),
         "protected_regression_rejected": True, "no_regression_candidate_accepted": True,
