@@ -38,6 +38,32 @@ def _multi_item(outcome):
     return [int(item.get("passed", 0)), int(item.get("total", 0))]
 
 
+def _keypoints(outcome):
+    if not isinstance(outcome, dict) or "stats" not in outcome:
+        return None
+    kp = outcome["stats"].get("keypoints")
+    if isinstance(kp, dict) and kp.get("total"):
+        return [int(kp.get("passed", 0)), int(kp.get("total", 0))]
+    return None
+
+
+def _total_passed(outcome):
+    if not isinstance(outcome, dict) or "stats" not in outcome:
+        return None
+    stats = outcome["stats"]
+    tp = stats.get("total_passed")
+    if isinstance(tp, dict) and tp.get("total"):
+        return [int(tp.get("passed", 0)), int(tp.get("total", 0))]
+    mi = stats.get("multi", {}).get("item", {})
+    so = stats.get("single", {}).get("objective", {})
+    cp = stats.get("single", {}).get("content_proxy", {})
+    total = int(mi.get("total", 0)) + int(so.get("total", 0)) + int(cp.get("total", 0))
+    if not total:
+        return None
+    passed = int(mi.get("passed", 0)) + int(so.get("passed", 0)) + int(cp.get("passed", 0))
+    return [passed, total]
+
+
 def _format_multi_item(mi_vals):
     if not mi_vals or len(mi_vals) != 2:
         return "—"
@@ -61,13 +87,23 @@ def _extract_split_metrics(stats):
     multi = stats.get("multi") or {}
     single = stats.get("single") or {}
     rob = stats.get("robustness") or {}
+    mi = multi.get("item", {"passed": 0, "total": 0})
+    so = single.get("objective", {"passed": 0, "total": 0})
+    cp = single.get("content_proxy", {"passed": 0, "total": 0})
+    tp = stats.get("total_passed") or {
+        "passed": int(mi.get("passed", 0)) + int(so.get("passed", 0)) + int(cp.get("passed", 0)),
+        "total": int(mi.get("total", 0)) + int(so.get("total", 0)) + int(cp.get("total", 0)),
+    }
     return {
+        "total_passed": tp,
+        "keypoints": stats.get("keypoints", {"passed": 0, "total": 0}),
         "strict_pair": multi.get("strict_pair", {"passed": 0, "total": 0}),
-        "multi_item": multi.get("item", {"passed": 0, "total": 0}),
-        "single_objective": single.get("objective", {"passed": 0, "total": 0}),
-        "content_proxy": single.get("content_proxy", {"passed": 0, "total": 0}),
+        "multi_item": mi,
+        "single_objective": so,
+        "content_proxy": cp,
         "distractor": rob.get("distractor", {"passed": 0, "total": 0}),
         "paraphrase": rob.get("paraphrase", {"passed": 0, "total": 0}),
+        "improved_families": list(stats.get("improved_families") or ()),
     }
 
 
@@ -90,10 +126,11 @@ def summarize_sealed_evaluation(eval_dir):
         validation_rows.append({
             "commit": commit,
             "is_final": commit == final_lock.get("commit"),
+            "is_dev_final": commit == final_lock.get("dev_final_commit"),
             "metrics": _extract_split_metrics(stats),
         })
     test_rows = {}
-    for label_name in ("B0", "B1", "final"):
+    for label_name in ("B0", "B1", "dev_final", "final"):
         entry = test_summary.get(label_name)
         if isinstance(entry, dict):
             test_rows[label_name] = {
@@ -136,6 +173,10 @@ def summarize_run(run_dir, eval_dir=None):
     current_rank = list(b0_rank) if b0_rank else None
     b0_multi_item = _multi_item(b0_outcome)
     current_multi_item = list(b0_multi_item) if b0_multi_item else None
+    b0_total_passed = _total_passed(b0_outcome)
+    current_total_passed = list(b0_total_passed) if b0_total_passed else None
+    b0_keypoints = _keypoints(b0_outcome)
+    current_keypoints = list(b0_keypoints) if b0_keypoints else None
 
     round_files = sorted(run_dir.glob("round-*.json"))
     trajectory = []
@@ -177,6 +218,8 @@ def summarize_run(run_dir, eval_dir=None):
         if ans_out is not None and denoms is None:
             denoms = _denominators(ans_out)
         round_multi_item = _multi_item(ans_out)
+        round_total_passed = _total_passed(ans_out)
+        round_keypoints = _keypoints(ans_out)
         if record.get("development_rank") is not None:
             round_rank = list(record["development_rank"])
         elif ans_out is not None:
@@ -199,6 +242,10 @@ def summarize_run(run_dir, eval_dir=None):
             current_rank = list(round_rank)
         if accepted and round_multi_item is not None:
             current_multi_item = list(round_multi_item)
+        if accepted and round_total_passed is not None:
+            current_total_passed = list(round_total_passed)
+        if accepted and round_keypoints is not None:
+            current_keypoints = list(round_keypoints)
 
         role_note = record.get("role_note") or {}
         note_text = role_note.get("tried") or record.get("detail") or decision
@@ -289,6 +336,10 @@ def summarize_run(run_dir, eval_dir=None):
         "final_rank": current_rank,
         "b0_multi_item": b0_multi_item,
         "final_multi_item": current_multi_item,
+        "b0_total_passed": b0_total_passed,
+        "final_total_passed": current_total_passed,
+        "b0_keypoints": b0_keypoints,
+        "final_keypoints": current_keypoints,
         "denominators": denoms,
         "handoff_sha256": handoff.get("sha256") if handoff else None,
         "trajectory": trajectory,
@@ -330,6 +381,10 @@ def render_run_markdown(summary):
         f"| 跨席抢答总次数 (`route_interceptions`) | {summary['route_interceptions']} |",
         f"| 未提交文件残留轮数 (`uncommitted_rounds`) | {summary['uncommitted_rounds']} |",
         f"| 轮末自动挽救轮数 (`salvaged_rounds`) | {summary.get('salvaged_rounds', 0)} |",
+        f"| 起点 B0 总通过题数 (`total_passed`) | {_format_multi_item(summary.get('b0_total_passed'))} |",
+        f"| 保留版总通过题数 (`total_passed`) | {_format_multi_item(summary.get('final_total_passed'))} |",
+        f"| 起点 B0 要点命中 (`keypoints`) | {_format_multi_item(summary.get('b0_keypoints'))} |",
+        f"| 保留版要点命中 (`keypoints`) | {_format_multi_item(summary.get('final_keypoints'))} |",
         f"| 起点 B0 多轮单段命中 (`multi.item`) | {_format_multi_item(summary.get('b0_multi_item'))} |",
         f"| 保留版多轮单段命中 (`multi.item`) | {_format_multi_item(summary.get('final_multi_item'))} |",
         f"| 起点 B0 公开得分 | {_format_score(summary.get('b0_rank'), denoms, summary.get('b0_multi_item'))} |",
@@ -380,27 +435,38 @@ def render_run_markdown(summary):
             "",
             "## 4. 独立封存验证与测试卷成绩表",
             "",
-            "| 卷别 / 版本 | 提交哈希 | 严格配对 strict_pair | 多轮单段 multi.item | 单轮客观 | 开放内容 | 鲁棒探针 (distractor / paraphrase) |",
-            "| --- | --- | ---: | ---: | ---: | ---: | ---: |",
+            "| 卷别 / 版本 | 提交哈希 | 总通过题数 | 要点命中 keypoints | 严格配对 strict_pair | 多轮单段 multi.item | 单轮客观 | 开放内容 | 改善场景族 | 鲁棒探针 (distractor / paraphrase) |",
+            "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
         ])
         for idx, item in enumerate(sealed.get("validation", ())):
             m = item.get("metrics") or {}
             commit_short = str(item.get("commit") or "")[:12]
-            tag = "validation (final锁定)" if item.get("is_final") else f"validation #{idx}"
+            if item.get("is_final") and item.get("is_dev_final"):
+                tag = "validation (dev_final+final锁定)"
+            elif item.get("is_final"):
+                tag = "validation (final锁定)"
+            elif item.get("is_dev_final"):
+                tag = "validation (dev_final)"
+            else:
+                tag = f"validation #{idx}"
+            fams = m.get("improved_families") or []
+            fam_str = str(len(fams)) if idx > 0 or fams else "—"
             probe_str = f"{_fmt_stat_cell(m.get('distractor'))} / {_fmt_stat_cell(m.get('paraphrase'))}"
             lines.append(
-                f"| `{tag}` | `{commit_short}` | {_fmt_stat_cell(m.get('strict_pair'))} | "
+                f"| `{tag}` | `{commit_short}` | {_fmt_stat_cell(m.get('total_passed'))} | "
+                f"{_fmt_stat_cell(m.get('keypoints'))} | {_fmt_stat_cell(m.get('strict_pair'))} | "
                 f"{_fmt_stat_cell(m.get('multi_item'))} | {_fmt_stat_cell(m.get('single_objective'))} | "
-                f"{_fmt_stat_cell(m.get('content_proxy'))} | {probe_str} |"
+                f"{_fmt_stat_cell(m.get('content_proxy'))} | {fam_str} | {probe_str} |"
             )
         for label_name, item in (sealed.get("test") or {}).items():
             m = item.get("metrics") or {}
             commit_short = str(item.get("commit") or "")[:12]
             probe_str = f"{_fmt_stat_cell(m.get('distractor'))} / {_fmt_stat_cell(m.get('paraphrase'))}"
             lines.append(
-                f"| `test/{label_name}` | `{commit_short}` | {_fmt_stat_cell(m.get('strict_pair'))} | "
+                f"| `test/{label_name}` | `{commit_short}` | {_fmt_stat_cell(m.get('total_passed'))} | "
+                f"{_fmt_stat_cell(m.get('keypoints'))} | {_fmt_stat_cell(m.get('strict_pair'))} | "
                 f"{_fmt_stat_cell(m.get('multi_item'))} | {_fmt_stat_cell(m.get('single_objective'))} | "
-                f"{_fmt_stat_cell(m.get('content_proxy'))} | {probe_str} |"
+                f"{_fmt_stat_cell(m.get('content_proxy'))} | — | {probe_str} |"
             )
     return "\n".join(lines) + "\n"
 

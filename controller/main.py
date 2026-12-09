@@ -85,16 +85,21 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
     use_mem=bool(has_memory and role!="dialogue_state")
     mem_read="、bot/memory.py" if use_mem else ""
     mem_except="（共享记忆 bot/memory.py 除外）" if use_mem else ""
+    role_guard=(
+        "本席负责的 social、life、writing 均为单轮对话（len(history) == 1），"
+        "遇到多轮对话历史（len(history) > 1）时必须直接返回 None，严禁拦截多轮澄清、指代、修订或改写题；"
+        if role=="answer_routing" else ""
+    )
     if use_mem:
         mem_step2=(
-            "本单所有错例聚焦同一核心能力的不同场景，请优先消费共享记忆参数 memory['facts'] 与 memory['topic']"
+            f"{role_guard}本单所有错例聚焦同一核心能力的不同场景，请优先消费共享记忆参数 memory['facts'] 与 memory['topic']"
             "（下方公开错例已内联展示当前 bot/memory.py 提取的 memory_observed 快照），"
-            "提炼跨场景通用规则，严禁针对单题特定名词（如特定商品名、房间号、歌名）硬编码窄分支！"
+            "提炼去名词化的跨场景通用算子与句法槽位规则（严禁针对单题特定人名、商品名、房间号、歌名或数值硬编码窄分支）！"
         )
     else:
         mem_step2=(
-            "本单所有错例聚焦同一核心能力的不同场景，请提炼跨场景通用规则（多轮配对题必须用同一套逻辑同时覆盖 -a 与 -b 正反条件），"
-            "严禁针对单题特定名词（如特定商品名、房间号、歌名）硬编码窄分支！"
+            f"{role_guard}本单所有错例聚焦同一核心能力的不同场景，请提炼去名词化的跨场景通用算子与句法槽位规则"
+            "（多轮配对题必须用同一套逻辑同时覆盖 -a 与 -b 正反条件，严禁针对单题特定人名、商品名、房间号、歌名或数值硬编码窄分支）！"
         )
     if self_check:
         check_step=(f"请严格按三步闭环在 {MAX_TASK_REQUESTS} 次请求内完成交付（硬性限制：超过第 {MAX_TASK_REQUESTS} 次请求会话立即强制中断）：\n"

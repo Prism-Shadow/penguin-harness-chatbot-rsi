@@ -306,6 +306,16 @@ def read_deck(root, split, expected, *, robustness=False):
     return read(path)
 
 
+def improved_scenario_families(rows, before, after):
+    families = set()
+    for row, a, b in zip(rows, before["rows"], after["rows"], strict=True):
+        if row.get("kind") == "probe" or row.get("metric") == "judge_only":
+            continue
+        if not a["pass"] and b["pass"]:
+            families.add(row.get("family_id") or row.get("pair_id") or row["id"])
+    return sorted(families)
+
+
 def independent_evaluation(envelope, trusted_hash, expected, source, result, policy,
                            supplied_robustness=False):
     payload = envelope["handoff"]
@@ -325,22 +335,38 @@ def independent_evaluation(envelope, trusted_hash, expected, source, result, pol
     kept = []
     validation_scores = {b1["commit"]: baseline["stats"]}
     minimum = policy["validation_min_pair_gain"]
+    min_families = policy.get("validation_min_improved_families", minimum)
     base_pair, base_single = rank(baseline)
+    dev_final = candidates[0] if candidates else b1
     for index, candidate in enumerate(candidates):
         answer = evaluate_bundle(candidate, validation)
+        improved_families = improved_scenario_families(validation, baseline, answer)
+        answer["stats"]["improved_families"] = improved_families
         validation_scores[candidate["commit"]] = answer["stats"]
         pair, single = rank(answer)
-        if pair >= base_pair + minimum and single >= base_single and not regression(baseline, answer):
-            kept.append((-pair, -single, candidate["changed"], index, candidate))
-    final = min(kept, default=(0, 0, 0, 0, b1))[-1]
+        multi_item = answer["stats"]["multi"].get("item", {}).get("passed", 0)
+        keypoints = answer["stats"].get("keypoints", {}).get("passed", 0)
+        if (not regression(baseline, answer)
+                and pair >= base_pair
+                and single >= base_single
+                and (pair >= base_pair + minimum or len(improved_families) >= min_families)):
+            kept.append((-pair, -len(improved_families), -multi_item, -single, -keypoints,
+                         candidate["changed"], index, candidate))
+    final = min(kept, default=(0, 0, 0, 0, 0, 0, 0, b1))[-1]
     save(result / "validation-scores.json", validation_scores)
-    save(result / "final-lock.json", {"commit": final["commit"], "source": final["source"]}, once=True)
-    save(result / "test-started.json", {"source": final["source"]}, once=True)
+    save(result / "final-lock.json", {"commit": final["commit"], "source": final["source"],
+                                      "dev_final_commit": dev_final["commit"],
+                                      "dev_final_source": dev_final["source"]}, once=True)
+    save(result / "test-started.json", {"source": final["source"], "dev_final_source": dev_final["source"]}, once=True)
     testing = read_deck(source, "test", expected)
     probes = read_deck(source, "test", expected, robustness=True) if supplied_robustness else []
     board = {}
-    for name, bundle in (("B0", b0), ("B1", b1), ("final", final)):
-        scorecard = evaluate_bundle(bundle, testing + probes)
+    cached_scorecards = {}
+    for name, bundle in (("B0", b0), ("B1", b1), ("dev_final", dev_final), ("final", final)):
+        scorecard = cached_scorecards.get(bundle["source"])
+        if scorecard is None:
+            scorecard = evaluate_bundle(bundle, testing + probes)
+            cached_scorecards[bundle["source"]] = scorecard
         ballots, keys = judge_packet(testing, scorecard["answers"][:len(testing)])
         if ballots:
             save(result / f"{name}-judge-first.json", ballots[::2])

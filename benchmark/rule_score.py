@@ -1,4 +1,5 @@
 """Offline rule grading for fact, action, format and content coverage."""
+from functools import lru_cache
 import hashlib
 import json
 import re
@@ -15,10 +16,150 @@ NEGATES_AFTER = re.compile(r"^.{0,3}(?:取消|不用了|不要了|不选|不去|
 HAN_NUMERALS = "零〇一二两三四五六七八九十百千万亿幺点"
 IF_CLAUSE = re.compile(r"^(?:如果|假如|要是|若|倘若)")
 RESULT_CLAUSE = re.compile(r"一共|总共|合计|总计|合起来|最后(?:要|还|是|有)|实际(?:要|还|需要|能|有|是)|(?:找|退|补)(?:给|你|回|零)|还(?:差|剩|需)|另一个答案|也可以")
+EXACT_SEP_SPACES = re.compile(r"\s*(->|[,、;|/:=+~\-])\s*")
+EMBEDDED_INT = re.compile(r"(?<![a-z\d.\-])\d{1,4}(?![a-z\d.\-:])")
+EMBEDDED_HAN_INT = re.compile(r"[零〇一二两三四五六七八九十百千]+")
+ZH_DIGITS = {"零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4,
+             "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+DIGITS_ZH = "零一二三四五六七八九"
+WEEKDAY_GROUPS = (
+    ("星期一", "周一", "礼拜一"),
+    ("星期二", "周二", "礼拜二"),
+    ("星期三", "周三", "礼拜三"),
+    ("星期四", "周四", "礼拜四"),
+    ("星期五", "周五", "礼拜五"),
+    ("星期六", "周六", "礼拜六"),
+    ("星期日", "星期天", "周日", "周天", "礼拜日", "礼拜天"),
+)
+UNIT_GROUPS = (
+    ("个小时", "小时"),
+    ("平方米", "平米"),
+    ("千米", "公里"),
+    ("千克", "公斤"),
+    ("厘米", "cm"),
+    ("毫升", "ml"),
+    ("赫兹", "hz"),
+)
 
 
 def norm(value):
     return "".join(unicodedata.normalize("NFKC", value).casefold().split())
+
+
+def exact_norm(value):
+    text = unicodedata.normalize("NFKC", value).strip()
+    text = text.replace("【", "[").replace("】", "]")
+    return re.sub(r"[ \t]+", " ", text)
+
+
+def _int_to_zh(n):
+    if n < 0 or n > 9999:
+        return ()
+    if n == 0:
+        return ("零",)
+    if n == 2:
+        return ("二", "两")
+    if n < 10:
+        return (DIGITS_ZH[n],)
+    if n < 20:
+        tail = DIGITS_ZH[n % 10] if n % 10 else ""
+        return ("十" + tail, "一十" + tail)
+    if n < 100:
+        tens, rem = divmod(n, 10)
+        return (DIGITS_ZH[tens] + "十" + (DIGITS_ZH[rem] if rem else ""),)
+    if n < 1000:
+        hundreds, rem = divmod(n, 100)
+        h_heads = ("二百", "两百") if hundreds == 2 else (DIGITS_ZH[hundreds] + "百",)
+        if rem == 0:
+            return h_heads
+        if rem < 10:
+            return tuple(h + "零" + DIGITS_ZH[rem] for h in h_heads)
+        tens, ones = divmod(rem, 10)
+        tail = DIGITS_ZH[tens] + "十" + (DIGITS_ZH[ones] if ones else "")
+        if ones == 0:
+            return tuple(h + tail for h in h_heads) + tuple(h + DIGITS_ZH[tens] for h in h_heads)
+        return tuple(h + tail for h in h_heads)
+    thousands, rem = divmod(n, 1000)
+    t_heads = ("二千", "两千") if thousands == 2 else (DIGITS_ZH[thousands] + "千",)
+    if rem == 0:
+        return t_heads
+    if rem < 100:
+        sub = _int_to_zh(rem)
+        return tuple(t + "零" + s for t in t_heads for s in sub[:1])
+    sub = _int_to_zh(rem)
+    return tuple(t + s for t in t_heads for s in sub[:1])
+
+
+def _zh_to_int(text):
+    if not text:
+        return None
+    if all(ch in ZH_DIGITS for ch in text) and len(text) > 1:
+        val = 0
+        for ch in text:
+            val = val * 10 + ZH_DIGITS[ch]
+        return val
+    total = 0
+    current = 0
+    for ch in text:
+        if ch in ZH_DIGITS:
+            current = ZH_DIGITS[ch]
+        elif ch == "十":
+            total += (current or 1) * 10
+            current = 0
+        elif ch == "百":
+            if current == 0:
+                return None
+            total += current * 100
+            current = 0
+        elif ch == "千":
+            if current == 0:
+                return None
+            total += current * 1000
+            current = 0
+        else:
+            return None
+    return total + current
+
+
+@lru_cache(maxsize=4096)
+def expand_aliases(raw_alias):
+    base = norm(raw_alias)
+    if not base:
+        return ()
+    variants = {base}
+    for group in WEEKDAY_GROUPS:
+        for src in group:
+            if src in base:
+                for dst in group:
+                    variants.add(base.replace(src, dst))
+    for group in UNIT_GROUPS:
+        for item in list(variants):
+            for src in group:
+                if src in item:
+                    for dst in group:
+                        variants.add(item.replace(src, dst))
+    for item in list(variants):
+        if re.search(rf"(?:[\d{HAN_NUMERALS}])(?:块钱|块|元)", item):
+            core = re.sub(rf"(?<=[\d{HAN_NUMERALS}])(?:块钱|块|元)", "元", item)
+            variants.add(core)
+            variants.add(re.sub(rf"(?<=[\d{HAN_NUMERALS}])元", "块", core))
+            variants.add(re.sub(rf"(?<=[\d{HAN_NUMERALS}])元", "块钱", core))
+    for item in list(variants):
+        for match in EMBEDDED_INT.finditer(item):
+            num = int(match.group(0))
+            for zh in _int_to_zh(num):
+                variants.add(item[:match.start()] + zh + item[match.end():])
+        for match in EMBEDDED_HAN_INT.finditer(item):
+            span = match.group(0)
+            # Avoid converting "周一".."周六" weekday numerals into "周1".."周6"
+            if match.start() > 0 and item[match.start() - 1] in "周礼期":
+                continue
+            num = _zh_to_int(span)
+            if num is not None and 0 <= num <= 9999:
+                variants.add(item[:match.start()] + str(num) + item[match.end():])
+                for zh in _int_to_zh(num):
+                    variants.add(item[:match.start()] + zh + item[match.end():])
+    return tuple(sorted(variants, key=lambda s: (s != base, len(s), s)))
 
 
 def key(value):
@@ -37,8 +178,7 @@ def write(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def positive_hit(clause, alias):
-    alias = norm(alias)
+def _positive_hit_single(clause, alias):
     if not alias:
         return False
     left, right = "", ""
@@ -56,6 +196,10 @@ def positive_hit(clause, alias):
         if not NEGATES_BEFORE.search(before) and not NEGATES_AFTER.match(after):
             return True
     return False
+
+
+def positive_hit(clause, alias):
+    return any(_positive_hit_single(clause, cand) for cand in expand_aliases(alias))
 
 
 def asks(clause):
@@ -76,39 +220,66 @@ def unconditional(statements):
             conditional = False
 
 
-def grade(case, reply):
+def grade_detail(case, reply):
+    label = case["label"]
+    action = label["action"]
+    must = label["must"]
+    total = 1 if action == "exact" else len(must)
     if not isinstance(reply, str) or not norm(reply) or len(reply) > 600:
-        return False, "empty_or_excessive"
+        return {"pass": False, "reason": "empty_or_excessive", "keypoint_hits": 0, "keypoint_total": total}
     text = norm(reply)
     ask = key(case["prompt"])
     if text in {norm(line) for line in FALLBACKS} or key(reply) == ask:
-        return False, "fallback_or_echo"
+        return {"pass": False, "reason": "fallback_or_echo", "keypoint_hits": 0, "keypoint_total": total}
     clauses = [part for part in CLAUSES.split(text) if part]
     questions = [part for part in clauses if asks(part)]
     statements = [part for part in clauses if not asks(part)]
-    label = case["label"]
-    action = label["action"]
     if action == "exact":
-        expected = unicodedata.normalize("NFKC", label["reference"]).strip()
-        actual = unicodedata.normalize("NFKC", reply).strip()
-        return (True, "exact_format") if expected == actual else (False, "wrong_format_or_value")
+        ref_raw = label.get("reference") or ""
+        ref_norm = exact_norm(ref_raw)
+        candidates = [ref_raw, label.get("alternate")]
+        if len(must) == 1 and isinstance(must[0], list):
+            for item in must[0]:
+                if isinstance(item, str) and len(item.strip()) >= max(2, len(ref_raw.strip()) - 2):
+                    candidates.append(item)
+        valid_targets = {exact_norm(item) for item in candidates if isinstance(item, str) and item.strip()}
+        actual = exact_norm(reply)
+        ok = actual in valid_targets or (" " not in ref_norm and EXACT_SEP_SPACES.sub(r"\1", actual) in valid_targets)
+        return {
+            "pass": ok,
+            "reason": "exact_format" if ok else "wrong_format_or_value",
+            "keypoint_hits": 1 if ok else 0,
+            "keypoint_total": 1,
+        }
     if action == "ask":
         if not questions:
-            return False, "expected_targeted_question"
+            return {"pass": False, "reason": "expected_targeted_question", "keypoint_hits": 0, "keypoint_total": total}
         if hit(unconditional(statements), label["incompatible"]):
-            return False, "guesses_before_clarifying"
+            return {"pass": False, "reason": "guesses_before_clarifying", "keypoint_hits": 0, "keypoint_total": total}
         scored = questions
     else:
         if action == "answer" and questions:
-            return False, "should_answer_directly"
+            direct_ok = (
+                bool(statements)
+                and not hit(clauses, label["incompatible"])
+                and all(hit(statements, group) for group in must)
+            )
+            if not direct_ok:
+                return {"pass": False, "reason": "should_answer_directly", "keypoint_hits": 0, "keypoint_total": total}
         scored = clauses if action == "write" else statements
         result_clauses = [part for part in scored if RESULT_CLAUSE.search(part)]
         if (case["skill"] in {"combine", "math"} and result_clauses
-                and all(hit(result_clauses, group) for group in label["must"])):
+                and all(hit(result_clauses, group) for group in must)):
             scored = result_clauses
         if hit(scored, label["incompatible"]):
-            return False, "conflicting_claim"
+            return {"pass": False, "reason": "conflicting_claim", "keypoint_hits": 0, "keypoint_total": total}
     # A sentence with both competing values in the only question is allowed for clarification.
-    if not all(hit(scored, group) for group in label["must"]):
-        return False, "required_detail_missing"
-    return True, "matched"
+    hits = sum(1 for group in must if hit(scored, group))
+    if hits < total:
+        return {"pass": False, "reason": "required_detail_missing", "keypoint_hits": hits, "keypoint_total": total}
+    return {"pass": True, "reason": "matched", "keypoint_hits": hits, "keypoint_total": total}
+
+
+def grade(case, reply):
+    detail = grade_detail(case, reply)
+    return detail["pass"], detail["reason"]

@@ -6,13 +6,22 @@ import json
 from pathlib import Path
 import secrets
 
-from rule_score import grade, read, write
+from rule_score import grade_detail, read, write
 
 
 def score(rows, replies):
     if len(rows) != len(replies):
         raise ValueError("One reply per dialogue is required")
-    report = {"single": {}, "multi": {}, "robustness": {}, "by_skill": {}, "by_turns": {}}
+    report = {
+        "single": {},
+        "multi": {},
+        "robustness": {},
+        "by_skill": {},
+        "by_turns": {},
+        "by_family": {},
+        "total_passed": {"passed": 0, "total": 0},
+        "keypoints": {"passed": 0, "total": 0},
+    }
     trial = []
     pairs = defaultdict(list)
 
@@ -23,13 +32,23 @@ def score(rows, replies):
 
     for row, reply in zip(rows, replies, strict=True):
         if row["metric"] == "judge_only":
-            trial.append({"id": row["id"], "pass": None, "reason": "blind_judgment_required"})
+            trial.append({"id": row["id"], "pass": None, "reason": "blind_judgment_required",
+                          "keypoint_hits": 0, "keypoint_total": 0})
             continue
-        passed, reason = grade(row, reply)
-        trial.append({"id": row["id"], "pass": passed, "reason": reason})
+        detail = grade_detail(row, reply)
+        passed, reason = detail["pass"], detail["reason"]
+        kp_hits, kp_total = detail["keypoint_hits"], detail["keypoint_total"]
+        trial.append({"id": row["id"], "pass": passed, "reason": reason,
+                      "keypoint_hits": kp_hits, "keypoint_total": kp_total})
         if row["kind"] == "probe":
             add(report["robustness"], row["variant"], passed)
             continue
+        report["total_passed"]["passed"] += int(passed)
+        report["total_passed"]["total"] += 1
+        report["keypoints"]["passed"] += kp_hits
+        report["keypoints"]["total"] += kp_total
+        family_id = row.get("family_id") or row.get("pair_id") or row["id"]
+        add(report["by_family"], family_id, passed)
         if row["kind"] == "single":
             add(report["single"], "content_proxy" if row["metric"] == "open" else "objective", passed)
         else:
