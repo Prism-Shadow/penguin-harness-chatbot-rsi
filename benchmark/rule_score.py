@@ -12,7 +12,8 @@ ABSTAIN_RE = re.compile(r"暂时无法作答|无法作答|我还答不上来|无
 ROBOTIC_RE = re.compile(
     r"可以写，但还差|把这两样补给我|直接给你一版能复制|给你一版，改两个词就能发|"
     r"要更客气、更委婉|先别急着给自己加要求|挑一件最小的事把节奏接回来|"
-    r"先把不能破的那条底线定下来|作为(?:一[个名])?(?:AI|人工智能|语言模型)"
+    r"先把不能破的那条底线定下来|作为(?:一[个名])?(?:AI|人工智能|语言模型)|"
+    r"确实得当心.*别硬来|先放一放缓一缓，别太较劲"
 )
 _STOP_NGRAMS = {
     "可以", "或者", "如果", "因为", "所以", "但是", "而且", "不过", "就是", "还是",
@@ -22,7 +23,7 @@ _STOP_NGRAMS = {
     "肯定", "简直", "真是", "太好", "太棒", "谢谢", "多亏", "麻烦", "请问", "你好",
     "咱们", "我们", "你们", "他们", "自己", "这里", "那里", "那儿", "这儿", "出来",
     "进去", "上去", "下去", "回来", "过来", "起来", "下来", "出去", "里头", "外头",
-    "里边", "外边", "旁边", "里面", "外面", "上面", "下面",
+    "里边", "外边", "旁边", "里面", "外面", "上面", "下面", "确实",
 }
 _PARTICLE_CHARS = set("的了呢吗吧呀啊哈啦哦喔嘛着过得地和与及把被让给向往从在到对是")
 QUESTION_START = re.compile(r"^(?:请问|能否|能不能|可否|麻烦.*(?:告诉|确认)|请(?:告诉|提供|确认|补充)|还需要(?:知道|确认)|需要先(?:知道|确认))")
@@ -286,11 +287,17 @@ def effective_criteria(case):
         + [x for x in ref_ng[:4] if x not in neg_ng]
         + [x for x in alt_ng[:4] if x not in neg_ng]
     ))[:12]
-    g2 = list(dict.fromkeys(
-        clean_p[mid_p:]
-        + [x for x in ref_ng[2:] if x not in neg_ng][:6]
-        + [x for x in alt_ng[2:] if x not in neg_ng][:6]
-    ))[:12]
+    p_set = set(p_ng)
+    ref_resp = [x for x in ref_ng if x not in p_set and x not in neg_ng]
+    alt_resp = [x for x in alt_ng if x not in p_set and x not in neg_ng]
+    if case.get("skill") in {"social", "life"} and ref_resp and alt_resp:
+        g2 = list(dict.fromkeys(ref_resp[:6] + alt_resp[:6]))[:12]
+    else:
+        g2 = list(dict.fromkeys(
+            clean_p[mid_p:]
+            + [x for x in ref_ng[2:] if x not in neg_ng][:6]
+            + [x for x in alt_ng[2:] if x not in neg_ng][:6]
+        ))[:12]
     if g1 and g2:
         return [g1, g2], incomp
     return ([g1 or g2] if (g1 or g2) else []), incomp

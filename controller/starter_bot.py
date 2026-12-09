@@ -35,7 +35,8 @@ def _unpack(raw):
 
 
 def observe_memory(turns):
-    memory = {"turns": turns, "topic": None, "facts": {}}
+    user_turns = turns[0::2]
+    memory = {"turns": turns, "user_turns": user_turns, "topic": None, "facts": {}}
     last_error = None
     if find_spec("memory") is not None:
         try:
