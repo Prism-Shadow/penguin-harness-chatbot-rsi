@@ -18,7 +18,7 @@ from workflow import (ROOT, CAPABILITY_PATHS, PREFIXES, Development, Rejected, c
 
 MAX_BOOTSTRAP_TASKS = 2
 MAX_BOOTSTRAP_REQUESTS = 16
-MAX_LANE_PASSES = 2
+MAX_LANE_PASSES = 4
 BOOTSTRAP_ROLE = "formatting"
 BOOTSTRAP_FOCUS = (
     ("development-single-format-002", "对名单保序去重，按要求的分隔符输出"),
@@ -90,6 +90,13 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
         "遇到多轮对话历史（len(history) > 1）时必须直接返回 None，严禁拦截多轮澄清、指代、修订或改写题；"
         if role=="answer_routing" else ""
     )
+    focus_skill=next((item.get("skill") for item in current if isinstance(item,dict) and item.get("skill")),None)
+    plugin_hint=(
+        f"（Bot.reply 会自动扫描并调用 {subdir}*.py 中定义的 answer(history, memory)，"
+        f"若 {lane['path']} 已有较多逻辑，建议直接新建或修改独立子技能插件 {subdir}{focus_skill}.py 实现 answer(history, memory)，"
+        f"无需改动已有的 {lane['path']} 即可零冲突生效）"
+        if (focus_skill and role!="dialogue_state") else ""
+    )
     if use_mem:
         mem_step2=(
             f"{role_guard}本单所有错例聚焦同一核心能力的不同场景，请优先消费共享记忆参数 memory['facts'] 与 memory['topic']"
@@ -106,7 +113,7 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
                     f"第一步（合并读取与定位）：用第 1 次工具调用一并读取 AGENTS.md、bot/bot.py{mem_read}、{lane['path']}（如存在）{board_hint}{draft_hint}，"
                     "结合下方公开错例（已含完整 label 判分条件）、公开保护题与本席上次尝试定位问题；"
                     f"严禁读取或用脚本解析 .local/cases.json、.local/rule_score.py、.local/self_check.py 源码，严禁跨席读取其他席位的 bot/*.py 文件{mem_except}（探查无关文件会耗尽轮次导致无法提交）；\n"
-                    f"第二步（编写最小可用规则）：本席主入口为 {lane['path']}，如需拆分辅助子模块可放在专属子目录 {subdir} 下，编写最小可用规则；{mem_step2}严禁手写复杂的 /tmp 临时测试脚本或多余 heredoc；\n"
+                    f"第二步（编写最小可用规则）：本席主入口为 {lane['path']}，如需拆分辅助子模块可放在专属子目录 {subdir} 下{plugin_hint}，编写最小可用规则；{mem_step2}严禁手写复杂的 /tmp 临时测试脚本或多余 heredoc；\n"
                     f"第三步（保底提交或限次修正）：写完代码直接运行 python3 -B .local/self_check.py，且必须在同一条 exec_command 中用 && 串联 git add -- {lane['path']}（若使用了 {subdir} 则一并 git add）和 git commit 保底交付，"
                     "使自测通过（退出码 0）的当轮直接完成提交，绝不要把运行 self_check.py 和执行 git commit 拆成两次模型请求！"
                     "若 self_check.py 报保护题退步或目标题未过（退出码非 0），&& 后的提交不会执行，请在剩余请求额度内最多修正 1～2 次并再次用“自测 && git commit”串联命令提交（若同轮内第二次提交必须使用 git commit --amend），"
@@ -162,12 +169,45 @@ def choose_cases(outcome, deck, attempt, role, limit=2, role_note=None, *, paire
                     item["pair_id"]=row.get("pair_id")
                 (judge_only if row.get("metric")=="judge_only" else scored)[skill].append(item)
     if paired_capability:
+        skill_attempts={skill:0 for skill in skills}
+        last_skill=None
+        for note in notes:
+            if not isinstance(note,dict):
+                continue
+            note_skills=[]
+            for cid in (*note.get("target_ids",()),
+                        *(c.get("id") for c in note.get("cases",()) if isinstance(c,dict) and c.get("id"))):
+                if cid in byid and byid[cid].get("skill") in skill_attempts:
+                    sk=byid[cid]["skill"]
+                    if sk not in note_skills:
+                        note_skills.append(sk)
+            for sk in note_skills:
+                skill_attempts[sk]+=1
+                last_skill=sk
+        skill_passed={skill:0 for skill in skills}
+        for verdict in outcome["rows"]:
+            if verdict.get("pass") is True and verdict.get("id") in byid:
+                sk=byid[verdict["id"]].get("skill")
+                if sk in skill_passed:
+                    skill_passed[sk]+=1
         for tier in (scored, judge_only):
-            raw_buckets=[tier[skill] for skill in skills if tier[skill]]
-            if not raw_buckets:
+            avail_skills=[skill for skill in skills if tier[skill]]
+            if not avail_skills:
                 continue
             rot_idx=attempt+len(notes)
-            bucket=raw_buckets[rot_idx%len(raw_buckets)]
+            if notes and len(avail_skills)>1:
+                chosen_skill=min(
+                    avail_skills,
+                    key=lambda sk:(
+                        skill_attempts[sk],
+                        1 if sk==last_skill else 0,
+                        skill_passed[sk],
+                        skills.index(sk),
+                    ),
+                )
+                bucket=tier[chosen_skill]
+            else:
+                bucket=tier[avail_skills[rot_idx%len(avail_skills)]]
             if any(item.get("pair_id") for item in bucket):
                 pair_ids=list(dict.fromkeys(item["pair_id"] for item in bucket if item.get("pair_id")))
                 tried_pids={byid[cid].get("pair_id") for cid in tried_ids if cid in byid and byid[cid].get("pair_id")}
@@ -242,6 +282,7 @@ def schedule_lanes(lanes, role_history, outcome, deck, *, first_pass=False):
     byid={r["id"]:r for r in deck}
     unsolved_total={role:0 for role in lane_list}
     unsolved_scored={role:0 for role in lane_list}
+    unsolved_skills={role:set() for role in lane_list}
     for verdict in outcome.get("rows",()):
         if verdict.get("pass") is False and verdict.get("id") in byid:
             row=byid[verdict["id"]]
@@ -252,6 +293,7 @@ def schedule_lanes(lanes, role_history, outcome, deck, *, first_pass=False):
                     unsolved_total[role]+=1
                     if scored:
                         unsolved_scored[role]+=1
+                        unsolved_skills[role].add(skill)
     if not any(unsolved_total.values()):
         return lane_list
     active=[role for role in lane_list if unsolved_total[role]>0]
@@ -276,7 +318,29 @@ def schedule_lanes(lanes, role_history, outcome, deck, *, first_pass=False):
             -lane_list.index(role),
         )
 
-    return sorted(active,key=priority,reverse=True)
+    primary=sorted(active,key=priority,reverse=True)
+    if len(deck)>=50:
+        extra=[
+            role for role in primary
+            if role!="dialogue_state" and len(unsolved_skills[role])>=2 and unsolved_scored[role]>=18
+        ]
+        return primary+extra
+    return primary
+
+
+def next_wave_lanes(remaining_lanes, limit, *, isolate_memory=False):
+    if not remaining_lanes or limit<=0:
+        return []
+    if isolate_memory and remaining_lanes[0]=="dialogue_state":
+        return ["dialogue_state"]
+    wave=[]
+    for role in remaining_lanes:
+        if len(wave)>=limit or role in wave:
+            break
+        if isolate_memory and role=="dialogue_state":
+            break
+        wave.append(role)
+    return wave
 
 
 def choose_guards(outcome, deck, role, limit=6):
@@ -803,7 +867,7 @@ def optimize(args):
         rows,checkpoints,checkpoint_sha=public_deck()
         starting_commit=git(args.source,"rev-parse","HEAD")
         self_check=getattr(args,"self_check",True)
-        passes=getattr(args,"passes",MAX_LANE_PASSES)
+        passes=getattr(args,"passes",2)
         save(run/"run-config.json",{"source":starting_commit,
                                   "started_at":datetime.now(timezone.utc).isoformat(),
                                   "task_stall_seconds":args.task_stall_seconds,"task_hard_seconds":args.task_hard_seconds,
@@ -853,17 +917,19 @@ def optimize(args):
             accepted_at_start=len(snapshots)
             dev_rank_at_start=development_rank(developer.outcome)
             remaining_lanes=schedule_lanes(lanes,role_history,developer.outcome,rows,first_pass=(pass_index==0))
+            isolate_mem=(len(rows)>=50)
             while remaining_lanes:
                 available=(args.requests-dispatch.used)//MAX_TASK_REQUESTS
                 size=min(args.parallel,available)
                 if size==0:
                     stop_reason="request_reservation_unavailable"
                     break
+                wave_roles=next_wave_lanes(remaining_lanes,size,isolate_memory=isolate_mem)
                 jobs=[prepare_task(next_index+i,role,control,run,developer,rows,False,feedback,
                                    checkpoints,role_history.get(role),self_check=self_check)
-                      for i,role in enumerate(remaining_lanes[:size])]
+                      for i,role in enumerate(wave_roles)]
                 next_index+=len(jobs)
-                del remaining_lanes[:size]
+                del remaining_lanes[:len(wave_roles)]
                 feedback=[]
                 for job,task in zip(jobs,dispatch.wave(jobs),strict=True):
                     record,artifact=integrate(job,task,control,run,history,developer,rows,checkpoints,False,

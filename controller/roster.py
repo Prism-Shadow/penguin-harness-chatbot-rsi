@@ -13,5 +13,5 @@ CAPABILITY_PATHS = {role: (lane["path"], f"bot/lanes/{role}/") for role, lane in
 FAST_LANES = ("formatting", "knowledge", "answer_routing")
 HEAVY_LANES = ("dialogue_state", "followup", "reasoning")
 MAX_TASK_REQUESTS = 8
-DEFAULT_PARALLEL = 1
-DEFAULT_REQUESTS = 112
+DEFAULT_PARALLEL = 4
+DEFAULT_REQUESTS = 256
