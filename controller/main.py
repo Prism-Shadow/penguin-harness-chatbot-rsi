@@ -90,7 +90,7 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
     role_guard=(
         "本席位于路由链最末位（回复组织与兜底席），既负责单轮日常对话（len(history) == 1 的 social、life、writing），"
         "也负责多轮连续对话收尾（len(history) > 1，仅限两类场景：① 多轮在场问候/身份介绍/情绪共情如「你是谁？能帮我做什么？」「累死了想躺会儿」；"
-        "② 上一轮用户请求发通知/拟稿被追问后，本轮用户补齐时间地点事项直接成稿；其他多轮领域推理/指代/改口题一律返回 None 交由 followup 处理）；"
+        "② 上一轮用户发言 history[0:-1:2] 请求发通知/拟稿被追问后，本轮用户补齐时间地点事项直接成稿，注意切勿把助手回复 history[1::2] 自我介绍里的「拟通知」误判为用户拟稿请求；其他多轮领域推理/指代/改口题一律返回 None 交由 followup 处理）；"
         "请按「打招呼、分享近况、交代事项、提问题」四类真人对话自然简短回应（social 控制在 1～2 句 60 字内），严禁使用客服八股套话或机械复读原句；"
         if role=="answer_routing" else ""
     )
