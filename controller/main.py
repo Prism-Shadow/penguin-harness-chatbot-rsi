@@ -92,31 +92,35 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
     is_multi_batch=bool(current) and any(item.get("history") for item in current if isinstance(item,dict))
     if role=="answer_routing":
         role_guard=(
-            "本席位于路由链最末位（回复组织与兜底席），请按置信度分层返回 (score, reply)："
-            "① 日常寒暄/身份介绍（「你是谁？能帮我做什么？」）/近况共情（如累了想躺会儿、换季温差大忘带外套）/生活建议无论在首轮还是多轮后续轮次均返回 0.4~0.6 分，控制在 1～2 句 60 字内，严禁客服八股套话、严禁连串引号复读、严禁连续两轮说同一句话；"
-            "② 多轮拟稿续接仅当 len(history) == 3、首轮用户发言 history[0] 明确请求帮发/写通知或消息、次轮助手回复 history[1] 为追问问句（含？/?）、且本轮 history[2] 补齐信息时返回 0.8 分合并成稿（严禁在 len(history) > 1 时追问「地点定在哪儿呀？」，严禁把助手回复 history[1::2] 里的「拟通知」或普通提问里的「通知」误判为拟稿）；"
-            "③ 其他多轮领域推理/计算/指代/改口/约束题一律返回 None 交由专席处理；"
+            "本席位于路由链最末位（回复组织与兜底席），请按四档置信度返回 (score, reply)："
+            "① 多轮拟稿续接（0.8分）：仅当 len(history) == 3、首轮用户发言 history[0] 明确请求帮发/写通知、次轮助手 history[1] 为追问问句（含？/?）、且本轮 history[2] 补齐信息时，去掉首轮「帮我」前缀并加上「各位社员/大家注意：」等自然称呼合并成稿（严禁在 len(history) > 1 时追问「地点定在哪儿呀？」）；"
+            "② 单轮委托捎话与拟稿（0.6~0.65分）：若用户已给出具体交代事项（如跟快递小哥说包裹放门口鞋柜），直接转为第二人称礼貌留言成稿，严禁机械反问「定在什么时候？」；仅对无具体事项的空泛通知请求简短追问缺项；"
+            "③ 日常寒暄/身份介绍/近况共情（如累了想躺会儿、换季温差大忘带外套）/生活建议（0.45~0.55分）：无论首轮或多轮后续轮次均控制在 1～2 句 60 字内，严禁客服套话或连续复读；"
+            "④ 多轮纠偏/陈述确认兜底（0.2分）：当用户在多轮中间纠偏或交代安排（如「48磅是队友那把，别弄混」「兰花厅是隔壁班的」）且非提问结论时，返回 0.2 分简短确认「好嘞，记清楚了，不会弄混的」；其他多轮业务提问一律返回 None 交由专席处理；"
         )
-    elif role in {"reasoning","formatting"} and is_single_batch:
+    elif role in {"reasoning","formatting","followup"} and is_single_batch:
         role_guard=(
-            "本单目标均为单轮题（运行时 len(history) == 1，背景材料与末句提问均在 history[0] 同一段话内，"
-            "请按标点切分前文条件与末句问题，并在该单轮子模块入口守卫 if len(history) != 1: return None 以免误抢多轮题）；"
+            "本单目标均为单轮题（运行时 len(history) == 1，背景材料与末句均在 history[0] 同一段话内，"
+            "请按标点切分前文条件与末句，并在该单轮子模块入口守卫 if len(history) != 1: return None 以免误抢多轮题；"
+            "若向用户发出单轮缺项追问请返回 0.85 分）；"
         )
     elif role in {"reasoning","formatting","followup"} and is_multi_batch:
         role_guard=(
             "本单目标均为多轮配对题（运行时 len(history) >= 2，前文对话在 history[:-1]、末轮提问在 history[-1]，"
-            "请在该多轮子模块入口守卫 if len(history) < 2: return None 以免误伤单轮保护题）；"
+            "请在该多轮子模块入口守卫 if len(history) < 2: return None 且校验末轮 history[-1] 为明确提问句，切勿将日常倾诉「换季」里的「换」误判为改口提问；"
+            "已定位到确定答案时返回 0.95~1.0 分，向用户发出的澄清反问句返回 0.85 分以免误拦其他专席的确定性直答）；"
         )
     else:
         role_guard=""
+    plugin_stem=f"single_{focus_skill}" if (role=="followup" and is_single_batch and focus_skill) else focus_skill
     plugin_hint=(
         f"（Bot.reply 会自动扫描并调用 {subdir}*.py 中定义的 answer(history, memory)，"
-        f"若 {lane['path']} 已有较多逻辑，建议直接新建或修改独立子技能插件 {subdir}{focus_skill}.py 实现 answer(history, memory)，"
+        f"若 {lane['path']} 已有较多逻辑，建议直接新建或修改独立子技能插件 {subdir}{plugin_stem}.py 实现 answer(history, memory)，"
         f"无需改动已有的 {lane['path']} 即可零冲突生效）"
-        if (focus_skill and role!="dialogue_state") else (
+        if (plugin_stem and role!="dialogue_state") else (
             f"（Bot.reply 会自动扫描并调用 {subdir}*.py 中定义的 observe(turns)/analyze(turns) 并入 memory['facts'] 以及调用 answer(turns, memory)，"
-            f"建议在 {subdir}{focus_skill}.py 中实现独立子模块以零冲突扩展共享状态与多轮回答）"
-            if (focus_skill and role=="dialogue_state") else ""
+            f"建议在 {subdir}{plugin_stem}.py 中实现独立子模块以零冲突扩展共享状态与多轮回答）"
+            if (plugin_stem and role=="dialogue_state") else ""
         )
     )
     if use_mem:
@@ -156,7 +160,7 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
         if draft_rel is not None:
             extra+=f"本席未提交完整草稿：{draft_rel}（可直接复用修补并串联 python3 -B .local/self_check.py && git add -- {lane['path']} && git commit 提交）\n"
     if latest_note is not None:
-        brief_note={k:v for k,v in latest_note.items() if k not in {"uncommitted_draft","uncommitted_draft_file"}}
+        brief_note={k:v for k,v in latest_note.items() if k not in {"uncommitted_draft","uncommitted_draft_file","uncommitted_drafts"}}
         extra+=f"本席上次尝试：{json.dumps(brief_note,ensure_ascii=False)}\n"
     return (f"本轮席位：{lane['name']}。本席主入口为 {lane['path']}，如需拆分辅助子模块可放在专属子目录 {subdir} 下（提交时一并 git add）。已核对父版 Git 提交 {parent}。\n"
             "工作区内只有必要的本地源码和约定，分离 HEAD 可直接提交。\n"
@@ -222,6 +226,7 @@ def choose_cases(outcome, deck, attempt, role, limit=2, role_note=None, *, paire
                 if key in scored_sub:
                     scored_sub[key].append(item)
         skill_attempts={k:0 for k in subskills}
+        skill_accepted={k:0 for k in subskills}
         last_skill=None
         for note in notes:
             if not isinstance(note,dict):
@@ -235,7 +240,13 @@ def choose_cases(outcome, deck, attempt, role, limit=2, role_note=None, *, paire
                         note_skills.append(sk)
             for sk in note_skills:
                 skill_attempts[sk]+=1
+                if note.get("decision")=="accepted":
+                    skill_accepted[sk]+=1
                 last_skill=sk
+        last_note=notes[-1] if notes and isinstance(notes[-1],dict) else {}
+        recover_skill=(last_skill if (last_skill and last_note.get("uncommitted")
+                                      and last_note.get("decision")!="accepted"
+                                      and skill_attempts.get(last_skill,0)<=1) else None)
         skill_passed={k:0 for k in subskills}
         for verdict in outcome["rows"]:
             if verdict.get("pass") is True and verdict.get("id") in byid:
@@ -251,6 +262,8 @@ def choose_cases(outcome, deck, attempt, role, limit=2, role_note=None, *, paire
                 chosen_skill=min(
                     avail_skills,
                     key=lambda sk:(
+                        0 if (recover_skill and sk==recover_skill) else 1,
+                        skill_accepted[sk],
                         skill_attempts[sk],
                         1 if sk==last_skill else 0,
                         skill_passed[sk],
@@ -271,6 +284,8 @@ def choose_cases(outcome, deck, attempt, role, limit=2, role_note=None, *, paire
                 if fresh_pids or not fresh_singles:
                     stale_pids=[pid for pid in pair_ids if pid in tried_pids]
                     fresh_rot=(fresh_pids[rot_idx%len(fresh_pids):]+fresh_pids[:rot_idx%len(fresh_pids)]) if fresh_pids else []
+                    if len(fresh_rot)>=4:
+                        fresh_rot=[pid for offset in range(2) for pid in fresh_rot[offset::2]]
                     stale_rot=(stale_pids[rot_idx%len(stale_pids):]+stale_pids[:rot_idx%len(stale_pids)]) if stale_pids else []
                     chosen_pids=(fresh_rot+stale_rot)[:2]
                     paired_items=[]
@@ -298,6 +313,8 @@ def choose_cases(outcome, deck, attempt, role, limit=2, role_note=None, *, paire
             fresh=[item for item in bucket if item["id"] not in tried_ids]
             tried=[item for item in bucket if item["id"] in tried_ids]
             fresh_rot=(fresh[rot_idx%len(fresh):]+fresh[:rot_idx%len(fresh)]) if fresh else []
+            if len(fresh_rot)>=6:
+                fresh_rot=[item for offset in range(3) for item in fresh_rot[offset::3]]
             tried_rot=(tried[rot_idx%len(tried):]+tried[:rot_idx%len(tried)]) if tried else []
             return (fresh_rot+tried_rot)[:3]
         return []
@@ -638,6 +655,7 @@ def summarize_role_note(record, commit_message, role, rows, output, workspace=No
     uncommitted=[]
     uncommitted_draft=""
     uncommitted_draft_file=""
+    uncommitted_drafts={}
     if commit_message:
         lines=[line.strip() for line in commit_message.splitlines() if line.strip()]
         change=next((line for line in lines if line.startswith("解决：")),"")
@@ -646,27 +664,34 @@ def summarize_role_note(record, commit_message, role, rows, output, workspace=No
         tried=record.get("detail") or record["decision"]
         if workspace is not None:
             status=git(workspace,"status","--porcelain","-uall","--","bot/")
-            uncommitted=[line.strip().split()[-1] for line in status.splitlines() if line.strip()]
+            status_lines=[line.strip() for line in status.splitlines() if line.strip()]
+            uncommitted=[line.split()[-1] for line in status_lines]
             if uncommitted:
                 tried=f"{tried} | 未提交工作区改动: {', '.join(uncommitted)}"
-                for rel in uncommitted:
+                ordered=sorted(status_lines,key=lambda l:(0 if l.startswith("??") else 1))
+                for line in ordered:
+                    rel=line.split()[-1]
                     draft_file=Path(workspace)/rel
                     if draft_file.is_file() and draft_file.suffix==".py":
-                        uncommitted_draft=draft_file.read_text(encoding="utf-8",errors="replace")[:32000]
-                        uncommitted_draft_file=draft_file.name
+                        content=draft_file.read_text(encoding="utf-8",errors="replace")[:32000]
                         drafts_dir=Path(workspace)/".local/drafts"
                         drafts_dir.mkdir(parents=True,exist_ok=True)
-                        (drafts_dir/draft_file.name).write_text(uncommitted_draft,encoding="utf-8")
-                        break
+                        (drafts_dir/draft_file.name).write_text(content,encoding="utf-8")
+                        uncommitted_drafts[draft_file.name]=content
+                        if not uncommitted_draft:
+                            uncommitted_draft=content
+                            uncommitted_draft_file=draft_file.name
     if not uncommitted_draft and workspace is not None:
         salvage_dir=Path(workspace)/".local/salvage-drafts"
         if salvage_dir.is_dir():
             main_name=Path(LANES[role]["path"]).name
             candidates=sorted(salvage_dir.glob("*.py"),key=lambda f:(f.name!=main_name,f.name))
             for draft_file in candidates:
-                uncommitted_draft=draft_file.read_text(encoding="utf-8",errors="replace")[:32000]
-                uncommitted_draft_file=draft_file.name
-                break
+                content=draft_file.read_text(encoding="utf-8",errors="replace")[:32000]
+                uncommitted_drafts[draft_file.name]=content
+                if not uncommitted_draft:
+                    uncommitted_draft=content
+                    uncommitted_draft_file=draft_file.name
     cases=[]
     if output is not None:
         byid={r["id"]:r for r in rows}
@@ -696,6 +721,8 @@ def summarize_role_note(record, commit_message, role, rows, output, workspace=No
     if uncommitted_draft:
         note["uncommitted_draft"]=uncommitted_draft
         note["uncommitted_draft_file"]=uncommitted_draft_file or Path(LANES[role]["path"]).name
+    if uncommitted_drafts:
+        note["uncommitted_drafts"]=uncommitted_drafts
     return note
 
 
@@ -747,11 +774,17 @@ def write_lane_board(run, workspace, role, notes, *, self_check=True):
         ws_path.parent.mkdir(parents=True,exist_ok=True)
         ws_path.write_text(board,encoding="utf-8")
         latest=items[-1]
-        if isinstance(latest,dict) and latest.get("uncommitted_draft"):
-            draft_name=Path(latest.get("uncommitted_draft_file") or LANES[role]["path"]).name
-            draft_path=ws/".local"/"drafts"/draft_name
-            draft_path.parent.mkdir(parents=True,exist_ok=True)
-            draft_path.write_text(latest["uncommitted_draft"],encoding="utf-8")
+        if isinstance(latest,dict):
+            if isinstance(latest.get("uncommitted_drafts"),dict):
+                for dname,dcontent in latest["uncommitted_drafts"].items():
+                    draft_path=ws/".local"/"drafts"/Path(dname).name
+                    draft_path.parent.mkdir(parents=True,exist_ok=True)
+                    draft_path.write_text(dcontent,encoding="utf-8")
+            elif latest.get("uncommitted_draft"):
+                draft_name=Path(latest.get("uncommitted_draft_file") or LANES[role]["path"]).name
+                draft_path=ws/".local"/"drafts"/draft_name
+                draft_path.parent.mkdir(parents=True,exist_ok=True)
+                draft_path.write_text(latest["uncommitted_draft"],encoding="utf-8")
     return board
 
 
