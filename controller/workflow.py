@@ -17,7 +17,7 @@ from roster import CAPABILITY_PATHS, PROJECTS, SYSTEM_PROMPT
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "benchmark"))
 from metrics import judge_packet, score
-from rule_score import digest, grade, public_label, read
+from rule_score import ABSTAIN_RE, digest, grade, norm, public_label, read
 
 HEX = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
 PREFIXES = ("问题：", "发现：", "解决：", "效果：", "证据与指标：")
@@ -215,10 +215,16 @@ def evaluate_bundle(bundle, rows, checkpoints=()):
     for item, outputs in zip(checkpoints, replies["live"], strict=True):
         for check in item["checks"]:
             turn = check["turn"]
-            case = {"prompt": item["users"][turn - 1], "skill": item["skill"], "label": check["label"]}
-            passed, reason = grade(case, outputs[turn - 1])
+            reply = outputs[turn - 1]
+            prev_reply = outputs[turn - 2] if turn >= 2 else None
+            if (isinstance(prev_reply, str) and norm(reply) and not ABSTAIN_RE.search(norm(reply))
+                    and norm(reply) == norm(prev_reply)):
+                passed, reason = False, "consecutive_repeat_detected"
+            else:
+                case = {"prompt": item["users"][turn - 1], "skill": item["skill"], "label": check["label"]}
+                passed, reason = grade(case, reply)
             summary["checks"][f'{item["id"]}:{turn}'] = {"pass": passed, "reason": reason,
-                                                          "answer": outputs[turn - 1]}
+                                                          "answer": reply}
     return summary
 
 
@@ -274,10 +280,14 @@ class Development:
                 self.bundle = candidate
                 self.outcome = outcome
                 return "accepted", [], outcome
+            mem_after = {k: v for k, v in candidate["files"].items()
+                         if k == "bot/memory.py" or k.startswith("bot/lanes/dialogue_state/")}
+            mem_before = {k: v for k, v in self.bundle["files"].items()
+                          if k == "bot/memory.py" or k.startswith("bot/lanes/dialogue_state/")}
             if (role == "dialogue_state"
                     and outcome.get("memory_active") is True
-                    and "bot/memory.py" in candidate["files"]
-                    and candidate["files"].get("bot/memory.py") != self.bundle["files"].get("bot/memory.py")
+                    and mem_after
+                    and mem_after != mem_before
                     and self.last_memory_rank != after):
                 self.last_memory_rank = after
                 self.bundle = candidate

@@ -87,19 +87,37 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
     use_mem=bool(has_memory and role!="dialogue_state")
     mem_read="、bot/memory.py" if use_mem else ""
     mem_except="（共享记忆 bot/memory.py 除外）" if use_mem else ""
-    role_guard=(
-        "本席位于路由链最末位（回复组织与兜底席），既负责单轮日常对话（len(history) == 1 的 social、life、writing），"
-        "也负责多轮连续对话收尾（len(history) > 1，仅限两类场景：① 多轮在场问候/身份介绍/情绪共情如「你是谁？能帮我做什么？」「累死了想躺会儿」；"
-        "② 上一轮用户发言 history[0:-1:2] 请求发通知/拟稿被追问后，本轮用户补齐时间地点事项直接成稿，注意切勿把助手回复 history[1::2] 自我介绍里的「拟通知」误判为用户拟稿请求；其他多轮领域推理/指代/改口题一律返回 None 交由 followup 处理）；"
-        "请按「打招呼、分享近况、交代事项、提问题」四类真人对话自然简短回应（social 控制在 1～2 句 60 字内），严禁使用客服八股套话或机械复读原句；"
-        if role=="answer_routing" else ""
-    )
     focus_skill=next((item.get("skill") for item in current if isinstance(item,dict) and item.get("skill")),None)
+    is_single_batch=bool(current) and all(not item.get("history") for item in current if isinstance(item,dict))
+    is_multi_batch=bool(current) and any(item.get("history") for item in current if isinstance(item,dict))
+    if role=="answer_routing":
+        role_guard=(
+            "本席位于路由链最末位（回复组织与兜底席），请按置信度分层返回 (score, reply)："
+            "① 日常寒暄/身份介绍（「你是谁？能帮我做什么？」）/近况共情（如累了想躺会儿、换季温差大忘带外套）/生活建议无论在首轮还是多轮后续轮次均返回 0.4~0.6 分，控制在 1～2 句 60 字内，严禁客服八股套话、严禁连串引号复读、严禁连续两轮说同一句话；"
+            "② 多轮拟稿续接仅当 len(history) == 3、首轮用户发言 history[0] 明确请求帮发/写通知或消息、次轮助手回复 history[1] 为追问问句（含？/?）、且本轮 history[2] 补齐信息时返回 0.8 分合并成稿（严禁在 len(history) > 1 时追问「地点定在哪儿呀？」，严禁把助手回复 history[1::2] 里的「拟通知」或普通提问里的「通知」误判为拟稿）；"
+            "③ 其他多轮领域推理/计算/指代/改口/约束题一律返回 None 交由专席处理；"
+        )
+    elif role in {"reasoning","formatting"} and is_single_batch:
+        role_guard=(
+            "本单目标均为单轮题（运行时 len(history) == 1，背景材料与末句提问均在 history[0] 同一段话内，"
+            "请按标点切分前文条件与末句问题，并在该单轮子模块入口守卫 if len(history) != 1: return None 以免误抢多轮题）；"
+        )
+    elif role in {"reasoning","formatting","followup"} and is_multi_batch:
+        role_guard=(
+            "本单目标均为多轮配对题（运行时 len(history) >= 2，前文对话在 history[:-1]、末轮提问在 history[-1]，"
+            "请在该多轮子模块入口守卫 if len(history) < 2: return None 以免误伤单轮保护题）；"
+        )
+    else:
+        role_guard=""
     plugin_hint=(
         f"（Bot.reply 会自动扫描并调用 {subdir}*.py 中定义的 answer(history, memory)，"
         f"若 {lane['path']} 已有较多逻辑，建议直接新建或修改独立子技能插件 {subdir}{focus_skill}.py 实现 answer(history, memory)，"
         f"无需改动已有的 {lane['path']} 即可零冲突生效）"
-        if (focus_skill and role!="dialogue_state") else ""
+        if (focus_skill and role!="dialogue_state") else (
+            f"（Bot.reply 会自动扫描并调用 {subdir}*.py 中定义的 observe(turns)/analyze(turns) 并入 memory['facts'] 以及调用 answer(turns, memory)，"
+            f"建议在 {subdir}{focus_skill}.py 中实现独立子模块以零冲突扩展共享状态与多轮回答）"
+            if (focus_skill and role=="dialogue_state") else ""
+        )
     )
     if use_mem:
         mem_step2=(
@@ -403,7 +421,8 @@ def choose_live_targets(outcome, checkpoints, role):
     checks=outcome.get("checks",{}) if isinstance(outcome,dict) else {}
     live=[]
     for item in checkpoints or ():
-        if item.get("role")!=role:
+        roles=item.get("roles") or ([item["role"]] if item.get("role") else [])
+        if role not in roles:
             continue
         unsolved=[
             chk for chk in item.get("checks",())
@@ -748,17 +767,24 @@ class Job:
 
 def _attach_memory_preview(workspace, targets):
     ws_bot=Path(workspace)/"bot"
-    if not targets or not (ws_bot/"memory.py").is_file():
+    ds_dir=ws_bot/"lanes"/"dialogue_state"
+    has_ds=ds_dir.is_dir() and any(not p.name.startswith("_") for p in ds_dir.glob("*.py"))
+    if not targets or (not (ws_bot/"memory.py").is_file() and not has_ds):
         return targets
     dialogues=[list(item.get("history",()))+[item.get("prompt","")] for item in targets]
     probe_code=(
         "import json, sys\n"
         "sys.path.insert(0, sys.argv[1])\n"
-        "from memory import observe\n"
+        "import bot as bot_mod\n"
+        "_obs_fn = getattr(bot_mod, 'observe_memory', None)\n"
         "out = []\n"
         "for turns in json.loads(sys.stdin.read()):\n"
         "    try:\n"
-        "        obs = observe(tuple(turns))\n"
+        "        if callable(_obs_fn):\n"
+        "            obs, _ = _obs_fn(tuple(turns))\n"
+        "        else:\n"
+        "            from memory import observe\n"
+        "            obs = observe(tuple(turns))\n"
         "    except Exception:\n"
         "        obs = None\n"
         "    if isinstance(obs, dict) and (obs.get('topic') or obs.get('facts')):\n"
@@ -805,7 +831,10 @@ def prepare_task(index, role, control, run, development, rows, bootstrap, previo
         message=bootstrap_order(parent,index,rows,self_check=self_check)
     else:
         targets=choose_cases(development.outcome,rows,index,role,role_note=role_note,paired_capability=True)
-        has_memory=(workspace/"bot/memory.py").is_file()
+        ds_dir=workspace/"bot/lanes/dialogue_state"
+        has_memory=(workspace/"bot/memory.py").is_file() or (
+            ds_dir.is_dir() and any(not p.name.startswith("_") for p in ds_dir.glob("*.py"))
+        )
         if has_memory and role!="dialogue_state":
             targets=_attach_memory_preview(workspace,targets)
         live_targets=choose_live_targets(development.outcome,checkpoints,role)
@@ -829,33 +858,33 @@ def integrate(job, task, control, run, history, development, rows, checkpoints, 
     record={"index":index,"role":role,"parent":parent,"assigned_parent":job.parent,"task":task}
     output=None
     commit_message=None
-    if task["result"]!="task_end":
-        record["decision"]="stopped_before_candidate"
-    else:
-        if salvage_candidate(workspace,job.parent,role,allowed,self_check=self_check):
-            record["salvaged"]=True
-        try:
-            candidate=inspect(workspace,job.parent,allowed)
-            record["submitted_candidate"]=candidate["commit"]
-            commit_message=git(workspace,"show","-s","--format=%B",candidate["commit"])
-            if parent!=job.parent:
-                staged=run/f"integrate-{index:02}"
-                clone_local(control,staged,parent)
-                git(staged,"fetch","--no-tags",str(workspace),candidate["commit"])
-                git(staged,"cherry-pick","--no-gpg-sign",candidate["commit"])
-                workspace=staged
-                candidate=inspect(workspace,parent,allowed)
-            paths=git_bytes(workspace,"diff","--name-only","--no-renames","-z",parent,candidate["commit"])
-            record.update(candidate=candidate["commit"],source=candidate["source"],changed=candidate["changed"],
-                          paths=paths.decode("utf-8").rstrip("\0").split("\0"))
-            decision,regressed,output=development.decide(candidate,rows,checkpoints,role=role)
-            if output is not None:
-                save(run/f"answers-{index:02}.json",output)
-                record.update(before_rank=rank(before),rank=rank(output))
-                record.update(before_development_rank=development_rank(before),development_rank=development_rank(output))
-                record["intercepted"]=interceptions(before,output)
-            record.update(decision=decision,regressed=regressed)
-        except (Rejected, subprocess.CalledProcessError, subprocess.TimeoutExpired, UnicodeError) as error:
+    if salvage_candidate(workspace,job.parent,role,allowed,self_check=self_check):
+        record["salvaged"]=True
+    try:
+        candidate=inspect(workspace,job.parent,allowed)
+        record["submitted_candidate"]=candidate["commit"]
+        commit_message=git(workspace,"show","-s","--format=%B",candidate["commit"])
+        if parent!=job.parent:
+            staged=run/f"integrate-{index:02}"
+            clone_local(control,staged,parent)
+            git(staged,"fetch","--no-tags",str(workspace),candidate["commit"])
+            git(staged,"cherry-pick","--no-gpg-sign",candidate["commit"])
+            workspace=staged
+            candidate=inspect(workspace,parent,allowed)
+        paths=git_bytes(workspace,"diff","--name-only","--no-renames","-z",parent,candidate["commit"])
+        record.update(candidate=candidate["commit"],source=candidate["source"],changed=candidate["changed"],
+                      paths=paths.decode("utf-8").rstrip("\0").split("\0"))
+        decision,regressed,output=development.decide(candidate,rows,checkpoints,role=role)
+        if output is not None:
+            save(run/f"answers-{index:02}.json",output)
+            record.update(before_rank=rank(before),rank=rank(output))
+            record.update(before_development_rank=development_rank(before),development_rank=development_rank(output))
+            record["intercepted"]=interceptions(before,output)
+        record.update(decision=decision,regressed=regressed)
+    except (Rejected, subprocess.CalledProcessError, subprocess.TimeoutExpired, UnicodeError) as error:
+        if task["result"]!="task_end":
+            record["decision"]="stopped_before_candidate"
+        else:
             record.update(decision="invalid", detail=str(error) if isinstance(error,Rejected) else type(error).__name__)
     record["role_note"]=summarize_role_note(record,commit_message,role,rows,output,workspace=job.workspace,
                                             target_ids=getattr(job,"target_ids",()))
