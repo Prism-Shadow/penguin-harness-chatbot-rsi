@@ -1021,9 +1021,10 @@ def run(root, emit=None, emit_public_history=None):
          "answers":["暂不作答"]*len(pub_rows_chk)},
         pub_rows_chk, 5, "answer_routing", paired_capability=True,
     )
-    assert len(ar_picks)==3 and all(item["label"].get("must") for item in ar_picks)
+    assert len(ar_picks)==4 and all(item["label"].get("must") for item in ar_picks)
     from rule_score import diagnose_human_quality
     assert "robotic_template_detected" in diagnose_human_quality({"skill":"writing","label":{"action":"ask"},"history":[]},"可以写，但还差两样")
+    assert "robotic_template_detected" in diagnose_human_quality({"skill":"social","label":{"action":"write"},"history":[]},"坐到座位确实得当心！别硬来。")
     assert "excessive_length_for_casual_chat" in diagnose_human_quality({"skill":"social","label":{"action":"write"},"history":[]},"好"*100)
     assert "abstain_on_followup_turn" in diagnose_human_quality({"skill":"social","label":{"action":"write"},"history":["你好","你好呀"]},"暂时无法作答。")
     assert "consecutive_repeat_detected" in diagnose_human_quality({"skill":"social","label":{"action":"write"},"history":["你好","在呢！"]},"在呢！")

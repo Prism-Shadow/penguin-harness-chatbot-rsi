@@ -95,7 +95,7 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
             "本席位于路由链最末位（回复组织与兜底席），请按四档置信度返回 (score, reply)："
             "① 多轮拟稿续接（0.8分）：仅当 len(history) == 3、首轮用户发言 history[0] 明确请求帮发/写通知、次轮助手 history[1] 为追问问句（含？/?）、且本轮 history[2] 补齐信息时，去掉首轮「帮我」前缀并加上「各位社员/大家注意：」等自然称呼合并成稿（严禁在 len(history) > 1 时追问「地点定在哪儿呀？」）；"
             "② 单轮委托捎话与拟稿（0.6~0.65分）：若用户已给出具体交代事项（如跟快递小哥说包裹放门口鞋柜），直接转为第二人称礼貌留言成稿，严禁机械反问「定在什么时候？」；仅对无具体事项的空泛通知请求简短追问缺项；"
-            "③ 日常寒暄/身份介绍/近况共情（如累了想躺会儿、换季温差大忘带外套）/生活建议（0.45~0.55分）：无论首轮或多轮后续轮次均控制在 1～2 句 60 字内，严禁客服套话或连续复读；"
+            "③ 日常寒暄/身份介绍/近况共情（如累了想躺会儿、换季温差大忘带外套、挤地铁坐到座/投进三分球喜悦、帮收快递/切菜/群提醒道谢、炖汤/煎蛋做饭分享、晒被子被风吹歪翻车、换乘/寒假道别）/生活建议（收纳整理、洗衣干衣、出行背负、备考排期）（0.45~0.55分）：必须先识别具体情绪或生活求助信号并给出贴合场景的新增回应词，严禁截取用户原句片段拼接「确实得当心…别硬来」万金油套话，也严禁拦截带去重/连接/排序/价格账目的业务句子；"
             "④ 多轮纠偏/陈述确认兜底（0.2分）：当用户在多轮中间纠偏或交代安排（如「48磅是队友那把，别弄混」「兰花厅是隔壁班的」）且非提问结论时，返回 0.2 分简短确认「好嘞，记清楚了，不会弄混的」；其他多轮业务提问一律返回 None 交由专席处理；"
         )
     elif role in {"reasoning","formatting","followup"} and is_single_batch:
@@ -104,10 +104,12 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
             "请按标点切分前文条件与末句，并在该单轮子模块入口守卫 if len(history) != 1: return None 以免误抢多轮题；"
             "命中本类规则时统一返回 1.0 分）；"
         )
-    elif role in {"reasoning","formatting","followup"} and is_multi_batch:
+    elif (role=="dialogue_state" or role in {"reasoning","formatting","followup"}) and is_multi_batch:
         role_guard=(
-            "本单目标均为多轮配对题（运行时 len(history) >= 2，前文对话在 history[:-1]、末轮提问在 history[-1]，"
+            "本单目标均为多轮配对题（运行时 len(history) >= 2，history 按 [用户0, 助手1, 用户2, 助手3, ..., 当前用户] 严格交替，"
+            "所有偶数下标 history[0::2] 或 memory.get('user_turns') 才是用户发言，奇数下标是助手回复，抽取数值、事项、改口与候选方案时必须只遍历用户轮 history[0::2] 以免把助手回复里的数字重复累加；"
             "请在该多轮子模块入口守卫 if len(history) < 2: return None 且校验末轮 history[-1] 为明确提问句，切勿将日常倾诉「换季」里的「换」误判为改口提问；"
+            "合并计算需区分累加与「退掉/减去/优惠/少算」扣减，若末轮带「按这个方案/那它/这款」等单选指代词且前文有多个备选方案则应返回 None 交给指代消解；"
             "命中本类规则时统一返回 1.0 分，严禁用 0.96/0.99 跨子模块抢分）；"
         )
     else:
@@ -284,10 +286,18 @@ def choose_cases(outcome, deck, attempt, role, limit=2, role_note=None, *, paire
                 if fresh_pids or not fresh_singles:
                     stale_pids=[pid for pid in pair_ids if pid in tried_pids]
                     fresh_rot=(fresh_pids[rot_idx%len(fresh_pids):]+fresh_pids[:rot_idx%len(fresh_pids)]) if fresh_pids else []
-                    if len(fresh_rot)>=4:
+                    if len(fresh_rot)>=6:
+                        fresh_rot=[pid for offset in range(3) for pid in fresh_rot[offset::3]]
+                    elif len(fresh_rot)>=4:
                         fresh_rot=[pid for offset in range(2) for pid in fresh_rot[offset::2]]
                     stale_rot=(stale_pids[rot_idx%len(stale_pids):]+stale_pids[:rot_idx%len(stale_pids)]) if stale_pids else []
-                    chosen_pids=(fresh_rot+stale_rot)[:2]
+                    recover_pids=[]
+                    if recover_skill and chosen_skill==recover_skill:
+                        recover_pids=[
+                            byid[cid].get("pair_id") for cid in last_note.get("target_ids",())
+                            if cid in byid and byid[cid].get("pair_id") in pair_ids
+                        ]
+                    chosen_pids=list(dict.fromkeys(recover_pids+fresh_rot+stale_rot))[:2]
                     paired_items=[]
                     for pid in chosen_pids:
                         pair_rows=sorted(
@@ -313,10 +323,22 @@ def choose_cases(outcome, deck, attempt, role, limit=2, role_note=None, *, paire
             fresh=[item for item in bucket if item["id"] not in tried_ids]
             tried=[item for item in bucket if item["id"] in tried_ids]
             fresh_rot=(fresh[rot_idx%len(fresh):]+fresh[:rot_idx%len(fresh)]) if fresh else []
-            if len(fresh_rot)>=6:
+            if len(fresh_rot)>=8:
+                fresh_rot=[item for offset in range(4) for item in fresh_rot[offset::4]]
+            elif len(fresh_rot)>=6:
                 fresh_rot=[item for offset in range(3) for item in fresh_rot[offset::3]]
             tried_rot=(tried[rot_idx%len(tried):]+tried[:rot_idx%len(tried)]) if tried else []
-            return (fresh_rot+tried_rot)[:3]
+            recover_items=[]
+            if recover_skill and chosen_skill==recover_skill:
+                rec_set=set(last_note.get("target_ids",()))
+                recover_items=[item for item in bucket if item["id"] in rec_set]
+            merged=[]
+            seen_single=set()
+            for item in recover_items+fresh_rot+tried_rot:
+                if item["id"] not in seen_single:
+                    seen_single.add(item["id"])
+                    merged.append(item)
+            return merged[:4]
         return []
     chosen, seen=[], set()
     for tier in (scored, judge_only):
