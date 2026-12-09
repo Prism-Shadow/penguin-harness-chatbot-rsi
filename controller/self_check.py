@@ -205,13 +205,40 @@ def main():
     pair_groups = {pid: grp for pid, grp in raw_pairs.items() if len(grp) >= 2}
     pairs_total = len(pair_groups)
     pairs_passed = sum(1 for grp in pair_groups.values() if all(t["pass"] for t in grp))
+    live_results = []
+    live_checks_passed = 0
+    live_checks_total = 0
+    for item in spec.get("live_targets", ()):
+        bot, history, replies = Bot(), [], []
+        for user in item.get("users", ()):
+            history.append(user)
+            reply = bot.reply(history.copy())
+            replies.append(reply)
+            history.append(reply)
+        for check in item.get("checks", ()):
+            live_checks_total += 1
+            key = f'{item["id"]}:{check["turn"]}'
+            reply = replies[check["turn"] - 1]
+            if not isinstance(reply, str) or len(reply) > 1500:
+                passed, reason = False, "empty_or_excessive"
+            else:
+                probe = {"prompt": item["users"][check["turn"] - 1], "skill": item["skill"], "label": check["label"]}
+                passed, reason = grade(probe, reply)
+            if passed:
+                live_checks_passed += 1
+            entry = {"id": key, "pass": passed, "reason": reason, "reply": str(reply)[:160]}
+            if not passed and isinstance(reply, str):
+                label = check.get("label") or {}
+                entry["missing_must"] = [group for group in label.get("must", ()) if not any(tok in reply for tok in group)]
+                entry["hit_incompatible"] = [tok for tok in label.get("incompatible", ()) if tok in reply]
+            live_results.append(entry)
     guards_total = len(spec.get("guards", ())) + len(passed_checks)
     targets_passed = sum(1 for item in targets if item["pass"])
     uncalled_helpers = _find_uncalled_helpers(role) if targets_passed < len(targets) else []
     target_gate_reason = None
     if role == "dialogue_state":
         ok = memory_ok and memory_active and not regressed
-    elif not targets:
+    elif not targets and not live_results:
         ok = memory_ok and not regressed
     elif pairs_total > 0:
         ok = memory_ok and not regressed and pairs_passed >= 1
@@ -221,14 +248,14 @@ def main():
                 "请用通用规则同时覆盖正反条件，切勿针对单题硬编码"
             )
     elif len(targets) >= 3:
-        ok = memory_ok and not regressed and targets_passed >= 2
-        if memory_ok and not regressed and targets_passed < 2:
+        ok = memory_ok and not regressed and (targets_passed >= 2 or live_checks_passed >= 2)
+        if memory_ok and not regressed and not (targets_passed >= 2 or live_checks_passed >= 2):
             target_gate_reason = (
-                f"FAILED: 单轮同能力多场景工单需至少跨 2 个场景通过目标题（当前 targets_passed={targets_passed}/{len(targets)}），"
+                f"FAILED: 单轮同能力多场景工单需至少跨 2 个场景通过目标题或连续对话检查点（当前 targets_passed={targets_passed}/{len(targets)}，live_checks_passed={live_checks_passed}/{live_checks_total}），"
                 "请提炼跨场景通用规则，切勿针对单题硬编码"
             )
     else:
-        ok = memory_ok and not regressed and targets_passed >= 1
+        ok = memory_ok and not regressed and (targets_passed >= 1 or live_checks_passed >= 1)
     if ok:
         next_step = "PASSED: 若本轮尚未提交，请立即执行 git add 与 git commit 完成候选交付（切勿继续空转耗尽 8 次请求上限）"
     elif target_gate_reason:
@@ -256,6 +283,10 @@ def main():
     }
     if uncalled_helpers:
         summary["uncalled_helpers"] = uncalled_helpers
+    if live_results:
+        summary["live_checks_passed"] = live_checks_passed
+        summary["live_checks_total"] = live_checks_total
+        summary["live_targets"] = live_results
     if guard_errors:
         summary["guard_errors"] = guard_errors[:4]
     if memory_error is not None:

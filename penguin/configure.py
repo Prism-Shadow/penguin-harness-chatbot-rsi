@@ -27,13 +27,18 @@ class Client:
 
     def call(self, method, path, body=None):
         payload = None if body is None else json.dumps(body, ensure_ascii=False).encode("utf-8")
-        request = Request(self.address + path, data=payload, method=method,
-                          headers={"Authorization": "Bearer " + self.token, "Content-Type": "application/json"})
-        try:
-            with self.http.open(request, timeout=12) as response:
-                return json.load(response)
-        except HTTPError as error:
-            raise SystemExit(f"PenguinHarness {method} {path} returned HTTP {error.code}") from None
+        attempts = 3 if method == "GET" else 1
+        for attempt in range(attempts):
+            request = Request(self.address + path, data=payload, method=method,
+                              headers={"Authorization": "Bearer " + self.token, "Content-Type": "application/json"})
+            try:
+                with self.http.open(request, timeout=25) as response:
+                    return json.load(response)
+            except HTTPError as error:
+                raise SystemExit(f"PenguinHarness {method} {path} returned HTTP {error.code}") from None
+            except TimeoutError:
+                if attempt + 1 >= attempts:
+                    raise
 
 
 def configure(client, spec, workspace, apply):

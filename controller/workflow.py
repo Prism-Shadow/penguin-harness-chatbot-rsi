@@ -17,7 +17,7 @@ from roster import CAPABILITY_PATHS, PROJECTS, SYSTEM_PROMPT
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "benchmark"))
 from metrics import judge_packet, score
-from rule_score import digest, grade, read
+from rule_score import digest, grade, public_label, read
 
 HEX = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
 PREFIXES = ("问题：", "发现：", "解决：", "效果：", "证据与指标：")
@@ -267,8 +267,10 @@ class Development:
         if failures:
             return "regression", failures, outcome
         after, before = development_rank(outcome), development_rank(self.outcome)
-        if all(a >= b for a, b in zip(after, before, strict=True)):
-            if after != before:
+        after_checks = sum(1 for c in outcome.get("checks", {}).values() if c.get("pass"))
+        before_checks = sum(1 for c in self.outcome.get("checks", {}).values() if c.get("pass"))
+        if all(a >= b for a, b in zip(after, before, strict=True)) and after_checks >= before_checks:
+            if after != before or after_checks > before_checks:
                 self.bundle = candidate
                 self.outcome = outcome
                 return "accepted", [], outcome
@@ -309,7 +311,7 @@ def read_deck(root, split, expected, *, robustness=False):
 def improved_scenario_families(rows, before, after):
     families = set()
     for row, a, b in zip(rows, before["rows"], after["rows"], strict=True):
-        if row.get("kind") == "probe" or row.get("metric") == "judge_only":
+        if row.get("kind") == "probe" or a.get("pass") is None or b.get("pass") is None:
             continue
         if not a["pass"] and b["pass"]:
             families.add(row.get("family_id") or row.get("pair_id") or row["id"])

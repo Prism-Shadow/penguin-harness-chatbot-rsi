@@ -15,6 +15,12 @@ DEFAULT_TASK_STALL_SECONDS = 300
 DEFAULT_TASK_HARD_SECONDS = 900
 
 
+def _count_requests(events):
+    raw = sum(e.get("type") == "request_begin" for e in events)
+    retries = sum(e.get("type") == "turn_retried" for e in events)
+    return max(0, raw - retries)
+
+
 class Dispatch:
     def __init__(self, server, token_file, project, ledger, task_stall_seconds, task_hard_seconds, requests):
         self.api=Client(server,token_file)
@@ -151,7 +157,7 @@ class Dispatch:
                 if len(events)>event_count:
                     event_count=len(events)
                     last_progress=now
-                request_count=max(request_count,sum(e.get("type")=="request_begin" for e in events))
+                request_count=max(request_count,_count_requests(events))
                 idle=self.state(route)["status"]=="idle"
                 if request_count>turns:
                     outcome="request_overrun"
@@ -179,7 +185,7 @@ class Dispatch:
                 outcome="abort_failed"
                 certainty=False
             try:
-                request_count=max(request_count,sum(e.get("type")=="request_begin" for e in self.events(route)))
+                request_count=max(request_count,_count_requests(self.events(route)))
             except (Exception,SystemExit) as error:
                 stop_error=stop_error or error
                 certainty=False

@@ -16,13 +16,13 @@
       },
       {
         "id": "answer_routing",
-        "name": "日常首答席",
+        "name": "回复组织与兜底席",
         "provider": "penguin-go",
         "model_id": "deepseek-flash",
         "max_turns": 8,
         "path": "bot/answer_routing.py",
         "skills": ["social", "life", "writing"],
-        "instructions": "实现 answer(history, memory)，最后兜接日常寒暄、情绪、生活建议和简单拟稿。回复要贴着用户说的内容。遇到事实、计算或缺参时留给对应能力。"
+        "instructions": "实现 answer(history, memory)，负责日常寒暄、近况共情、生活建议、消息拟稿及整机回复组织兜底。打招呼、身份提问和日常近况用一两句具体人话自然接住（勿写长篇说教或连串引号复读）；拟稿缺信息时简短追问缺项，下一轮用户补齐信息后结合前文接着把通知/消息写完；多轮确定性计算、修订、指代或约束题返回 None 交给专席。"
       },
       {
         "id": "followup",

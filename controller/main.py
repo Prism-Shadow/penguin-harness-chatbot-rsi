@@ -13,7 +13,7 @@ from roster import DEFAULT_PARALLEL, DEFAULT_REQUESTS, FAST_LANES, HEAVY_LANES, 
 from starter_bot import ORDER
 from workflow import (ROOT, CAPABILITY_PATHS, PREFIXES, Development, Rejected, clone_local, development_rank, digest,
                       evaluate_bundle, export, frozen_handoff, git, git_bytes, independent_evaluation, inspect,
-                      interceptions, lock, rank, read, regression, save)
+                      interceptions, lock, public_label, rank, read, regression, save)
 
 
 MAX_BOOTSTRAP_TASKS = 2
@@ -42,9 +42,10 @@ def setup_baseline(source, control):
 def bootstrap_order(parent, attempt, rows, self_check=True):
     example_id, focus=BOOTSTRAP_FOCUS[attempt-1]
     row=next((row for row in rows if row["id"]==example_id),None)
+    pub_lbl=public_label(row) if row is not None else None
     example="" if row is None else (
-        f'公开练习输入：{row["prompt"]}\n公开参考答：{row["label"]["reference"]}\n'
-        f'公开判分标签：{json.dumps(row["label"],ensure_ascii=False)}\n'
+        f'公开练习输入：{row["prompt"]}\n公开参考答：{pub_lbl["reference"]}\n'
+        f'公开判分标签：{json.dumps(pub_lbl,ensure_ascii=False)}\n'
     )
     check_cmd=("python3 -B .local/self_check.py 核验公开例题与保护点，并对换过数据的输入自测 Bot().reply([用户输入])"
                if self_check else "python3 -B 对换过数据的输入自测 Bot().reply([用户输入])")
@@ -68,7 +69,8 @@ def bootstrap_order(parent, attempt, rows, self_check=True):
             "整机开发评测由控制器负责。交候选哈希后结束本轮。")
 
 
-def work_order(parent, role, previous, current, guards=(), role_note=None, self_check=True, *, has_memory=False):
+def work_order(parent, role, previous, current, guards=(), role_note=None, self_check=True, *,
+               has_memory=False, live_targets=()):
     lane=LANES[role]
     feedback=[{key:row[key] for key in ("role","decision","rank","regressed","intercepted") if key in row}
               for row in previous]
@@ -86,8 +88,10 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
     mem_read="、bot/memory.py" if use_mem else ""
     mem_except="（共享记忆 bot/memory.py 除外）" if use_mem else ""
     role_guard=(
-        "本席负责的 social、life、writing 均为单轮对话（len(history) == 1），"
-        "遇到多轮对话历史（len(history) > 1）时必须直接返回 None，严禁拦截多轮澄清、指代、修订或改写题；"
+        "本席位于路由链最末位（回复组织与兜底席），既负责单轮日常对话（len(history) == 1 的 social、life、writing），"
+        "也负责多轮连续对话收尾（len(history) > 1，仅限两类场景：① 多轮在场问候/身份介绍/情绪共情如「你是谁？能帮我做什么？」「累死了想躺会儿」；"
+        "② 上一轮用户请求发通知/拟稿被追问后，本轮用户补齐时间地点事项直接成稿；其他多轮领域推理/指代/改口题一律返回 None 交由 followup 处理）；"
+        "请按「打招呼、分享近况、交代事项、提问题」四类真人对话自然简短回应（social 控制在 1～2 句 60 字内），严禁使用客服八股套话或机械复读原句；"
         if role=="answer_routing" else ""
     )
     focus_skill=next((item.get("skill") for item in current if isinstance(item,dict) and item.get("skill")),None)
@@ -125,6 +129,8 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
                     f"第三步（保底提交或限次修正）：用 python3 -B 检查换过数据的输入时，在同一条命令中用 && 串联 git add -- {lane['path']}（若使用了 {subdir} 则一并 git add）和 git commit 保底交付（若同轮内第二次提交必须使用 git commit --amend），"
                     "切勿在未提交状态下耗尽 8 次请求。\n")
     extra=""
+    if live_targets:
+        extra+=f"连续对话检查点目标：{json.dumps(live_targets,ensure_ascii=False)}\n"
     if self_check:
         extra+=f"公开保护题：{json.dumps(guards,ensure_ascii=False)}\n"
         if latest_note is not None:
@@ -162,9 +168,10 @@ def choose_cases(outcome, deck, attempt, role, limit=2, role_note=None, *, paire
             row=byid[verdict["id"]]
             skill=row["skill"]
             if skill in scored:
+                pub_lbl=public_label(row)
                 item={"id":row["id"],"prompt":row["prompt"],"skill":skill,
                       "history":row["history"],"reply":reply[:250],"reason":verdict["reason"],
-                      "reference":row["label"]["reference"],"label":row["label"]}
+                      "reference":pub_lbl["reference"],"label":pub_lbl}
                 if paired_capability or row.get("pair_id"):
                     item["pair_id"]=row.get("pair_id")
                 (judge_only if row.get("metric")=="judge_only" else scored)[skill].append(item)
@@ -192,14 +199,10 @@ def choose_cases(outcome, deck, attempt, role, limit=2, role_note=None, *, paire
         scored_sub={k:[] for k in subskills}
         judge_sub={k:[] for k in subskills}
         for sk in skills:
-            for item in scored[sk]:
+            for item in scored[sk]+judge_only[sk]:
                 key=_subskill(byid[item["id"]])
                 if key in scored_sub:
                     scored_sub[key].append(item)
-            for item in judge_only[sk]:
-                key=_subskill(byid[item["id"]])
-                if key in judge_sub:
-                    judge_sub[key].append(item)
         skill_attempts={k:0 for k in subskills}
         last_skill=None
         for note in notes:
@@ -260,6 +263,7 @@ def choose_cases(outcome, deck, attempt, role, limit=2, role_note=None, *, paire
                         )
                         for r in pair_rows:
                             v,ans=verdicts.get(r["id"],({"reason":None},""))
+                            pub_lbl=public_label(r)
                             paired_items.append({
                                 "id":r["id"],
                                 "pair_id":r.get("pair_id"),
@@ -268,8 +272,8 @@ def choose_cases(outcome, deck, attempt, role, limit=2, role_note=None, *, paire
                                 "history":r["history"],
                                 "reply":ans[:250],
                                 "reason":v.get("reason"),
-                                "reference":r["label"]["reference"],
-                                "label":r["label"],
+                                "reference":pub_lbl["reference"],
+                                "label":pub_lbl,
                             })
                     return paired_items
                 bucket=[item for item in bucket if not item.get("pair_id")]
@@ -325,10 +329,10 @@ def schedule_lanes(lanes, role_history, outcome, deck, *, first_pass=False):
             for role in lane_list:
                 if skill in LANES[role]["skills"]:
                     unsolved_total[role]+=1
+                    mode="pair" if row.get("pair_id") else "single"
+                    unsolved_skills[role].add(f"{mode}/{skill}")
                     if scored:
                         unsolved_scored[role]+=1
-                        mode="pair" if row.get("pair_id") else "single"
-                        unsolved_skills[role].add(f"{mode}/{skill}")
     if not any(unsolved_total.values()):
         return lane_list
     active=[role for role in lane_list if unsolved_total[role]>0]
@@ -357,7 +361,7 @@ def schedule_lanes(lanes, role_history, outcome, deck, *, first_pass=False):
     if len(deck)>=50:
         extra=[
             role for role in primary
-            if role!="dialogue_state" and len(unsolved_skills[role])>=2 and unsolved_scored[role]>=18
+            if role!="dialogue_state" and len(unsolved_skills[role])>=2 and unsolved_total[role]>=18
         ]
         return primary+extra
     return primary
@@ -395,7 +399,36 @@ def choose_guards(outcome, deck, role, limit=6):
     return (at_risk+other)[:limit]
 
 
-def write_self_check(workspace, role, targets, guards, outcome, deck, checkpoints):
+def choose_live_targets(outcome, checkpoints, role):
+    checks=outcome.get("checks",{}) if isinstance(outcome,dict) else {}
+    live=[]
+    for item in checkpoints or ():
+        if item.get("role")!=role:
+            continue
+        unsolved=[
+            chk for chk in item.get("checks",())
+            if checks.get(f'{item["id"]}:{chk["turn"]}',{}).get("pass") is not True
+        ]
+        if unsolved:
+            live.append({
+                "id":item["id"],
+                "skill":item["skill"],
+                "users":item["users"],
+                "checks":[
+                    {
+                        "turn":chk["turn"],
+                        "pass":checks.get(f'{item["id"]}:{chk["turn"]}',{}).get("pass",False),
+                        "reply":str(checks.get(f'{item["id"]}:{chk["turn"]}',{}).get("answer",""))[:200],
+                        "reason":checks.get(f'{item["id"]}:{chk["turn"]}',{}).get("reason"),
+                        "label":chk["label"],
+                    }
+                    for chk in item.get("checks",())
+                ],
+            })
+    return live
+
+
+def write_self_check(workspace, role, targets, guards, outcome, deck, checkpoints, live_targets=()):
     byid={r["id"]:r for r in deck}
     exclude=workspace/".git/info/exclude"
     exclude.parent.mkdir(parents=True,exist_ok=True)
@@ -406,6 +439,7 @@ def write_self_check(workspace, role, targets, guards, outcome, deck, checkpoint
     (local/"rule_score.py").write_bytes((ROOT/"benchmark/rule_score.py").read_bytes())
     (local/"self_check.py").write_bytes((ROOT/"controller/self_check.py").read_bytes())
     target_specs=[{**{k:byid[item["id"]][k] for k in ("id","prompt","skill","history","label")},
+                   "label":public_label(byid[item["id"]]),
                    "pair_id":byid[item["id"]].get("pair_id")}
                   for item in targets if item["id"] in byid]
     guard_specs=[]
@@ -415,16 +449,19 @@ def write_self_check(workspace, role, targets, guards, outcome, deck, checkpoint
         if cid in byid and cid not in seen_guards:
             seen_guards.add(cid)
             guard_specs.append({**{k:byid[cid][k] for k in ("id","prompt","skill","history","label")},
+                                "label":public_label(byid[cid]),
                                 "module":item.get("module")})
     for verdict in outcome.get("rows",()):
         cid=verdict.get("id")
         if verdict.get("pass") is True and cid in byid and cid not in seen_guards:
             seen_guards.add(cid)
             guard_specs.append({**{k:byid[cid][k] for k in ("id","prompt","skill","history","label")},
+                                "label":public_label(byid[cid]),
                                 "module":verdict.get("module")})
     passed_checks=[key for key, item in outcome.get("checks",{}).items() if item.get("pass") is True]
     save(local/"cases.json",{"role":role,"targets":target_specs,"guards":guard_specs,
-                             "checkpoints":list(checkpoints),"passed_checks":passed_checks})
+                             "checkpoints":list(checkpoints),"passed_checks":passed_checks,
+                             "live_targets":list(live_targets)})
 
 
 def _run_workspace_self_check(workspace, role):
@@ -446,7 +483,7 @@ def _run_workspace_self_check(workspace, role):
         return None
     if role=="dialogue_state":
         return data if data.get("memory_active") is True else None
-    return data if data.get("targets_passed",0)>0 else None
+    return data if (data.get("targets_passed",0)>0 or data.get("live_checks_passed",0)>0) else None
 
 
 def _has_valid_chinese_sections(message):
@@ -763,6 +800,7 @@ def prepare_task(index, role, control, run, development, rows, bootstrap, previo
     if bootstrap:
         example_id,_=BOOTSTRAP_FOCUS[index-1]
         targets=[{"id":example_id}] if any(r["id"]==example_id for r in rows) else []
+        live_targets=[]
         guards=choose_guards(development.outcome,rows,role) if self_check else []
         message=bootstrap_order(parent,index,rows,self_check=self_check)
     else:
@@ -770,11 +808,12 @@ def prepare_task(index, role, control, run, development, rows, bootstrap, previo
         has_memory=(workspace/"bot/memory.py").is_file()
         if has_memory and role!="dialogue_state":
             targets=_attach_memory_preview(workspace,targets)
+        live_targets=choose_live_targets(development.outcome,checkpoints,role)
         guards=choose_guards(development.outcome,rows,role) if self_check else []
         message=work_order(parent,role,previous,targets,guards=guards,role_note=role_note,
-                           self_check=self_check,has_memory=has_memory)
+                           self_check=self_check,has_memory=has_memory,live_targets=live_targets)
     if self_check:
-        write_self_check(workspace,role,targets,guards,development.outcome,rows,checkpoints)
+        write_self_check(workspace,role,targets,guards,development.outcome,rows,checkpoints,live_targets=live_targets)
         if not bootstrap and role_note:
             write_lane_board(run,workspace,role,role_note,self_check=self_check)
     return Job(index,role,workspace,parent,message,tuple(item["id"] for item in targets))
