@@ -349,7 +349,7 @@ def independent_evaluation(envelope, trusted_hash, expected, source, result, pol
         if (not regression(baseline, answer)
                 and pair >= base_pair
                 and single >= base_single
-                and (pair >= base_pair + minimum or len(improved_families) >= min_families)):
+                and (pair >= base_pair + minimum or (pair > base_pair and len(improved_families) >= min_families))):
             kept.append((-pair, -len(improved_families), -multi_item, -single, -keypoints,
                          candidate["changed"], index, candidate))
     final = min(kept, default=(0, 0, 0, 0, 0, 0, 0, b1))[-1]
