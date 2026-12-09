@@ -102,7 +102,7 @@ class Bot:
                         parsed = None
                     if parsed is not None:
                         score, text = parsed
-                        candidates.append((score, -index, -sub_idx, name, text))
+                        candidates.append((score, -index, -500 - sub_idx, name, text))
             if find_spec(name) is not None:
                 try:
                     parsed = _unpack(import_module(name).answer(turns, view))
@@ -114,7 +114,7 @@ class Bot:
                     candidates.append((score, -index, -999, name, text))
         ds_dir = base_dir / "lanes" / "dialogue_state"
         if ds_dir.is_dir():
-            ds_index = ORDER.index("followup") + 1 if "followup" in ORDER else len(ORDER)
+            ds_index = ORDER.index("followup") if "followup" in ORDER else len(ORDER)
             for sub_idx, sub_path in enumerate(sorted(ds_dir.glob("*.py")), start=1):
                 if sub_path.name.startswith("_"):
                     continue
@@ -128,7 +128,7 @@ class Bot:
                     parsed = None
                 if parsed is not None:
                     score, text = parsed
-                    candidates.append((score, -ds_index, -500 - sub_idx, "dialogue_state", text))
+                    candidates.append((score, -ds_index, -sub_idx, "dialogue_state", text))
         if candidates:
             score, _, _, name, text = max(candidates, key=lambda item: (item[0], item[1], item[2]))
             self.last_module = name
