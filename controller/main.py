@@ -95,14 +95,17 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
             "本席位于路由链最末位（回复组织与兜底席），请按四档置信度返回 (score, reply)："
             "① 多轮拟稿续接（0.8分）：仅当 len(history) == 3、首轮用户发言 history[0] 明确请求帮发/写通知、次轮助手 history[1] 为追问问句（含？/?）、且本轮 history[2] 补齐信息时，去掉首轮「帮我」前缀并加上「各位社员/大家注意：」等自然称呼合并成稿（严禁在 len(history) > 1 时追问「地点定在哪儿呀？」）；"
             "② 单轮委托捎话与拟稿（0.6~0.65分）：若用户已给出具体交代事项（如跟快递小哥说包裹放门口鞋柜），直接转为第二人称礼貌留言成稿，严禁机械反问「定在什么时候？」；仅对无具体事项的空泛通知请求简短追问缺项；"
-            "③ 日常寒暄/身份介绍/近况共情（如累了想躺会儿、换季温差大忘带外套、挤地铁坐到座/投进三分球喜悦、帮收快递/切菜/群提醒道谢、炖汤/煎蛋做饭分享、晒被子被风吹歪翻车、换乘/寒假道别）/生活建议（收纳整理、洗衣干衣、出行背负、备考排期）（0.45~0.55分）：必须先识别具体情绪或生活求助信号并给出贴合场景的新增回应词，严禁截取用户原句片段拼接「确实得当心…别硬来」万金油套话，也严禁拦截带去重/连接/排序/价格账目的业务句子；"
+            "③ 日常寒暄/身份介绍/近况共情（如累了想躺会儿、换季温差大忘带外套、挤地铁坐到座/投进三分球喜悦、帮收快递/切菜/群提醒道谢、炖汤/煎蛋做饭分享、晒被子被风吹歪翻车、换乘/寒假道别）/生活建议（收纳整理、洗衣干衣、出行背负、备考排期）（0.45~0.55分）：必须先识别具体情绪或生活求助信号并给出贴合场景的新增回应词，严禁截取用户原句片段拼接「确实得当心…别硬来」万金油套话，也严禁拦截带去重/连接/排序/价格账目的业务句子；若无问号的陈述句含记账/报备/列清单特征（如「记一下/备忘/花了X元/备选有/要办X件事」），优先返回 0.35 分简短确认（如「好嘞，这几笔我都记下了，有变动随时说」），严禁被句中的「打车/地铁/加班」等局部词误勾进通勤寒暄模板；"
             "④ 多轮纠偏/陈述确认兜底（0.2分）：当用户在多轮中间纠偏或交代安排（如「48磅是队友那把，别弄混」「兰花厅是隔壁班的」）且非提问结论时，返回 0.2 分简短确认「好嘞，记清楚了，不会弄混的」；其他多轮业务提问一律返回 None 交由专席处理；"
         )
     elif role in {"reasoning","formatting","followup"} and is_single_batch:
         clarify_guard=(
             "单轮缺项追问（single_clarify）仅当句子含明确委托代办词（如「帮我/替我/麻烦/请你/通知/转告/预约/去借/去还/去买/去印」）且缺必要槽位时才触发，"
             "严禁拦截含多笔费用（「花了X元」）或偏好限制（「不超过X元/备选」）的陈述句；"
-            if role=="followup" else ""
+            if role=="followup" else (
+                "单轮数学题（math）遇到「打X折/八折/半价」必须先按原价乘以折扣率再加减尾数，严禁忽略折扣词直接把原价和减免额相加；"
+                if role=="reasoning" else ""
+            )
         )
         role_guard=(
             "本单目标均为单轮题（运行时 len(history) == 1，背景材料与末句均在 history[0] 同一段话内，"
@@ -120,7 +123,7 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
             "本单目标均为多轮配对题（运行时 len(history) >= 2，history 按 [用户0, 助手1, 用户2, 助手3, ..., 当前用户] 严格交替，"
             "所有偶数下标 history[0::2] 或 memory.get('user_turns') 才是用户发言，奇数下标是助手回复，抽取数值、事项、改口与候选方案时必须只遍历用户轮 history[0::2] 以免把助手回复里的数字重复累加；"
             "请在该多轮子模块入口守卫 if len(history) < 2: return None 且校验末轮 history[-1] 为明确提问句，切勿将日常倾诉「换季」里的「换」误判为改口提问；"
-            "合并计算需区分累加与「退掉/减去/优惠/少算」扣减，若末轮带「按这个方案/那它/这款」等单选指代词且前文有多个备选方案则应返回 None 交给指代消解；"
+            "合并计算（combine）需区分累加与「退掉/减去/优惠/少算」扣减，遇到后轮「不对，XX其实是B元」或「刚才那件退了/换成B元的」时必须用新金额覆盖同名事项或前一项旧金额（严禁把被否定/退换的旧金额与新金额重复相加），且仅当对话明确含「平摊/均摊/分摊/AA/发起人」时才输出转给发起人/分摊话术，普通个人记账合计统一用「合起来一共是X元」（严禁无脑套用「转给发起人」）；若末轮带「按这个方案/那它/这款」等单选指代词且前文有多个备选方案则应返回 None 交给指代消解；"
             f"{multi_guard}"
             "命中本类规则时统一返回 1.0 分，严禁用 0.96/0.99 跨子模块抢分）；"
         )
@@ -752,6 +755,19 @@ def summarize_role_note(record, commit_message, role, rows, output, workspace=No
     note={"round":record["index"],"role":role,"decision":record["decision"],
           "tried":tried,"cases":cases,"intercepted":record.get("intercepted",[])[:2],
           "uncommitted":uncommitted,"target_ids":list(target_ids)}
+    if workspace is not None:
+        ws_note_file=Path(workspace)/".local"/"lane-notes"/f"{role}.md"
+        if ws_note_file.is_file():
+            try:
+                raw_ws_note=ws_note_file.read_text(encoding="utf-8",errors="replace").strip()
+                custom_lines=[
+                    ln.strip() for ln in raw_ws_note.splitlines()
+                    if ln.strip() and not ln.startswith(("# 席位黑板","- 目标模块","- 负责技能","- 累计尝试","## 第 ","- 尝试摘要","- 未提交残留","- 上次未提交","- 题目 ","- 跨席抢答","```"))
+                ]
+                if custom_lines:
+                    note["agent_reflection"]="; ".join(custom_lines[-2:])[:200]
+            except OSError:
+                pass
     if uncommitted_draft:
         note["uncommitted_draft"]=uncommitted_draft
         note["uncommitted_draft_file"]=uncommitted_draft_file or Path(LANES[role]["path"]).name
@@ -870,6 +886,31 @@ def write_results_tsv(run, workspace, records, b0_outcome, b0_commit=""):
     return tsv_text
 
 
+def _lane_failure_breakdown(outcome, rows, role):
+    if not isinstance(outcome,dict) or not rows or role not in LANES:
+        return ""
+    byid={r["id"]:r for r in rows}
+    skills=set(LANES[role]["skills"])
+    counts={"abstain":0,"fact_error":0,"detail_missing":0,"action_mismatch":0}
+    for v, ans in zip(outcome.get("rows",()), outcome.get("answers",())):
+        if v.get("pass") is True:
+            continue
+        row=byid.get(v.get("id"))
+        if not row or row.get("skill") not in skills:
+            continue
+        reason=v.get("reason") or ""
+        if "暂时无法作答" in str(ans) or "无法作答" in str(ans):
+            counts["abstain"]+=1
+        elif reason in {"conflicting_claim","wrong_format_or_value","guesses_before_clarifying"}:
+            counts["fact_error"]+=1
+        elif reason in {"should_answer_directly","expected_targeted_question"}:
+            counts["action_mismatch"]+=1
+        else:
+            counts["detail_missing"]+=1
+    parts=[f"{k}={v}" for k,v in counts.items() if v>0]
+    return ", ".join(parts) if parts else "all_passed"
+
+
 def format_plan_md(outcome, rows, role_history, current_role=None):
     stats=outcome.get("stats",{}) if isinstance(outcome,dict) else {}
     tp=stats.get("total_passed",{"passed":0,"total":len(rows)})
@@ -909,9 +950,10 @@ def format_plan_md(outcome, rows, role_history, current_role=None):
         last_note=notes[-1] if notes else None
         last_summary=(f"第{last_note.get('round')}轮 `{last_note.get('decision')}`: {str(last_note.get('tried',''))[:90]}"
                       if isinstance(last_note,dict) else "尚无尝试")
+        fail_diag=_lane_failure_breakdown(outcome,rows,lane_id)
         lines.append(f"- **{lane_spec['name']} (`{lane_id}`)**{marker}: 采纳 `{kept}/{len(notes)}` 轮 | "
                      + (" · ".join(skill_parts) if skill_parts else "共享记忆支撑")
-                     + f" | 最近状态: {last_summary}")
+                     + f" | 未过诊断: `{fail_diag}` | 最近状态: {last_summary}")
     return "\n".join(lines)+"\n"
 
 
@@ -967,23 +1009,28 @@ def sync_agent_memory(token_file, project, run, role, notes, outcome, rows, *, r
         last_rnd=last_note.get("round","?")
         last_tried=str(last_note.get("tried",""))[:120]
         score_hook=", ".join(skill_summary) if skill_summary else "memory support"
+        fail_diag=_lane_failure_breakdown(outcome,rows,role)
         index_text=(
             f"- [Autoresearch RSI State](rsi-state.md) — {lane['name']} kept {len(kept_notes)}/{len(items)} rounds "
-            f"({score_hook}); last R{last_rnd}={last_dec}\n"
+            f"({score_hook}; {fail_diag}); last R{last_rnd}={last_dec}\n"
         )
         body_lines=[
             "---",
             "name: rsi-state",
-            f"description: Current run RSI progress, active sub-plugins, and regression guardrails for {role}",
+            f"description: Current run RSI progress, failure mode diagnostics, and regression guardrails for {role}",
             f"updated_at: {today}",
             "---",
             "",
             f"# {lane['name']} (`{role}`) — 本场实验 RSI 自进化记忆",
             f"- 当前子能力得分: `{score_hook}` | 已采纳轮数: `{len(kept_notes)}/{len(items)}`",
+            f"- 当前未过题死因诊断 (`failure_modes`): `{fail_diag}`（`abstain`=漏召回拒答，`fact_error`=算错/串台，`detail_missing`=漏关键要素，`action_mismatch`=直答/反问错位）",
             f"- 最近一轮 (R{last_rnd}) 决定: `{last_dec}` — {last_tried}",
-            "- **Why:** Preserve passing rules and avoid repeating rejected patterns or uncommitted timeouts.",
+            "- **Why:** Preserve passing rules, eliminate scene-hijack phrases (e.g. never hardcode `转给发起人` on general totals), and avoid repeating rejected patterns or uncommitted timeouts.",
             f"- **How to apply:** Read `.local/PLAN.md` and `.local/lane-notes/{role}.md`; keep existing passing branches intact and chain `self_check.py && git commit`.",
         ]
+        reflections=[n.get("agent_reflection") for n in items if isinstance(n,dict) and n.get("agent_reflection")]
+        if reflections:
+            body_lines.append(f"- **本席自省笔记回流 (`agent_reflection`):** {reflections[-1]}")
         if last_note.get("uncommitted_draft_file"):
             df=last_note["uncommitted_draft_file"]
             body_lines.append(f"- **待恢复草稿提醒:** 上一轮遗留未提交草稿 `.local/drafts/{df}`，本轮可直接复用修补并立即提交。")

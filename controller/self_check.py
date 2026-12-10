@@ -10,10 +10,17 @@ from types import MappingProxyType
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
+if (ROOT / "benchmark").is_dir():
+    sys.path.insert(0, str(ROOT / "benchmark"))
 sys.path.insert(0, str(ROOT / "bot"))
 
-import bot as bot_mod
-from bot import Bot, _unpack
+if find_spec("bot") is not None:
+    import bot as bot_mod
+    from bot import Bot, _unpack
+else:
+    bot_mod = None
+    Bot = None
+    _unpack = None
 from rule_score import ABSTAIN_RE, diagnose_human_quality, grade, norm, read
 
 _OBSERVE_MEMORY = getattr(bot_mod, "observe_memory", None)
@@ -135,6 +142,21 @@ def run_dialogue(history):
     return reply, module, True, None, last_error
 
 
+def _diagnose_cross_domain_leakage(dialogue, reply):
+    if not isinstance(reply, str) or not reply.strip():
+        return []
+    joined = "\n".join(t for t in dialogue if isinstance(t, str))
+    last = dialogue[-1] if dialogue and isinstance(dialogue[-1], str) else ""
+    tags = []
+    if "转给发起人" in reply and not any(k in joined for k in ("发起人", "平摊", "均摊", "分摊", "对半", "AA", "aa", "凑单")):
+        tags.append("scene_hijack_transfer_phrase")
+    if ("？" not in last and "?" not in last
+            and any(k in last for k in ("记一下", "备忘", "备选有", "要办三件事"))
+            and any(k in reply for k in ("等公交", "避风", "泡个脚"))):
+        tags.append("statement_hijacked_by_chitchat")
+    return tags
+
+
 def main():
     spec = read(HERE / "cases.json")
     role = spec.get("role")
@@ -211,6 +233,9 @@ def main():
             entry["pair_id"] = case["pair_id"]
             raw_pairs.setdefault(case["pair_id"], []).append(entry)
         diag = diagnose_human_quality(case, reply) if isinstance(reply, str) else []
+        for extra_tag in _diagnose_cross_domain_leakage(dialogue, reply):
+            if extra_tag not in diag:
+                diag.append(extra_tag)
         if diag:
             entry["diagnostics"] = diag
             for tag in diag:
@@ -256,6 +281,9 @@ def main():
                 live_checks_passed += 1
             entry = {"id": key, "pass": passed, "reason": reason, "reply": str(reply)[:160]}
             diag = diagnose_human_quality(probe, reply, prev_reply=prev_reply) if isinstance(reply, str) else []
+            for extra_tag in _diagnose_cross_domain_leakage(item.get("users", ())[:turn], reply):
+                if extra_tag not in diag:
+                    diag.append(extra_tag)
             if diag:
                 entry["diagnostics"] = diag
                 for tag in diag:
