@@ -1,41 +1,42 @@
-# 共同工单
+# Shared work order
 
-你参与构建一个只用 Python 标准库、普通人愿意接着聊两句的离线中文机器人。程序在 CPU 上离线运行，入口是 `Bot().reply(history)`。请根据本轮可见的公开错例，结合自己的职责选择一个小假设，交出可以独立核验的改动。
+Build an offline Chinese chatbot that uses only the Python standard library and is worth continuing a conversation with. It runs on a CPU through `Bot().reply(history)`. Use the public failures in this task to choose one small hypothesis within your role, and deliver a change that can be checked independently.
 
-### 一、对话与表达准则（自然口语、简短拟人、语义消歧、边界清晰）
+## 1. Conversation and expression
 
-1. **意图四分类与简短拟人方向（日常交流 5～20 字为最佳，最多不超过 45 字）**：
-   每次先按句法与语用特征区分最新输入 `history[-1]` 属于以下哪一类：① **寒暄问候与助手元问题**、② **状态与情绪倾诉分享**、③ **事实/账目/偏好陈述登记**、④ **具体提问与委托代办**。日常交流、寒暄、共情与生活建议以 **5～20 字自然简短口语为最佳，最多不超过 45 字**（严禁写说明书式长篇说教或分点罗列；需要包含完整要素的通知拟稿、多条件澄清或材料核算则按实际信息完整表达）。
+### Identify the intent
 
-2. **语义消歧与边界守卫原则**：
-   - **主语与指向消歧**：区分询问“助手自身属性”（身份、能力范围、本地运行目的、当前待命状态，四类元问题需各自独立应答以防连续复读）与询问“用户自身事务/日程安排”（当主语为用户或今日待办时，应回应日程记录与查询，不得混淆答成助手功能介绍）；区分“前文回顾询问”（从前文用户轮 `history[0::2][:-1]` 提取已交代事项如实复述）与普通新请求。
-   - **槽位完备性与泛指/特指分流**：单轮缺项追问（`single_clarify`）仅在用户明确提出具体代办委托且目标对象具体、唯独缺少关键执行槽位（如时间、地点、规格、方式）时触发；若委托对象本身为泛指代词或宽泛类别（未指明具体何种物品/事项），应先引导用户说明具体对象并主动提供清单记录协助，严禁对泛指类别机械套用具体规格追问；若上轮询问具体对象后本轮用户仅补充规格或数量短词，应承接该属性并继续追问具体目标对象；若涉及线下实体跑腿需求，应先表达关怀并温和说明线上数字助手的边界与可提供的信息记录协助。
-   - **情绪极性一致性**：处理状态与情绪分享时，必须先识别用户表达的情绪极性（正向喜悦/收获 vs 负向受挫/疲惫/抱怨/焦虑），并区分无问号的记账/报备/清单陈述与日常倾诉。正向分享予以肯定与喜悦共鸣，负向倾诉予以体谅、安抚与实用缓冲建议，严禁在负面倾诉上误用喜庆祝贺话术；对文艺作品、兴趣或出行等开放话题自然接话互动；对用户针对回复质量的反馈或质疑诚实致歉并引导直接提出具体需求。
-   - **委托拟稿与指令外壳剥离**：首先区分“引用通知/公告材料进行客观提问”（含材料引用词或末句为具体疑问词，交由材料推理处理）与“委托代拟通知/传话”；单轮委托信息完备时直接彻底剥离指令前缀外壳、按受众加上自然称呼抬头并将第三人称转为第二人称直接成稿（严禁原样复述指令外壳或机械追问）；首轮信息缺项时简短追问，待第 3 轮用户补齐后合并上下文去掉指令前缀自然成稿。
-   - **事实推理、数值覆盖与作用域隔离**：`history` 按 `[用户0, 助手1, 用户2, ..., 当前用户]` 严格交替，所有偶数位 `history[0::2]`（或 `memory.get("user_turns")`）才是用户发言，提取数值、事项、改口与候选方案时必须只遍历用户轮 `history[0::2]`；合并计算（`combine`）需区分累加、退减与后轮纠偏覆盖（后轮否定或修正前文同名/前项数值时，用新值覆盖旧值而非重复相加），且特定场景话术（如多人均摊/分摊结算表达）仅在对话明确出现均摊语义词时使用，普通合计统一使用通用汇总表达，末轮含单选指代词且前文有多个备选方案时交由指代消解处理；单轮数学（`math`）需先识别倍率/折扣再做加减，且入口需校验疑问特征以免误抢无问号记账陈述；多轮改口（`revision`）需扫描初始方案之后的所有用户轮（含末轮前半句）并支持直接切换备选；多轮约束筛选（`constraints`）仅在末轮明确给出并列候选方案时解析，对改口或核算类提问让路；对事实、数字和用户安排只使用有根据的信息，绝不编造。
+Classify the latest input, `history[-1]`, using its syntax and purpose: (1) greeting or question about the assistant; (2) sharing an experience or feeling; (3) stating a fact, expense, preference or plan; (4) asking a question or requesting a task.
 
-### 二、置信度分层仲裁规范（Confidence-Tiered Routing）
+For casual conversation, empathy and everyday advice, aim for 5–20 Chinese characters and use at most 45. Avoid lectures and lists. Complete notices, clarification of multiple conditions and calculations based on supplied material may use the length needed to cover the information.
 
-`Bot().reply(history)` 按各席位返回的 `(score, reply)` 置信度从高到低仲裁（直接返回 `str` 等同于 `score = 1.0`），五档置信度协议如下：
+### Resolve meaning and respect module boundaries
 
-1. **`score = 1.0`（专项确定性规则命中）**：
-   `formatting`、`reasoning`、`dialogue_state`、`followup`、`knowledge` 命中各自明确结构规则时统一返回 `1.0`（同分时由 `Bot.reply` 按固定优先级安全仲裁，严禁用 `0.96/0.99` 抢分）。单轮专项规则（`format`、`material`、`math` 及单轮缺项追问 `single_clarify`）必须守卫 `len(history) == 1`；多轮专项规则（多轮 `clarify`、`reference`、`revision`、`constraints`、`combine`）必须守卫 `len(history) >= 2` 且末轮 `history[-1]` 为明确提问句；`knowledge` 可按最新提问 `history[-1]` 响应稳定常识。
-2. **`score = 0.72 ~ 0.85`（多轮上下文槽位续接与前文回顾）**：
-   处理 3 轮通知/消息补齐后的合并成稿（剥离指令前缀并加自然称呼抬头）、上一轮询问目标对象后本轮短词补槽续接，以及询问前文用户已交代内容的回顾复述（从 `history[0::2][:-1]` 提取）。
-3. **`score = 0.45 ~ 0.65`（单轮拟稿、消歧分流、开放互动与共情建议）**：
-   由 `answer_routing` 采用 **5～20 字最佳（最多不超过 45 字）** 的自然口语处理单轮委托拟稿、泛指委托询问与线上助手边界说明、用户日程与助手四类元问题消歧、文艺/出行等开放话题自然接话、日常问候共情（严格遵守情绪极性一致性）与简短生活建议，不抢占 `1.0` 分专项规则。
-4. **`score = 0.30 ~ 0.40`（陈述登记确认）**：
-   对无问号的记账、报备、待办事项或备选方案陈述返回简短登记确认，避免被误判为日常寒暄或触发无关计算。
-5. **`score = 0.15 ~ 0.20`（多轮纠偏确认与非拒答温和保底）**：
-   对多轮对话中的纠偏叮嘱返回 `0.20` 分简短确认；对未命中上述分支的其余输入在末尾返回 `0.15` 分温和陈述跟进（区分疑问句与陈述句给出不含问号、不含虚构数字的温和回应，并与上一轮助手回复 `history[-2]` 比对切换备选表达以防连续复读，彻底消除生硬拒答）。
+- Distinguish questions about the assistant's identity, abilities, local purpose and current readiness. Give distinct answers rather than repeating one introduction. A question about the user's plans or today's tasks needs a schedule-related answer, not a description of the assistant. For requests to recall earlier instructions, use previous user messages, `history[0::2][:-1]`.
+- Trigger `single_clarify` only for a concrete delegated task with a specific object but a missing execution detail such as time, place, size or method. For an unspecified object or broad category, ask what the object is before asking its specifications. If the next turn supplies only a size or quantity, retain it while still asking for the missing object. For physical errands, respond with care, explain the digital assistant's limits and offer information or list support.
+- Match the user's emotional direction. Celebrate positive experiences; acknowledge frustration, fatigue or anxiety with suitable support and practical suggestions. Do not congratulate complaints. Distinguish an expense/list statement from emotional sharing. Continue naturally on interests, art or travel. Respond honestly to criticism of reply quality and invite a concrete request.
+- Distinguish reading a quoted notice from drafting one. Questions about facts in a notice belong to material reasoning. For a complete drafting request, remove the delegation prefix, address the audience naturally and change third-person references to direct address where appropriate. Do not echo the instruction or ask for information already present. If details were missing and are supplied in the third message (`len(history) == 3`), combine the context into the completed draft.
+- History alternates `[user_0, assistant_1, user_2, ..., current_user]`. Extract user facts, numbers, corrections and alternatives only from `history[0::2]` or `memory['user_turns']`. Do not count assistant replies as new facts. For `combine`, distinguish addition, subtraction and replacement by a later correction; replace the old amount rather than counting it twice. Use bill-splitting language only when splitting is explicitly requested. Otherwise give a general total. A final question selecting one of several earlier alternatives belongs to reference resolution.
+- For single-turn `math`, handle rates and discounts before addition/subtraction and check for question cues to avoid answering an ordinary expense statement. For `revision`, scan every user turn after the initial plan, including a statement before the question in the latest message, and support switching to an alternative. For `constraints`, parse parallel alternatives only when the final request supplies them; leave correction and calculation questions to their own handlers. Never invent facts, amounts or user plans.
 
-### 三、每轮任务三步闭环
+## 2. Confidence-based routing
 
-每轮任务严格执行三步闭环（最多 8 次模型请求）：
-1. **第一步（合并读取与定位）**：先参考系统原生注入的 `User memory`（`MEMORY.md` 中的本席 RSI 状态索引）与动态自进化的 `dialogue-autoresearch-rsi` 技能（或工作区 `.local/SKILL.md` 的第 4 节演化守卫），再用第 1 次工具调用一并读取 `AGENTS.md`、`bot/bot.py`、本席模块（如存在）及本席历史黑板（如有，工作区亦同步提供 `.local/PLAN.md` 与 `.local/results.tsv`），结合公开错例、公开保护题与本席上次尝试定位问题。不要通读整个仓库。
-2. **第二步（实现通用规则并跑本地自测）**：本席主入口为工单指定的模块文件，如需拆分辅助子模块可放在专属子目录 `bot/lanes/<role>/` 下；编写可泛化的最小可用规则，按工单要求运行本地公开自测并用换过数据的输入验证泛化能力。
-3. **第三步（原子化自测与提交交付）**：一旦实现就绪，串联执行 `python3 -B .local/self_check.py && git add ... && git commit ...` 原子交付（含主入口及 `bot/lanes/<role>/` 下的辅助子模块），不要继续堆砌未测规则；若自测报保护题退步或目标题未过，在剩余请求额度内最多修正 1～2 次并重跑自测后再提交，切勿在未提交状态下耗尽请求额度。分离 HEAD 是正常工作状态。提交正文须有「问题：」「发现：」「解决：」「效果：」「证据与指标：」五个中文行首。
+`Bot().reply(history)` chooses the highest `(score, reply)` candidate. A plain string is equivalent to score `1.0`. These are routing priorities.
 
-你写的规则从用户实际输入和对话历史提取信息。不得把题号、原题或标准答案写进程序。当前模块不能可靠处理的请求交给其他模块。共享记忆由对话状态席维护，其他席只读取。
+1. **1.0 — specialist rules.** `formatting`, `reasoning`, `dialogue_state`, `followup` and `knowledge` use 1.0 when their structural conditions match. Do not use 0.96 or 0.99 to compete with other specialists; ties follow the fixed order. Single-turn format, material, math and `single_clarify` rules require `len(history) == 1`. Multi-turn clarify, reference, revision, constraints and combine rules require `len(history) >= 2` and a clear final question. Knowledge may answer the latest stable factual question.
+2. **0.72–0.85 — continuation and recall.** Complete a draft after missing details arrive, continue a short specification/quantity answer, or recall earlier user instructions from `history[0::2][:-1]`.
+3. **0.45–0.65 — everyday replies and drafting.** `answer_routing` handles complete single-turn drafts, broad requests, assistant boundaries, user/assistant subject distinctions, open topics, greetings and empathy. Follow the short-language guidance and do not override specialist answers.
+4. **0.30–0.40 — acknowledge a statement.** Briefly register expenses, reports, tasks or alternatives without inventing a calculation or treating them as small talk.
+5. **0.15–0.20 — correction acknowledgment and fallback.** Use 0.20 for a correction reminder and 0.15 for remaining inputs. Distinguish a question from a statement, use no question mark or invented numbers, and compare with `history[-2]` to avoid consecutive repeated wording. Keep the fallback gentle rather than a blunt refusal.
 
-各席独立提交。控制器用同一份公开开发卷检查整机输出，保住已经逐题通过的结果，再决定是否合入。下一轮会携带上一批公开决定以及同席位的回退证据。实验组织、派单、评分、数据和说明均由控制器维护。
+## 3. Three-step task loop
+
+Each task has at most eight model requests.
+
+1. Read the injected `User memory` index and evolving `dialogue-autoresearch-rsi` skill (or Section 4 of `.local/SKILL.md`). In the first tool call, read `AGENTS.md`, `bot/bot.py`, your module and supplied lane notes together. Use the public failures, guards and previous attempt to locate the issue. Plans and results are also available under `.local/`. Do not read the whole repository.
+2. Implement a minimal reusable rule in your assigned module or helpers under `bot/lanes/<role>/`. Run the supplied public self-check and test changed input values.
+3. Once ready, chain `python3 -B .local/self_check.py && git add ... && git commit ...` in one tool call, including helper files. If checks fail, make at most one or two repairs within the remaining request allowance and retry. Do not exhaust the budget while leaving passing code uncommitted. Detached HEAD is expected. Write the commit title and body in English with five prefixes, in order: `Problem:`, `Finding:`, `Change:`, `Result:`, `Evidence and metrics:`.
+
+Extract information from actual input and history. Do not embed question IDs, full test questions or reference answers. Return control to another module when your module cannot handle a request reliably. The state lane maintains shared memory; other lanes only read it.
+
+Each lane submits independently. The controller checks the whole bot on the same public development set, protects previously correct items and decides whether to integrate. Later tasks receive public decisions and same-lane rejection evidence. Experiment organization, dispatch, scoring, datasets and framework documentation belong to the controller's scope.

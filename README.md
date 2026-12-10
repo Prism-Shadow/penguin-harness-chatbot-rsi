@@ -1,20 +1,119 @@
-# 从零迭代的中文 Python 对话机器人
+# Building an offline Chinese chatbot with coding agents
 
-PenguinHarness 调度 DeepSeek-flash，从只会给兜底答复的 B0 起步，先交付 B1，再按能力分席自动改进。运行中的机器人只用 Python 标准库。控制器用公开开发卷裁决每次改动，优化结束后才由独立账号检验新题。
+This project asks a simple question: **can AI coding agents build a useful chatbot, then improve it through repeated tests, without putting a language model inside the chatbot?**
 
-## 从哪一步开始
+PenguinHarness runs DeepSeek coding agents. They write Python code, test it on Chinese conversations and submit changes. A separate controller checks each change and keeps it only if it meets the experiment's rules. The finished chatbot runs on a CPU, uses the Python standard library and approved local knowledge, and answers without calling a large language model (LLM) or an online service.
 
-1. **复刻调度链路。** 在 Linux 或 WSL 安装 Python 3.10+、Git 和 Bubblewrap，可先运行 `python3 -B controller/setup_repro_env.py` 一键核验本地环境与公开题卷 SHA-256。再运行 `python3 -B controller/preflight_chain.py --out /tmp/rsi-preflight.json`，无模型调用即可完整核验候选交接、三步闭环工单、全量已过保护题提交前公开自测（含 `missing_must`、`module_error`、`uncalled_helpers`、`memory_active` 四维诊断）、轮末自动自测挽救（`salvage_candidate`）、单模块运行时异常隔离、对话状态席零退步破冰合入、跨轮席位黑板 `.local/lane-notes/<role>.md` 与完整未提交草稿 `.local/drafts/<module>.py`、专属子目录 `bot/lanes/<role>/`、可选置信度仲裁、跨席抢答记录、并行合入、静态汇总报告及独立开卷门槛。
-2. **从零派出自己的 Agent。** 按[公开复刻指南](docs/公开复刻指南.md)启动 PenguinHarness、登记开发席、复验权限，运行公开开发模式（可通过 `--passes` 与 `--requests` 配置多圈长程巡检）或 `compare_dispatch.py` 对照实验（支持 `--mode parallel` 并发对照与 `--mode self-check` 提交前公开自测对照）。公开卷和评分器随仓库交付，足以复刻 B0、B1 和开发迭代过程。
-3. **核对一轮与生成静态汇总报告。** 从运行目录的 `public-git` 看 Agent 的原交提交、控制器复测版本、分数及采纳决定，或运行 `python3 -B controller/report_run.py --run-dir <运行目录>`（及 `--compare-dir <对照目录>`）一键导出逐轮得分演化表（Trajectory）与各席位采纳/回退漏斗表（Lane Funnel）。正式测试题由独立评测方封存，公开开发结果只能说明程序在开发题上的表现。
+The language model is the **programmer**, not the chatbot's answer engine. Here, *recursive self-improvement* (RSI) means repeated code changes guided by test results and notes from earlier attempts. It does not mean training model weights.
 
-## 公开实验材料
+## What the experiment tries to show
 
-| 材料 | 用途 |
+The bot should answer everyday questions, use facts supplied in a conversation, do simple calculations, follow formatting requests and keep track of corrections and constraints. It should ask a useful question when information is missing.
+
+For example, a user first chooses the east gate, confirms a change to the west gate, then says the east gate is only a backup. Asked where to meet, the bot should answer “the west gate.” A similar conversation with a different confirmed gate should lead to a different answer. This checks whether the program uses the history, rather than memorizing the final question.
+
+We keep three milestones to distinguish building the first version from improving it:
+
+| Version | Meaning | What the comparison tells us |
+| --- | --- | --- |
+| **B0** | Fixed starting program with a fallback reply and no answer rules | The starting point |
+| **B1** | First valid agent-written version that improves the public development score | What the agents built from scratch |
+| **Final** | Version selected after development stops, using an independent validation set | What later iteration added beyond B1 |
+
+All three take the same final test. Reports also show `dev_final`, the public-development choice, so readers can see whether independent selection chose a different version.
+
+This is a small experiment in automated software development. Passing its benchmark does not establish general conversation ability. A polite but empty reply is still a poor answer, even if it avoids saying “I cannot answer.”
+
+## How one run works
+
+1. **Prepare and freeze the materials.** Record the code, data and scoring versions. Check permissions, candidate handoff and stopping behavior with fake questions before using a model.
+2. **Create B0 and freeze B1.** The controller installs the starting program. Agents have at most two tasks and 16 model requests to produce B1. Otherwise the run stops and records the failure.
+3. **Repeat small development tasks.** An agent receives public failures, its file permissions and the current source version. It tests one change and makes an atomic Git commit: one reviewable change with evidence.
+4. **Retest the whole bot.** The controller checks and scores the candidate. Accepted changes become the next starting version. Rejected changes remain in the record but do not replace the retained code.
+5. **Select and test independently.** After optimization sessions stop, a separate evaluator compares at most three registered candidates on validation questions. It locks the final code before opening the test set.
+
+After launch, the controller handles dispatch, evaluation and record keeping. Observing a run does not change its rules or send a new optimization task.
+
+## Who does what
+
+A *lane* is a coding role with its own permitted files. Six lanes share one bot:
+
+| Lane | Responsibility |
 | --- | --- |
-| [共同工单](prompts/system.md) · [六席职责和机器配置](penguin/projects.json) | 实际交给 Agent 的职责、权限和提交规则 |
-| [分席与并发的实验依据](docs/分席与并发.md) | 能力覆盖、并发对照及结果适用范围 |
-| [中文对话 Benchmark 和判分方法](docs/中文对话数据与评分.md) | 三卷用途、知识问答、多轮配对和自然度盲评 |
-| [运行与公开 Git 归档](docs/实验运行与归档SOP.md) · [启动及观察命令](docs/控制器启动与复验.md) | 记录、预算、隔离、恢复和终局验收 |
+| Conversation state | Maintain shared memory: facts, plans, corrections and constraints |
+| Reply composition | Handle everyday conversation, message drafting and fallback replies |
+| Follow-ups | Resolve references and ask for missing information |
+| Knowledge | Answer stable factual questions |
+| Reasoning | Read supplied material and calculate from it |
+| Formatting | Produce requested formats and revise text |
 
-本实验借鉴 PyBot 的共同任务说明、能力分席、共享记忆和整机回归门槛。这里用控制器的固定合入顺序与逐轮 Git 记录协调小团队。原项目的大规模结果与本项目的实验分别解读。[PyBot 实验报告](https://huggingfaceswarms-scaling-swarms.hf.space/?__theme=system)
+The state lane owns shared memory. Other lanes read it. Agents work in separate checkouts. Tasks in the same batch start from the same code; the controller applies and retests their changes one at a time.
+
+Six roles do not mean six agents must run at once. Current launch defaults are **up to four concurrent tasks, four scheduler passes and 256 model requests**. Each task has an eight-request limit. State work is scheduled separately where needed. These are settings to record and compare, not proof that four-way concurrency is best.
+
+## Data and feedback
+
+The benchmark contains synthetic Chinese conversations across everyday chat, advice, factual questions, reading, arithmetic, formatting, writing and clarification. Multi-turn tasks include references, corrections, retained constraints, combined information and revisions.
+
+| Split | Single-turn questions | Multi-turn pairs | Total conversations | Visible during optimization? |
+| --- | ---: | ---: | ---: | --- |
+| Development | 120 | 60 | 240 | Yes: questions, labels and item-level feedback |
+| Validation | 48 | 24 | 96 | No: neither questions nor scores |
+| Test | 48 | 24 | 96 | No: opened only after final code is locked |
+
+A pair contains two conversations. It passes only when **both answers are correct**. Each split also has 12 separate paraphrase and distraction checks. Public live-dialogue checkpoints test successive replies using the bot's own earlier answers.
+
+Related versions of one scenario stay in the same split. Changing a key fact should change the answer; changing only wording or adding irrelevant information should not. Hidden sets use new scenarios but share task structures with development. That tests transfer within these task types, not unrestricted generalization.
+
+Scores include correctly answered questions, complete multi-turn pairs and required answer points. Open-ended replies also have content checks, but those cannot establish naturalness or usefulness. Independent anonymous comparison against reference replies is a separate evaluation step. See [data and scoring](docs/benchmark-and-metrics.md).
+
+## Try the workflow
+
+Use Linux or WSL with Python 3.10+, Git, Bubblewrap and `runuser`. The agent service needs PenguinHarness and a working model provider. The bot itself needs no model key.
+
+Start from the repository root with these **no-model checks**:
+
+```bash
+python3 -B controller/setup_repro_env.py
+python3 -B controller/preflight_chain.py --out /tmp/rsi-preflight.json
+python3 -B benchmark/verify_corpus.py
+```
+
+The fake-chain check exercises candidate delivery, acceptance, rejection, publication and evaluation gates. Its scores are simulated workflow evidence, not chatbot results.
+
+For real model tasks, follow the [reproduction guide](docs/reproduction-guide.md). It explains the two system accounts, service setup, read-only launch check and explicit start command. Public development data and scoring code are included. **Sealed validation and test questions are not included in the public checkout.** Without them, use development-only mode; do not call its results an independent test.
+
+Model requests are a spending limit, not a timer. A run can finish before an hour if it reaches its request limit, pass limit or no-progress condition. Individual stalled tasks also have watchdog limits. The [operations guide](docs/controller-operations.md) explains observation and recovery.
+
+## Where to see progress
+
+Within a run directory:
+
+| Location | Contents |
+| --- | --- |
+| `public-git/` | Public Git history: accepted code plus round reports; reports only for rejected rounds |
+| `round-*.json`, `answers-*.json` | Local decisions and detailed development answers |
+| `dispatch.json` | Request use, active reservations and stopping state |
+| `PLAN.md`, `results.tsv`, `lane-notes/` | Plans, results and notes carried between tasks |
+| `handoff.json` | Frozen versions sent to independent evaluation |
+
+```bash
+git -C <run-directory>/public-git log --first-parent --oneline
+python3 -B controller/main.py observe --run-dir <run-directory>
+python3 -B controller/report_run.py --run-dir <run-directory>
+```
+
+The controller makes public round commits. Coding agents make candidate commits. Raw logs, credentials and hidden answers stay out of the public branch. Nothing is pushed automatically.
+
+## Further reading
+
+| Document | Purpose |
+| --- | --- |
+| [Experiment design](docs/experiment-design.md) | Research question, versions, split rules and selection |
+| [Agent agreement](AGENTS.md) | File ownership, development loop and English commit format |
+| [Shared task prompt](prompts/system.md) · [Role configuration](penguin/projects.json) | Instructions used by the experiment |
+| [Roles and concurrency](docs/roles-and-concurrency.md) | Shared memory, scheduling and resource choices |
+| [Run and archive SOP](docs/run-and-archive-sop.md) | What to record before, during and after a run |
+| [PenguinHarness setup](docs/penguin-setup-and-handoff.md) | Projects, agent state and workspaces |
+
+The design draws on [PyBot](https://github.com/huggingface/pybot) and its [swarm experiment report](https://huggingfaceswarms-scaling-swarms.hf.space/): shared instructions, clear roles, shared memory and whole-bot checks. This repository uses a smaller, controller-managed workflow and its own Chinese benchmark. Its scores are not directly comparable to PyBot's scores.

@@ -20,7 +20,7 @@ from metrics import judge_packet, score
 from rule_score import ABSTAIN_RE, digest, grade, norm, public_label, read
 
 HEX = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
-PREFIXES = ("问题：", "发现：", "解决：", "效果：", "证据与指标：")
+PREFIXES = ("Problem:", "Finding:", "Change:", "Result:", "Evidence and metrics:")
 MAX_SOURCE_BYTES = 4_000_000
 MAX_REPLY_BYTES = 6_000_000
 
@@ -138,7 +138,7 @@ def inspect(repo, parent, allowed):
     if (len(sections) != len(PREFIXES)
             or any(not line.startswith(prefix) or not line[len(prefix):].strip()
                    for prefix, line in zip(PREFIXES, sections, strict=True))):
-        raise Rejected("candidate commit is missing required Chinese evidence sections")
+        raise Rejected("candidate commit is missing required English evidence sections")
     return {**export(repo, head), "changed": len(names)}
 
 

@@ -33,8 +33,10 @@ def setup_baseline(source, control):
         raise ValueError("from-scratch source must not contain a bot yet")
     (control / "bot").mkdir()
     (control / "bot/bot.py").write_bytes((ROOT/"controller/starter_bot.py").read_bytes())
-    message = ("启动：登记固定兜底对照\n\n问题：需要零能力对照。\n发现：仓库无机器人。\n"
-               "解决：实现固定兜底。\n效果：可以端到端评分。\n证据与指标：从零实验 B0。")
+    message = ("baseline: register the fixed fallback bot\n\n"
+               "Problem: A zero-capability baseline is needed.\nFinding: The source contains no bot.\n"
+               "Change: Install the fixed fallback scaffold.\nResult: End-to-end scoring is possible.\n"
+               "Evidence and metrics: B0 for the from-scratch experiment; no model requests.\n")
     git(control, "add", "--", "bot/bot.py")
     git(control, "commit", "-m", message)
     return export(control, git(control,"rev-parse","HEAD"))
@@ -66,7 +68,8 @@ def bootstrap_order(parent, attempt, rows, self_check=True):
             f"安排一个 exec_command 同时完成写入、用 {check_cmd}，"
             f"以及自测通过后用 git add -- bot/formatting.py 和 git commit 提交{chain_hint}。不要把提交拆到下一次模型请求。"
             "若自测未通过，先在剩余轮次内修正再提交。"
-            "保留一个候选 Git commit，正文用五个中文行首写实际信息：问题：、发现：、解决：、效果：、证据与指标：。"
+            "Write one candidate Git commit in English, with these five section prefixes in order: "
+            "Problem:, Finding:, Change:, Result:, Evidence and metrics:. State actual measurements. "
             "整机开发评测由控制器负责。交候选哈希后结束本轮。")
 
 
@@ -656,7 +659,7 @@ def _run_workspace_self_check(workspace, role):
     return data if (data.get("targets_passed",0)>0 or data.get("live_checks_passed",0)>0) else None
 
 
-def _has_valid_chinese_sections(message):
+def _has_valid_evidence_sections(message):
     if not message:
         return False
     lines=[line.strip() for line in message.splitlines() if line.strip()]
@@ -762,22 +765,21 @@ def salvage_candidate(workspace, parent, role, allowed, *, self_check=True):
             if check_data is None:
                 _restore_workspace(workspace,orig_head,backup_files)
                 return False
-        if _has_valid_chinese_sections(prior_msg):
+        if _has_valid_evidence_sections(prior_msg):
             head_msg=git(workspace,"show","-s","--format=%B",head) if head!=parent else ""
-            message=head_msg if _has_valid_chinese_sections(head_msg) else prior_msg
+            message=head_msg if _has_valid_evidence_sections(head_msg) else prior_msg
         else:
             tp=check_data.get("targets_passed",0)
             tt=check_data.get("targets_total",0)
             gp=check_data.get("guards_passed",0)
             gt=check_data.get("guards_total",0)
-            lane_name=LANES.get(role,{}).get("name",role)
-            files_str="、".join(staged.splitlines())
-            message=(f"{lane_name}：自测通过候选自动归并\n\n"
-                     f"问题：{lane_name} ({role}) 公开错题待修复。\n"
-                     f"发现：工作区候选已通过本地公开自测与全量保护题回归校验。\n"
-                     f"解决：更新 {files_str} 并归并为基于父版的唯一候选提交。\n"
-                     f"效果：本地自测目标题 {tp}/{tt} 通过，保护题 {gp}/{gt} 无退步。\n"
-                     f"证据与指标：self_check ok=True，targets={tp}/{tt}，guards={gp}/{gt}。")
+            files_str=", ".join(staged.splitlines())
+            message=(f"{role}: consolidate a candidate that passed its self-check\n\n"
+                     f"Problem: Public failures remain in the {role} lane.\n"
+                     "Finding: The workspace passed local targets and all public regression guards.\n"
+                     f"Change: Update {files_str} and consolidate into one commit on the assigned parent.\n"
+                     f"Result: Local targets {tp}/{tt}; guards {gp}/{gt}, with no regression.\n"
+                     f"Evidence and metrics: self_check ok=True; targets={tp}/{tt}; guards={gp}/{gt}.\n")
         git(workspace,"commit","-m",message)
         return True
     except (subprocess.CalledProcessError,subprocess.TimeoutExpired,OSError,UnicodeError):
@@ -792,7 +794,8 @@ def summarize_role_note(record, commit_message, role, rows, output, workspace=No
     uncommitted_drafts={}
     if commit_message:
         lines=[line.strip() for line in commit_message.splitlines() if line.strip()]
-        change=next((line for line in lines if line.startswith("解决：")),"")
+        # Old run records remain readable; new candidates must use English sections.
+        change=next((line for line in lines if line.startswith(("Change:", "解决："))),"")
         tried=" | ".join(part for part in (lines[0][:100] if lines else "", change[:140]) if part)
     else:
         tried=record.get("detail") or record["decision"]

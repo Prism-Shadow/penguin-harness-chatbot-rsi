@@ -1,32 +1,35 @@
-# Agent 工作约定
+# Agent working agreement
 
-根据控制器派发的工单修改机器人。分支、提交、候选和原始证据先保存在本地。未经授权，不推送、不建远程 PR。
+Follow the controller's current work order. Keep branches, candidates, commits and raw evidence local. Do not push or open a pull request without authorization.
 
-## 任务和职责
+## Scope and ownership
 
-- [共同工单](prompts/system.md)定义所有席位遵守的工作方式，[岗位配置](penguin/projects.json)登记各席位的角色和文件范围。同批 Agent 各自在统一接口下修改本席主入口 `bot/<module>.py` 或专属子技能插件 `bot/lanes/<role>/<skill>.py`（`Bot.reply` 会自动扫描并调用 `bot/lanes/<role>/*.py` 中定义的 `answer(history, memory)`，也可存放辅助子模块，提交时一并 `git add`），共享记忆由对话状态席维护。`answer(history, memory)` 既可返回普通非空字符串（默认置信度 `1.0`），也可返回 `(score, reply)` 或 `{"score": score, "reply": reply}` 供 `Bot.reply` 按置信度仲裁，返回 `None` 则放弃作答。
-- 未来机器人从空目录写起，用标准库实现 `Bot.reply(history) -> str`。运行在 CPU，离线作答；如需知识数据，先在本次实验登记来源、许可证和版本。旧机器人、知识库、旧答卷和整块规则都不作为起点。
-- 优化 Agent 只读写批准的代码工作区，只看公开训练开发题和逐题反馈。公开质量席有同样的题目访问范围；独立评测角色保管验证卷和测试卷及评分日志。模型密钥、验证与测试数据不进工作树或 Git。
-- 禁止用题号、完整试题字符串、固定答案列表、试卷路径或顺序当作答题依据。规则需能换情境、换说法、换输入值复用。应写清对照用例为什么能检验所修的问题。
+- The [shared prompt](prompts/system.md) defines the common task. The [role configuration](penguin/projects.json) defines roles and file permissions. Edit only your assigned `bot/<module>.py` and `bot/lanes/<role>/` files. Include new helpers in the commit.
+- The conversation-state lane owns shared memory. Other lanes read it. Plugins can implement `answer(history, memory)`. Return a nonempty string (score `1.0`), `(score, reply)`, `{"score": score, "reply": reply}`, or `None` to leave the request to another module.
+- Build from an empty directory using the standard library and `Bot.reply(history) -> str`. Answer offline on a CPU. Register any local knowledge source, license and version before use. Do not import an old bot, knowledge base, answer sheet or block of answer rules as the starting implementation.
+- Optimization agents may use only their authorized workspace, public development questions and public feedback. Public quality reviewers have the same question access. Independent evaluators own hidden materials and logs. Keep keys and hidden data out of the worktree and Git.
+- Do not answer by matching IDs, complete test strings, fixed answer lists, test paths or item order. Rules must work across changed facts, wording and scenarios. Explain how changed-input examples test the intended behavior.
 
-## 每轮原子提交
+## One task, one atomic candidate
 
-1. 从工单登记的父版起一个本地任务分支，严格遵循三步闭环（最多 8 次请求）：**第一步（合并读取与定位）** 一并读取 `AGENTS.md`、`bot/bot.py`、本席模块及 `.local/lane-notes/<role>.md`（如有），结合公开错例、公开保护题与本席上次尝试定位问题；**第二步（实现并跑本地公开自测）** 编写最小可用规则，运行 `.local/self_check.py` 并用换过数据的输入检查；**第三步（保底提交或限次修正）** 一旦本地自测通过（退出码 0），立即执行 `git add` 与 `git commit` 保底交付，不要继续堆砌未测规则；若自测未过，在剩余请求额度内最多修正 1～2 次并重跑自测后提交，切勿在未提交状态下耗尽 8 次请求。再由控制器用同一开发评分比较父版和候选。
-2. 检查改动和暂存区，只交该假设直接需要的文件。作者提交可独立审查的原子 commit，交接父版、候选 commit、公开例题与验收依据。
-3. 控制器在整机上复测，质量席复核。回退时保留候选分支、原因和公开答卷。有源码变化但未通过时，写清退步；没有改动时在轮次日志留痕即可。代码也不能因在一个题上加分而绕过公共回归。
-4. 同批从同一父版出发。控制器将各提交逐一适配到当前保留版并重测，只有通过的候选才能合入。公开轮次日志可归档，验收答卷只留评测侧。新题和评分规则留到下一次实验冻结。
-5. 作者在候选提交里记录实际自测。控制器在整机复测后判定采纳和回退，并以控制器身份在独立运行分支自动提交公开轮报。开发 Agent 只提交候选，下一轮使用控制器选出的源码父版。见[实验运行与归档 SOP](docs/实验运行与归档SOP.md)。
+1. Start from the assigned parent. Within at most eight requests: read relevant files together; implement a small rule and run `.local/self_check.py`; commit as soon as it passes. Read `AGENTS.md`, `bot/bot.py`, your module and supplied lane notes first. Check changed input values too. If the check fails, make at most one or two repairs within the remaining budget. Do not exhaust the budget without a commit.
+2. Inspect the diff and staged files. Commit only files needed for the hypothesis. Hand over the parent, candidate commit, public examples and actual self-check evidence.
+3. The controller retests the whole bot. Quality review is separate from authoring. Rejected candidates keep their evidence and rejection reason. A gain on one question does not excuse damage to previously correct answers.
+4. Tasks in a batch share a parent. The controller applies each to the retained version and retests it. Only passing candidates are integrated. Keep new questions and scoring changes for a later frozen experiment.
+5. Candidate commits describe author self-checks. The controller records acceptance or rejection in a separate public run branch. The next task starts from retained source, not the reporting branch. See the [run SOP](docs/run-and-archive-sop.md).
 
-## 中文提交说明
+## English commit messages
 
-标题写清一个动作和对象。正文按五段组织。做设计或环境任务时，指标写真实的规则、文档或预检数量，不能当成机器人分数。
+Use English for the title and all five sections, in this order. State what was actually measured. For design or environment work, report document or preflight checks; do not present them as chatbot scores. Write “not tested” where applicable.
 
-~~~text
-<类型>：<具体改动>
+```text
+<type>: <specific change>
 
-问题：什么行为不符合预期。
-发现：哪条公开对话、测试或日志显示了问题。
-解决：改了什么、为什么这样改，以及影响范围。
-效果：改前改后分别怎样，哪里还有失败。
-证据与指标：父版、公开题号、复算命令、分子/分母、已有能力是否退步。未测写未测。
-~~~
+Problem: What behavior did not meet the requirement?
+Finding: Which public example, test or log showed the problem?
+Change: What changed, why, and in which files or behavior?
+Result: What improved, what stayed unchanged, and what still fails?
+Evidence and metrics: Parent version, public case IDs, commands, passed/total counts and regression results.
+```
+
+One commit should explain one reviewable change. Do not claim controller acceptance or independent test gains before those checks run. Chinese dialogue examples and exact technical identifiers may remain in their original form.

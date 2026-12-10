@@ -45,7 +45,7 @@ def candidate(repo, body, name="bot.py", note=""):
     path=repo/"bot"/name
     path.parent.mkdir(exist_ok=True)
     path.write_text("from pathlib import Path\n\nclass Bot:\n    def reply(self, history):\n"+body,encoding="utf-8")
-    message="预检：假机器人\n\n问题：模拟。\n发现：仅合成题。\n解决：更新假答。\n效果：走查。\n证据与指标：假卷验证。"
+    message="preflight: fake bot\n\nProblem: Simulated task.\nFinding: Synthetic questions only.\nChange: Update fake answers.\nResult: Exercise the workflow.\nEvidence and metrics: Fake-deck verification."
     git(repo,"add","--","bot/"+name)
     git(repo,"commit","-m",message+note)
     return git(repo,"rev-parse","HEAD")
@@ -539,7 +539,7 @@ def arbiter_and_lane_subdir(root):
         '    return None\n',
         encoding="utf-8",
     )
-    msg="预检：子目录辅助模块\n\n问题：单文件受限。\n发现：可拆分子模块。\n解决：新增 helper。\n效果：通过。\n证据与指标：假卷。"
+    msg="preflight: lane helper module\n\nProblem: A single file limits organization.\nFinding: Helpers can be separated.\nChange: Add a helper.\nResult: Passed.\nEvidence and metrics: Fake deck."
     git(control,"add","--","bot/reasoning.py","bot/lanes/reasoning/helper.py")
     git(control,"commit","-m",msg)
     cand=inspect(control,b0["commit"],CAPABILITY_PATHS["reasoning"])
@@ -680,7 +680,7 @@ def replay_controller(root, emit_public_history=None):
             if index==11:
                 assert role=="followup" and "本席上次尝试：" in prompt
                 assert ".local/lane-notes/followup.md" in prompt
-                assert "mock-loop-2-a" in prompt and "解决：合用。" in prompt
+                assert "mock-loop-2-a" in prompt and "Change: Combine the modules." in prompt
                 board_file=workspace/".local/lane-notes/followup.md"
                 assert board_file.is_file() and not git(workspace,"status","--porcelain")
                 board_text=board_file.read_text(encoding="utf-8")
@@ -724,7 +724,7 @@ def replay_controller(root, emit_public_history=None):
                     assert any(item["id"]=="mock-loop-2-a" and item["module"]=="followup"
                                for item in check_data["intercepted"])
                 git(workspace,"add","--",f"bot/{name}")
-                message="预检：固定模块\n\n问题：一组假题。\n发现：假卷。\n解决：合用。\n效果：预检。\n证据与指标：假题。"
+                message="preflight: fixed module\n\nProblem: One fake question group.\nFinding: Fake deck.\nChange: Combine the modules.\nResult: Preflight check.\nEvidence and metrics: Fake questions."
                 git(workspace,"commit","-m",message+f"\n\n{private_canaries[4]}")
             task={"result":"task_end","requests":1,"seconds":0.01,"session":private_canaries[2]}
             self.records.append(task)
@@ -754,7 +754,7 @@ def replay_controller(root, emit_public_history=None):
         {"id":"mock-loop-2-b","from":"answer_routing","by":"followup","reason":"required_detail_missing"},
     ]
     assert regressed_round["role_note"]["decision"]=="regression"
-    assert regressed_round["role_note"]["tried"]=="预检：固定模块 | 解决：合用。"
+    assert regressed_round["role_note"]["tried"]=="preflight: fixed module | Change: Combine the modules."
     assert regressed_round["role_note"]["cases"][0]["id"]=="mock-loop-2-a"
     assert private_canaries[4] not in json.dumps(regressed_round["role_note"],ensure_ascii=False)
     uncommitted_round=read(run_dir/"round-07.json")
@@ -802,6 +802,8 @@ def replay_controller(root, emit_public_history=None):
         assert git(published,"ls-tree","-r",commit,"--","bot") == git(control,"ls-tree","-r",retained,"--","bot")
         message=git(published,"show","-s","--format=%B",commit)
         assert retained in message and record["parent"] in message
+        assert controller._has_valid_evidence_sections(message)
+        assert not any("\u4e00" <= char <= "\u9fff" for char in message)
         if "candidate" in record:
             assert record["candidate"] in message
             absent=subprocess.run(["git","-C",str(published),"cat-file","-e",record["candidate"]],
@@ -838,20 +840,20 @@ def replay_controller(root, emit_public_history=None):
                     '        return "山河" if "山河" in history[0] else "云海"\n',encoding="utf-8")
                 git(workspace,"add","--","bot/answer_routing.py")
                 git(workspace,"commit","-m",
-                    "预检：首答第1组\n\n问题：假题。\n发现：第1组。\n解决：补充第1组首答。\n效果：通过。\n证据与指标：假题。")
+                    "preflight: answer group one\n\nProblem: Fake questions.\nFinding: Group one.\nChange: Answer the first group.\nResult: Passed.\nEvidence and metrics: Fake questions.")
             elif index==5 and role=="reasoning":
                 (workspace/"bot/reasoning.py").write_text(
                     'def answer(history,memory):\n    if len(history)>1: return "错误"\n',encoding="utf-8")
                 git(workspace,"add","--","bot/reasoning.py")
                 git(workspace,"commit","-m",
-                    "预检：过宽推理\n\n问题：假题。\n发现：过宽。\n解决：尝试固定错答。\n效果：退步。\n证据与指标：假题。")
+                    "preflight: overly broad reasoning\n\nProblem: Fake questions.\nFinding: The rule is too broad.\nChange: Try a fixed wrong answer.\nResult: Regression.\nEvidence and metrics: Fake questions.")
             if not has_self_check:
                 assert ".local/cases.json" not in prompt and "公开保护题：" not in prompt
                 assert "本席上次尝试：" not in prompt
             else:
                 assert ".local/self_check.py" in prompt and "公开保护题：" in prompt
                 if index==8 and role=="reasoning":
-                    assert "本席上次尝试：" in prompt and "解决：尝试固定错答。" in prompt
+                    assert "本席上次尝试：" in prompt and "Change: Try a fixed wrong answer." in prompt
                     assert "mock-loop-1-a" in prompt
                     (workspace/"bot/reasoning.py").write_text(
                         'def answer(history,memory):\n'
@@ -863,7 +865,7 @@ def replay_controller(root, emit_public_history=None):
                     assert chk.returncode==0 and json.loads(chk.stdout)["ok"] is True
                     git(workspace,"add","--","bot/reasoning.py")
                     git(workspace,"commit","-m",
-                        "预检：按回退修正\n\n问题：假题。\n发现：吸收回退。\n解决：只答第2组避免抢答。\n效果：通过。\n证据与指标：假题。")
+                        "preflight: repair after rejection\n\nProblem: Fake questions.\nFinding: Use rejection feedback.\nChange: Answer only group two to avoid interception.\nResult: Passed.\nEvidence and metrics: Fake questions.")
             task={"result":"task_end","requests":1,"seconds":0.01,"session":"fake-compare"}
             self.records.append(task)
             return task
@@ -913,7 +915,7 @@ def replay_controller(root, emit_public_history=None):
         "log":git(published,"log","--first-parent","--format=%h %an | %s",branch,"--"),
         "rollback_message":git(published,"show","-s","--format=%B",published_rounds[3]),
         "parallel_stale_candidate_merged":True,
-        "route_interception_recorded":"抢答误伤 2 个，例 followup 截走 answer_routing 的 mock-loop-2-a"
+        "route_interception_recorded":"Routing regressions: 2; example followup replaced answer_routing on mock-loop-2-a"
         in git(published,"show","-s","--format=%B",published_rounds[3]),
         "matched_self_check_comparison_verified":True,
     }
@@ -942,6 +944,20 @@ def run(root, emit=None, emit_public_history=None):
           '        return "无法作答。"\n')
     b1_commit=candidate(repo,body)
     b1=inspect(repo,b0["commit"],("bot/",))
+    # English is the new delivery format; do not silently accept the old schema.
+    valid_message=git(repo,"show","-s","--format=%B",b1_commit)
+    assert controller._has_valid_evidence_sections(valid_message)
+    assert not controller._has_valid_evidence_sections(valid_message.replace("Finding:", "Missing:"))
+    legacy=valid_message
+    for english,chinese in zip(controller.PREFIXES, ("问题：", "发现：", "解决：", "效果：", "证据与指标：")):
+        legacy=legacy.replace(english,chinese)
+    assert not controller._has_valid_evidence_sections(legacy)
+    git(repo,"commit","--amend","-m",legacy)
+    rejected(lambda: inspect(repo,b0["commit"],("bot/",)),"English evidence sections")
+    git(repo,"switch","--detach",b1_commit)
+    # Reading old logs remains supported without making old messages valid new submissions.
+    legacy_note=controller.summarize_role_note({"index":1,"decision":"accepted"}, "old change\n解决：legacy detail", "formatting", [], None)
+    assert "legacy detail" in legacy_note["tried"]
     dev=deck("fake-development")
     initial=evaluate_bundle(b1,dev)
     evaluator=Development(b1,initial,{b0["source"],b1["source"]})

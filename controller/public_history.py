@@ -10,17 +10,17 @@ from roster import LANES
 
 CONTROLLER_NAME = "Penguin Experiment Controller"
 REASONS = {
-    "accepted": ("采纳", "公开分提高且通过回归", "公开分项有净改善，已通过的题和续聊检查点没有退步。"),
-    "regression": ("回退", "已有能力退步", "部分原先通过的题或续聊检查点退步。"),
-    "no_improvement": ("回退", "公开分未达合入门槛", "严格配对、客观首句或开放内容检查没有达到合入条件。"),
-    "duplicate": ("跳过", "源码重复", "源码指纹已出现，本轮未重新评分。"),
-    "invalid": ("拒绝", "候选未通过检查", "候选没有通过交接或离线执行检查。"),
-    "stopped_before_candidate": ("停止", "未交付可评分候选", "本轮在交付可评分候选前收束。"),
+    "accepted": ("Accepted", "passed the development acceptance gate", "The candidate met the acceptance gate with no regression on passed items or live checkpoints."),
+    "regression": ("Rejected", "previously correct behavior regressed", "Some previously passed items or live checkpoints regressed."),
+    "no_improvement": ("Rejected", "did not meet the improvement gate", "Development scores did not meet the integration requirements."),
+    "duplicate": ("Skipped", "duplicate source", "This source fingerprint was already seen; it was not scored again."),
+    "invalid": ("Rejected", "candidate failed validation", "The candidate failed handoff or offline-execution checks."),
+    "stopped_before_candidate": ("Stopped", "no scorable candidate delivered", "The task ended before delivering a scorable candidate."),
 }
-ROLES = {role: lane["name"] for role,lane in LANES.items()}
+ROLES = {role: role.replace("_", " ") for role in LANES}
 MODULES = tuple(lane["path"] for lane in LANES.values())
 ROUTE_NAMES = {Path(path).stem for path in MODULES} | {"fallback", "bot"}
-SCORE_NAMES = ("客观首句", "严格配对", "开放内容检查", "续聊检查点")
+SCORE_NAMES = ("Objective single-turn", "Strict pairs", "Open-content checks", "Live checkpoints")
 
 
 def score_line(before, after):
@@ -36,41 +36,41 @@ def score_line(before, after):
 
     left = counts(before)
     if before is after:
-        return "；".join(f"{label} {count}" for label, count in zip(SCORE_NAMES, left, strict=True))
-    right = counts(after) if after is not None else ("未测",) * len(left)
-    return "；".join(f"{label} {a} → {b}" for label, a, b in zip(SCORE_NAMES, left, right, strict=True))
+        return "; ".join(f"{label} {count}" for label, count in zip(SCORE_NAMES, left, strict=True))
+    right = counts(after) if after is not None else ("not scored",) * len(left)
+    return "; ".join(f"{label} {a} → {b}" for label, a, b in zip(SCORE_NAMES, left, right, strict=True))
 
 
 def public_evidence(before, after):
     if after is None:
-        return "本轮没有公开逐题评分。"
+        return "No public item-level scoring was performed this round."
     prior = {row["id"]: row["pass"] for row in before["rows"]}
     current = {row["id"]: row["pass"] for row in after["rows"]}
     prior.update((id_, check["pass"]) for id_, check in before["checks"].items())
     current.update((id_, check["pass"]) for id_, check in after["checks"].items())
-    groups = {"改对": [], "退步": [], "仍错": []}
+    groups = {"Newly correct": [], "Regressed": [], "Still incorrect": []}
     for case, passed in current.items():
         if not re.fullmatch(r"[a-zA-Z0-9_:-]{1,100}", case):
             continue
         if prior[case] is False and passed is True:
-            groups["改对"].append(case)
+            groups["Newly correct"].append(case)
         elif prior[case] is True and passed is False:
-            groups["退步"].append(case)
+            groups["Regressed"].append(case)
         elif prior[case] is False and passed is False:
-            groups["仍错"].append(case)
-    parts = [f"{label} {len(cases)} 个，例 {cases[0]}" for label, cases in groups.items() if cases]
+            groups["Still incorrect"].append(case)
+    parts = [f"{label}: {len(cases)}; example {cases[0]}" for label, cases in groups.items() if cases]
     taken = [item for item in interceptions(before, after)
              if re.fullmatch(r"[a-zA-Z0-9_:-]{1,100}", item["id"])
              and item["from"] in ROUTE_NAMES and item["by"] in ROUTE_NAMES]
     if taken:
         first = taken[0]
-        parts.append(f'抢答误伤 {len(taken)} 个，例 {first["by"]} 截走 {first["from"]} 的 {first["id"]}')
-    return "；".join(parts) or "没有可列出的判定变化。"
+        parts.append(f'Routing regressions: {len(taken)}; example {first["by"]} replaced {first["from"]} on {first["id"]}')
+    return "; ".join(parts) or "No reportable judgment changes."
 
 
 def five_sections(problem, finding, change, effect, evidence):
-    return "\n".join(f"{label}：{value}" for label, value in
-                     zip(("问题", "发现", "解决", "效果", "证据与指标"),
+    return "\n".join(f"{label}: {value}" for label, value in
+                     zip(("Problem", "Finding", "Change", "Result", "Evidence and metrics"),
                          (problem, finding, change, effect, evidence), strict=True))
 
 
@@ -126,11 +126,11 @@ class PublicHistory:
         git(self.directory, "commit", "-m", f"{title}\n\n{body}")
 
     def baseline(self, bundle, outcome):
-        title = "基线 B0｜登记固定兜底版"
+        title = "Baseline B0 | Register the fixed fallback bot"
         scores = score_line(outcome, outcome)
-        body = five_sections("建立后续比较的起点。", "起始仓库尚无机器人。", "保存固定兜底实现的已评分源码。",
-                             scores + "。开发请求 0 次。",
-                             f'原始 B0 {bundle["commit"]}，源码 SHA-256 {bundle["source"]}。')
+        body = five_sections("Establish a starting point for later comparisons.", "The starting repository contains no bot.", "Save the scored fixed-fallback source.",
+                             scores + ". Development requests: 0.",
+                             f'Original B0 {bundle["commit"]}; source SHA-256 {bundle["source"]}.')
         self.commit("baseline.md", title, body, bundle)
 
     def round(self, record, before, after, retained, bootstrap):
@@ -138,7 +138,7 @@ class PublicHistory:
         accepted = decision == "accepted"
         label, headline, explanation = REASONS[decision]
         number = record["index"]
-        title = f"第 {number:02} 轮｜{label}：{'冻结首个可用版 B1' if bootstrap and accepted else headline}"
+        title = f"Round {number:02} | {label}: {'freeze the first working version B1' if bootstrap and accepted else headline}"
         candidate = record.get("candidate")
         submitted = record.get("submitted_candidate")
         source = record.get("source")
@@ -146,21 +146,21 @@ class PublicHistory:
                (candidate, submitted, source, record.get("assigned_parent"), record["parent"], retained["commit"])):
             raise ValueError("invalid publication fingerprint")
         role = ROLES[record["role"]]
-        operation = f'候选改动 {record["changed"]} 个机器人文件。' if candidate else "本轮无通过交接检查的候选。"
+        operation = f'Bot files changed: {record["changed"]}. ' if candidate else "No candidate passed handoff checks. "
         modules = [module for module in MODULES if any(
             path == module or (module.endswith("/") and path.startswith(module)) for path in record.get("paths", []))]
         if modules:
-            operation += f'涉及 {"、".join(modules)}。'
-        snapshot = "提交已评分源码和轮报。" if accepted else "只提交轮报。"
+            operation += f'Modules: {", ".join(modules)}. '
+        snapshot = "Publish scored source and the round report. " if accepted else "Publish only the round report. "
         task = record["task"]
-        elapsed = f'{float(task["seconds"]):.2f} 秒' if "seconds" in task else "未记录"
+        elapsed = f'{float(task["seconds"]):.2f} seconds' if "seconds" in task else "not recorded"
         requests = int(task["requests"])
         body = five_sections(
-            f"{role}负责{'构建首个可用版' if bootstrap else '从公开错题中检验改进假设'}。",
+            f"The {role} lane is {'building the first working version' if bootstrap else 'testing an improvement hypothesis from public failures'}.",
             public_evidence(before, after),
-            operation + snapshot + "原始假设和自测留在候选提交。",
-            f"{score_line(before, after)}。{explanation}模型请求 {requests} 次，任务计时 {elapsed}。",
-            f'工单父版 {record.get("assigned_parent",record["parent"])}，原交提交 {submitted or "无"}，'
-            f'复测父版 {record["parent"]}，复测候选 {candidate or "无"}，候选源码 SHA-256 {source or "无"}，'
-            f'下一轮父版 {retained["commit"]}，保留源码 SHA-256 {retained["source"]}。')
+            operation + snapshot + "The original hypothesis and self-check remain in the candidate commit.",
+            f"{score_line(before, after)}. {explanation} Model requests: {requests}; task duration: {elapsed}.",
+            f'Assigned parent {record.get("assigned_parent",record["parent"])}; submitted commit {submitted or "none"}; '
+            f'Retest parent {record["parent"]}; retested candidate {candidate or "none"}; candidate source SHA-256 {source or "none"}; '
+            f'Next parent {retained["commit"]}; retained source SHA-256 {retained["source"]}.')
         self.commit(f"round-{number:02}.md", title, body, retained if accepted else None)
