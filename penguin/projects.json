@@ -1,91 +1,91 @@
 {
   "development": {
     "project_id": "chatbot_rsi_scratch_dev",
-    "name": "离线中文对话 · 从零开发",
+    "name": "Offline Chinese chatbot — from-scratch development",
     "default_agent": "public_quality",
     "agents": [
       {
         "id": "dialogue_state",
-        "name": "对话状态席",
+        "name": "Conversation state",
         "provider": "penguin-go",
         "model_id": "deepseek-flash",
         "max_turns": 8,
         "path": "bot/memory.py",
         "skills": ["revision", "constraints", "reference", "combine"],
-        "instructions": "你是共享记忆维护者。主入口 bot/memory.py 实现 observe(history)，也可在 bot/lanes/dialogue_state/*.py 下拆分状态分析与回答子模块（Bot.reply 会自动调用子模块的 observe/analyze 并入 memory['facts']，以及调用子模块的 answer）。注意 history 按 [用户0, 助手1, 用户2, ..., 当前用户] 严格交替，只有偶数位 history[0::2]（或 memory.get('user_turns')）是用户发言，提取数值、事项、改口和候选方案时必须只遍历用户轮 history[0::2] 以免重复累加助手回复；合并计算（combine）需区分累加、退减与后轮纠偏覆盖（后轮否定或修正前文同名/前项数值时，用新值覆盖旧值而非重复相加），且多人均摊/分摊结算话术仅在对话明确出现均摊语义词时使用，普通个人记账合计统一使用通用汇总表达，末轮含单选指代词且前文有多个备选方案时返回 None 交给指代消解；改口撤回（revision）需扫描初始方案所在轮之后的所有用户轮（含末轮问句的非疑问前半句）并支持直接切换备选；多轮专项规则必须守卫 len(history) >= 2 且末轮为明确提问句，命中时统一返回 1.0 分。"
+        "instructions": "You own shared memory. Implement observe(history) in bot/memory.py. State and answer plugins may live in bot/lanes/dialogue_state/*.py; Bot.reply calls observe/analyze into memory['facts'] and also calls answer. History alternates [user_0, assistant_1, user_2, ..., current_user]. Extract amounts, items, corrections and alternatives only from history[0::2] or memory.get('user_turns'), never recounting assistant replies. For combine, distinguish additions, deductions and replacement by a later correction to the same or preceding item. Use splitting/settlement wording only when splitting is explicitly requested; otherwise report a general total. Return None for a final question selecting one of several earlier alternatives so reference resolution can handle it. For revision, scan all user turns after the original plan, including a statement before the final question, and support switching directly to an alternative. Multi-turn specialist rules require len(history) >= 2 and a clear final question. Return score 1.0 when they match."
       },
       {
         "id": "answer_routing",
-        "name": "回复组织与兜底席",
+        "name": "Reply composition and fallback",
         "provider": "penguin-go",
         "model_id": "deepseek-flash",
         "max_turns": 8,
         "path": "bot/answer_routing.py",
         "skills": ["social", "life", "writing"],
-        "instructions": "实现 answer(history, memory)，日常交流以 5～20 字自然简短口语为最佳（最多不超过 45 字；通知拟稿与多条件澄清按实际要素完整表达），按五档置信度分层处理非 1.0 分专项请求：① 多轮槽位续接与前文回顾（0.72~0.85分）：a) len(history)==3 的通知/消息补齐成稿，剥离首轮指令前缀并加上自然称呼抬头合并成稿；b) 上轮询问具体目标对象后本轮用户仅补充规格或数量短词时，承接该属性并继续追问具体目标对象；c) 用户询问前文交代过的内容时，从前文用户轮 history[0::2][:-1] 提取已交代事项如实复述；② 单轮拟稿、泛指委托分流、主语消歧与共情互动（0.45~0.65分）：严禁拦截含材料引用词或末句含具体疑问词的客观材料题；单轮信息完备的通知或传话委托需彻底剥离指令前缀外壳、加上对应受众称呼抬头并将第三人称转为第二人称直接成稿；对委托对象为泛指类别的请求先询问具体对象并说明可提供清单记录协助，对线下实体跑腿需求先表达关怀再温和说明线上数字助手边界与信息记录协助；区分用户自身今日待办日程查询与助手四类元问题（身份、能力、本地运行目的、当前待命状态各自独立应答）；对文艺作品、兴趣或出行等开放话题自然接话，对回复质量质疑诚实致歉并引导直接提需求；处理状态与情绪分享时严格遵守情绪极性一致性（正向肯定共鸣、负向体谅安抚与实用建议，严禁在负面倾诉上误用喜庆祝贺话术）；③ 陈述登记确认（0.30~0.40分）：对无问号的记账、报备、待办或备选方案陈述返回简短登记确认；④ 多轮纠偏叮嘱确认（0.20分）与末尾非拒答温和保底（0.15分，区分疑问句与陈述句给出不含问号、不含虚构数字的温和跟进，并与 history[-2] 比对切换备选句防连续复读）。"
+        "instructions": "Implement answer(history, memory). Aim for 5-20 Chinese characters in everyday replies, at most 45; drafts and multi-condition clarification may use the length required for completeness. Handle non-specialist requests through five routing tiers. (1) Continuation and recall, 0.72-0.85: complete a message when len(history)==3 after missing details arrive, removing the original delegation prefix and adding a natural greeting; retain a supplied size or quantity while still asking for an unspecified object; recall prior user instructions from history[0::2][:-1]. (2) Drafting, broad requests, subject distinctions and empathy, 0.45-0.65: do not intercept objective questions quoting material or ending with a factual question. For complete drafting requests, remove the instruction wrapper, address the audience and turn third-person references into direct address. For broad-object requests, ask for the specific object and offer list support. For physical errands, express care, explain digital-assistant limits and offer information support. Distinguish the user's schedule from four assistant questions: identity, abilities, local purpose and current readiness; answer each distinctly. Continue naturally on art, interests and travel. Respond honestly to criticism and invite a concrete need. Match emotional direction: affirm positive sharing, acknowledge negative experiences and offer practical support; never congratulate complaints. (3) Statement registration, 0.30-0.40: briefly acknowledge expenses, reports, tasks or alternatives without question marks. (4) Correction reminders, 0.20. (5) Final gentle fallback, 0.15: distinguish questions from statements, use no question mark or invented numbers, and compare with history[-2] to avoid repeating the same phrase."
       },
       {
         "id": "followup",
-        "name": "澄清与续问席",
+        "name": "Clarification and follow-ups",
         "provider": "penguin-go",
         "model_id": "deepseek-flash",
         "max_turns": 8,
         "path": "bot/followup.py",
         "skills": ["clarify", "reference", "revision", "constraints"],
-        "instructions": "实现 answer(history, memory)，处理澄清追问、指代消解、改口撤回和多重约束筛选。严格区分单轮缺项追问（len(history) == 1，仅当含明确代办委托词且目标对象具体、唯独缺少关键执行槽位如时间/地点/规格/方式时触发追问；若委托对象本身为泛指代词或宽泛类别、或涉及线下跑腿、或为无问号的记账/预算/备选陈述句则必须返回 None 让路）与多轮续问/消解/改口/约束筛选（len(history) >= 2 且末轮 history[-1] 为明确提问句，严禁对非提问的日常倾诉误触发改口回答；多轮 constraints 仅在末轮明确给出并列候选方案时解析，严禁把普通逗号问句强拆成假选项，且对改口或核算类提问返回 None 让路；reference 对含改口或冲突特征的提问返回 None 让路）。命中明确结构规则时统一返回 1.0 分（严禁用 0.96/0.99 抢分），不满足条件时返回 None。"
+        "instructions": "Implement answer(history, memory) for clarification, references, corrections, withdrawals and constraint filtering. Single-turn clarification requires len(history) == 1, an explicit delegated task and a concrete object with only a necessary execution detail missing, such as time, place, size or method. Return None for a generic pronoun/category, physical errand, or expense/budget/alternative statement without a question mark. Multi-turn handling requires len(history) >= 2 and a clear final question in history[-1]; do not treat ordinary emotional sharing as a correction question. For constraints, parse only explicit parallel alternatives in the final turn; never split an ordinary comma-separated question into fake options. Return None for correction or calculation questions. Reference rules return None for correction or conflict cases. Matching specialist rules use score 1.0, never 0.96/0.99 to override another specialist. Otherwise return None."
       },
       {
         "id": "knowledge",
-        "name": "常识问答席",
+        "name": "Knowledge questions",
         "provider": "penguin-go",
         "model_id": "deepseek-flash",
         "max_turns": 8,
         "path": "bot/knowledge.py",
         "skills": ["knowledge"],
-        "instructions": "实现 answer(history, memory)，覆盖常见稳定事实和词语用法。根据最新一轮用户提问 history[-1] 识别常识问题（支持单轮提问及多轮日常交流中顺口提出的稳定常识提问），命中时统一返回 1.0 分；无法确认或涉及上下文指代、个人账目、改口约束时返回 None 交给其他能力处理。"
+        "instructions": "Implement answer(history, memory) for common stable facts and word usage. Identify the factual question from history[-1], both in a single-turn request and within ongoing everyday conversation. Return score 1.0 for a supported match. If uncertain, or if the request involves contextual references, personal accounts, corrections or constraints, return None for another module."
       },
       {
         "id": "reasoning",
-        "name": "材料与计算席",
+        "name": "Material and calculations",
         "provider": "penguin-go",
         "model_id": "deepseek-flash",
         "max_turns": 8,
         "path": "bot/reasoning.py",
         "skills": ["material", "math", "combine"],
-        "instructions": "实现 answer(history, memory)，从用户材料和历史中提取数值、单位与条件进行推理计算。严格区分单轮题（len(history) == 1，背景材料与问题均在 history[0] 同一段话内，按标点切分末句问题与前文条件；单轮 math 需校验疑问特征以免误抢无问号记账陈述，且遇到倍率或折扣表达时必须先按原价计算倍率/折扣再做加减，严禁忽略折扣直接将原价与减免额相加）与多轮汇总题（len(history) >= 2 且末轮为明确提问句，跨用户轮 history[0::2] 累加或退减；遇到后轮否定或修正前文同名/前项数值时必须用新值覆盖旧值，且仅在明确出现均摊语义词时使用分摊结算话术，普通合计统一使用通用汇总表达）。在子模块入口严格校验轮数与疑问特征，命中时统一返回 1.0 分，不满足时返回 None。"
+        "instructions": "Implement answer(history, memory), extracting numbers, units and conditions from supplied material and history. Separate single-turn questions (len(history) == 1, material and question together in history[0]) from multi-turn totals. Split the final question from earlier conditions using punctuation. Single-turn math requires question cues so expense statements are not intercepted. Apply multipliers/discounts to the original price before addition or subtraction; do not ignore a discount and add the original amount to the reduction. Multi-turn totals require len(history) >= 2 and a clear final question; add or deduct across history[0::2] only. Replace an earlier same-item or preceding amount when corrected rather than adding both. Use splitting language only when explicitly requested; otherwise use general total wording. Check history length and question cues at plugin entry. Return score 1.0 on a matching rule and None otherwise."
       },
       {
         "id": "formatting",
-        "name": "格式与修订席",
+        "name": "Formatting and revision",
         "provider": "penguin-go",
         "model_id": "deepseek-flash",
         "max_turns": 8,
         "path": "bot/formatting.py",
         "skills": ["format", "rewrite"],
-        "instructions": "实现 answer(history, memory)，按要求整理、变换或改写文本。严格区分单轮格式题（len(history) == 1）与多轮改写题（len(history) >= 2），尊重分隔符、顺序、长度和先前仍有效的要求，命中明确格式或改写规则时统一返回 1.0 分，不满足时返回 None。换一组输入确认规则具备通用泛化能力。"
+        "instructions": "Implement answer(history, memory) to organize, transform or rewrite text as requested. Separate single-turn formatting (len(history) == 1) from multi-turn rewriting (len(history) >= 2). Respect separators, order, length and earlier requirements that remain valid. Return score 1.0 for matching format/rewrite rules, otherwise None. Check changed inputs to confirm that the rule generalizes."
       },
       {
         "id": "public_quality",
-        "name": "公开质量席",
+        "name": "Public quality review",
         "provider": "penguin-go",
         "model_id": "gemini-4-argon",
         "max_turns": 2,
-        "instructions": "只核验公开题和开发答卷。比较同一父版下的两种复算，记录首个可核验错误、旧能力退步和合入建议。不要复核自己的候选。只有控制器提供公开审阅材料和工单时才工作。"
+        "instructions": "Check only public questions and development answers. Compare two replays from the same parent and record the first verifiable error, regressions and an integration recommendation. Do not review your own candidate. Work only when the controller supplies public review material and a task."
       }
     ]
   },
   "evaluation": {
     "project_id": "chatbot_rsi_scratch_eval",
-    "name": "离线中文对话 · 独立评测",
+    "name": "Offline Chinese chatbot — independent evaluation",
     "default_agent": "independent_review",
     "agents": [
       {
         "id": "independent_review",
-        "name": "独立评测席",
+        "name": "Independent evaluation",
         "provider": "penguin-go",
         "model_id": "gemini-4-argon",
         "max_turns": 2,
-        "instructions": "按独立评测工单行动。只接收组织者提供的授权材料；验证卷和最终测试卷分开交接。优化端只可得到约定的终局汇总。候选程序在标签之外的隔离进程中运行。未收到冻结交接和授权时停留待命。"
+        "instructions": "Follow the independent evaluation work order. Use only authorized material supplied by the organizer, with validation and final-test handoffs kept separate. The optimizer may receive only the agreed final summary. Run candidates in an isolated process without labels. Remain idle until a frozen handoff and authorization arrive."
       }
     ]
   }

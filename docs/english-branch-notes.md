@@ -8,7 +8,7 @@ This branch uses English for public documentation, filenames, candidate commit m
 - Document, review-receipt and histogram filenames use English. The histogram and receipt contents were not edited.
 - New candidate commits require `Problem:`, `Finding:`, `Change:`, `Result:` and `Evidence and metrics:` in that order. English text is requested by the agent agreement and work orders. The controller generates English B0, salvage and public round commits.
 - Reading a historical lane note still recognizes the old Chinese change field. That compatibility does not make the old schema valid for new candidate delivery.
-- The shared prompt was translated. Role configuration, dataset contents, scoring rules, budgets, scheduling logic, acceptance rules and bot runtime were not changed.
+- Shared and generated work orders, role descriptions, self-check guidance, plans, memory headings and report templates use English. Model IDs, role IDs, paths, task limits, dataset contents, scoring rules, budgets, scheduling logic, acceptance rules and bot runtime were not changed. Chinese dialogue payloads and legacy matching strings retain their original language. See the [language policy](language-policy.md).
 
 ## Local history
 
@@ -19,6 +19,8 @@ Historical review receipts and old commit references describe the original revis
 ## Verification scope
 
 Public corpus verification passed for 240 questions and 12 probes. Scoring calibration passed 21 rule fixtures, two pair fixtures and four blind-comparison fixtures. All benchmark bytes were compared with the original branch; the histogram was only renamed. Local document links and Python syntax were checked.
+
+The follow-up language check generated 35 English outputs across bootstrap tasks, all six development roles, single/multi-turn work orders, self-check modes, lane notes and a report. A separate check preserved a Chinese question and reference answer unchanged. Legacy log-field and Chinese reply matching remain explicit exceptions. These checks exercise text generation without model requests or Linux sandbox execution.
 
 A Windows Git exercise used fake scores to check English candidate acceptance, rejection of missing/empty/duplicate sections and the old schema, legacy log reading, accepted-source publication and report-only rejection. It also checked source-tree equality and that a private canary and raw candidate object were absent from the public repository. This exercise did not execute the Linux sandbox or call a model.
 

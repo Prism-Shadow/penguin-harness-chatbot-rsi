@@ -72,13 +72,13 @@ def _format_multi_item(mi_vals):
 
 def _format_score(rank_vals, denoms=None, multi_item=None):
     if not rank_vals:
-        return "未测"
+        return "not scored"
     p, s = rank_vals[0], rank_vals[1]
     c = rank_vals[2] if len(rank_vals) > 2 else 0
-    mi_part = f" · 单段 {multi_item[0]}/{multi_item[1]}" if (multi_item and len(multi_item) == 2 and multi_item[1]) else ""
+    mi_part = f" · items {multi_item[0]}/{multi_item[1]}" if (multi_item and len(multi_item) == 2 and multi_item[1]) else ""
     if denoms and len(denoms) == 3 and any(denoms):
-        return f"配对 {p}/{denoms[0]}{mi_part} · 首句 {s}/{denoms[1]} · 内容 {c}/{denoms[2]}"
-    return f"配对 {p}{mi_part} · 首句 {s} · 内容 {c}"
+        return f"pairs {p}/{denoms[0]}{mi_part} · single-turn {s}/{denoms[1]} · content {c}/{denoms[2]}"
+    return f"pairs {p}{mi_part} · single-turn {s} · content {c}"
 
 
 def _extract_split_metrics(stats):
@@ -403,32 +403,32 @@ def render_run_markdown(summary):
     rpa_str = f"{rpa}" if rpa is not None else "—"
     cap_str = f"{summary['settled_requests']}/{summary['request_cap']}" if summary.get("request_cap") else str(summary["settled_requests"])
     lines = [
-        f"# 实验运行汇总报告：{summary['run_id']}",
+        f"# Experiment run report: {summary['run_id']}",
         "",
-        "## 1. 核心指标总览",
+        "## 1. Key measurements",
         "",
-        "| 指标 | 数值 |",
+        "| Metric | Value |",
         "| --- | --- |",
-        f"| 运行状态 / 停止原因 | `{summary['state']}` / `{summary.get('stop_reason') or '—'}` |",
-        f"| 模型请求用量 | {cap_str} |",
-        f"| 累计任务耗时 | {summary['total_seconds']:.2f} 秒 |",
-        f"| 有效候选比例 (`valid_candidates / total_rounds`) | {valid}/{total} |",
-        f"| 采纳候选数 (`accepted_candidates`) | {summary['accepted_candidates']} |",
-        f"| 单次采纳请求数 (`requests_per_acceptance`) | {rpa_str} |",
-        f"| 保护题退步轮数 (`protected_regressions`) | {summary['protected_regressions']} |",
-        f"| 跨席抢答总次数 (`route_interceptions`) | {summary['route_interceptions']} |",
-        f"| 未提交文件残留轮数 (`uncommitted_rounds`) | {summary['uncommitted_rounds']} |",
-        f"| 轮末自动挽救轮数 (`salvaged_rounds`) | {summary.get('salvaged_rounds', 0)} |",
-        f"| 起点 B0 总通过题数 (`total_passed`) | {_format_multi_item(summary.get('b0_total_passed'))} |",
-        f"| 保留版总通过题数 (`total_passed`) | {_format_multi_item(summary.get('final_total_passed'))} |",
-        f"| 起点 B0 要点命中 (`keypoints`) | {_format_multi_item(summary.get('b0_keypoints'))} |",
-        f"| 保留版要点命中 (`keypoints`) | {_format_multi_item(summary.get('final_keypoints'))} |",
-        f"| 起点 B0 多轮单段命中 (`multi.item`) | {_format_multi_item(summary.get('b0_multi_item'))} |",
-        f"| 保留版多轮单段命中 (`multi.item`) | {_format_multi_item(summary.get('final_multi_item'))} |",
-        f"| 起点 B0 连续对话检查点 (`live_checkpoints`) | {_format_multi_item(summary.get('b0_checks'))} |",
-        f"| 保留版连续对话检查点 (`live_checkpoints`) | {_format_multi_item(summary.get('final_checks'))} |",
-        f"| 起点 B0 公开得分 | {_format_score(summary.get('b0_rank'), denoms, summary.get('b0_multi_item'))} |",
-        f"| 保留版最终公开得分 | {_format_score(summary.get('final_rank'), denoms, summary.get('final_multi_item'))} |",
+        f"| Run state / stop reason | `{summary['state']}` / `{summary.get('stop_reason') or '—'}` |",
+        f"| Model requests | {cap_str} |",
+        f"| Sum of task durations | {summary['total_seconds']:.2f} seconds |",
+        f"| Valid candidate rate (`valid_candidates / total_rounds`) | {valid}/{total} |",
+        f"| Accepted candidates (`accepted_candidates`) | {summary['accepted_candidates']} |",
+        f"| Requests per acceptance (`requests_per_acceptance`) | {rpa_str} |",
+        f"| Rounds with protected regressions (`protected_regressions`) | {summary['protected_regressions']} |",
+        f"| Routing interceptions (`route_interceptions`) | {summary['route_interceptions']} |",
+        f"| Rounds with uncommitted files (`uncommitted_rounds`) | {summary['uncommitted_rounds']} |",
+        f"| Salvaged rounds (`salvaged_rounds`) | {summary.get('salvaged_rounds', 0)} |",
+        f"| B0 passed questions (`total_passed`) | {_format_multi_item(summary.get('b0_total_passed'))} |",
+        f"| Retained passed questions (`total_passed`) | {_format_multi_item(summary.get('final_total_passed'))} |",
+        f"| B0 required points (`keypoints`) | {_format_multi_item(summary.get('b0_keypoints'))} |",
+        f"| Retained required points (`keypoints`) | {_format_multi_item(summary.get('final_keypoints'))} |",
+        f"| B0 multi-turn items (`multi.item`) | {_format_multi_item(summary.get('b0_multi_item'))} |",
+        f"| Retained multi-turn items (`multi.item`) | {_format_multi_item(summary.get('final_multi_item'))} |",
+        f"| B0 live-dialogue checkpoints (`live_checkpoints`) | {_format_multi_item(summary.get('b0_checks'))} |",
+        f"| Retained live-dialogue checkpoints (`live_checkpoints`) | {_format_multi_item(summary.get('final_checks'))} |",
+        f"| B0 public scores | {_format_score(summary.get('b0_rank'), denoms, summary.get('b0_multi_item'))} |",
+        f"| Retained final public scores | {_format_score(summary.get('final_rank'), denoms, summary.get('final_multi_item'))} |",
     ]
     b0_m = summary.get("b0_metrics") or {}
     fin_m = summary.get("final_metrics") or {}
@@ -437,39 +437,39 @@ def render_run_markdown(summary):
         fin_h = fin_m.get("health") or {}
         lines.extend([
             "",
-            "### 1.1 四维对话健康度与三支柱指标（SmolTalkBench Pillars & 4D Health Metrics）",
+            "### 1.1 Dialogue health and three capability groups",
             "",
-            "| 维度 / 指标 | 起点 B0 | 保留版 Final | 说明 |",
+            "| Dimension / metric | B0 | Retained Final | Explanation |",
             "| --- | ---: | ---: | --- |",
-            f"| 日常寒暄/生活/拟稿 (`everyday`) | {_fmt_stat_cell(b0_m.get('everyday'))} | {_fmt_stat_cell(fin_m.get('everyday'))} | `social` + `life` + `writing` 全量通过数 |",
-            f"| 知识/计算/材料/格式/澄清 (`knowledge_task`) | {_fmt_stat_cell(b0_m.get('knowledge_task'))} | {_fmt_stat_cell(fin_m.get('knowledge_task'))} | 单轮客观题全量通过数 |",
-            f"| 多轮半步命中对数 (`multi.partial_pair`) | {_fmt_stat_cell(b0_m.get('partial_pair'))} | {_fmt_stat_cell(fin_m.get('partial_pair'))} | 配对题至少单侧通过的对数 |",
-            f"| 多轮严格配对通过 (`multi.strict_pair`) | {_fmt_stat_cell(b0_m.get('strict_pair'))} | {_fmt_stat_cell(fin_m.get('strict_pair'))} | 配对题正反双侧同时通过的对数 |",
-            f"| 通用兜底/拒答率 (`health.abstain`) | {_fmt_health_cell(b0_h.get('abstain'))} | {_fmt_health_cell(fin_h.get('abstain'))} | 触发固定兜底或原句复读（越低越好） |",
-            f"| 无效反问/套话超长率 (`health.over_clarify`) | {_fmt_health_cell(b0_h.get('over_clarify'))} | {_fmt_health_cell(fin_h.get('over_clarify'))} | 信息充足反问或客服套话/超长（越低越好） |",
-            f"| 明显答错/抢答率 (`health.fact_error`) | {_fmt_health_cell(b0_h.get('fact_error'))} | {_fmt_health_cell(fin_h.get('fact_error'))} | 事实/数值/格式错误或未澄清先瞎猜（越低越好） |",
+            f"| Conversation, advice and drafting (`everyday`) | {_fmt_stat_cell(b0_m.get('everyday'))} | {_fmt_stat_cell(fin_m.get('everyday'))} | `social` + `life` + `writing` passed items |",
+            f"| Knowledge, arithmetic, material, formatting and clarification (`knowledge_task`) | {_fmt_stat_cell(b0_m.get('knowledge_task'))} | {_fmt_stat_cell(fin_m.get('knowledge_task'))} | Passed objective single-turn questions |",
+            f"| Partially passed multi-turn pairs (`multi.partial_pair`) | {_fmt_stat_cell(b0_m.get('partial_pair'))} | {_fmt_stat_cell(fin_m.get('partial_pair'))} | Pairs with at least one side correct |",
+            f"| Complete multi-turn pairs (`multi.strict_pair`) | {_fmt_stat_cell(b0_m.get('strict_pair'))} | {_fmt_stat_cell(fin_m.get('strict_pair'))} | Pairs with both sides correct |",
+            f"| Fallback/refusal rate (`health.abstain`) | {_fmt_health_cell(b0_h.get('abstain'))} | {_fmt_health_cell(fin_h.get('abstain'))} | Fixed fallback or question echo (lower is better) |",
+            f"| Unnecessary clarification or stock/long reply rate (`health.over_clarify`) | {_fmt_health_cell(b0_h.get('over_clarify'))} | {_fmt_health_cell(fin_h.get('over_clarify'))} | Unneeded questions or stock/overlong replies (lower is better) |",
+            f"| Detected wrong-answer rate (`health.fact_error`) | {_fmt_health_cell(b0_h.get('fact_error'))} | {_fmt_health_cell(fin_h.get('fact_error'))} | Fact, number or format errors, or guessing before clarification (lower is better) |",
         ])
     lines.extend([
         "",
-        "## 2. 逐轮得分演化表（Trajectory）",
+        "## 2. Score trajectory",
         "",
-        "| 轮号 | 席位 | 决定 | 候选得分 | 保留版得分 | 请求数 | 耗时(s) | 退步 / 抢答 / 未提交说明 |",
+        "| Round | Lane | Decision | Candidate scores | Retained scores | Requests | Time (s) | Regression / interception / unfinished-work notes |",
         "| --- | --- | --- | --- | --- | ---: | ---: | --- |",
-        f"| B0 | 基线 | baseline | {_format_score(summary.get('b0_rank'), denoms, summary.get('b0_multi_item'))} | "
-        f"{_format_score(summary.get('b0_rank'), denoms, summary.get('b0_multi_item'))} | 0 | 0.00 | 初始固定兜底基线 |",
+        f"| B0 | Baseline | baseline | {_format_score(summary.get('b0_rank'), denoms, summary.get('b0_multi_item'))} | "
+        f"{_format_score(summary.get('b0_rank'), denoms, summary.get('b0_multi_item'))} | 0 | 0.00 | Initial fixed fallback |",
     ])
     for row in summary["trajectory"]:
         details = [row["note"]]
         if row.get("salvaged"):
-            details.append("自动挽救提交")
+            details.append("Automatically salvaged commit")
         if row["regressed"]:
-            details.append(f"退步: {', '.join(row['regressed'][:2])}")
+            details.append(f"Regression: {', '.join(row['regressed'][:2])}")
         if row["intercepted"]:
             first = row["intercepted"][0]
-            details.append(f"抢答: {first.get('by')}->{first.get('from')} ({first.get('id')})")
+            details.append(f"Interception: {first.get('by')}->{first.get('from')} ({first.get('id')})")
         if row["uncommitted"]:
-            details.append(f"未提交: {', '.join(row['uncommitted'])}")
-        detail_str = "；".join(part for part in details if part).replace("|", "｜")
+            details.append(f"Uncommitted: {', '.join(row['uncommitted'])}")
+        detail_str = "; ".join(part for part in details if part).replace("|", "｜")
         lines.append(
             f"| R{row['round']:02} | {row['role_name']} (`{row['role']}`) | `{row['decision']}` | "
             f"{_format_score(row['rank'], denoms, row.get('multi_item'))} | "
@@ -478,9 +478,9 @@ def render_run_markdown(summary):
         )
     lines.extend([
         "",
-        "## 3. 各席位采纳/回退漏斗表（Lane Funnel）",
+        "## 3. Lane delivery and acceptance",
         "",
-        "| 席位 | 派单数 | 有效候选 | 采纳数 | 退步数 | 无改善 | 无候选/无效 | 未提交残留 | 跨席抢答 | 累计请求 | 耗时(s) |",
+        "| Lane | Tasks | Valid candidates | Accepted | Regressions | No improvement | No candidate / invalid | Uncommitted files | Routing interceptions | Total requests | Time (s) |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ])
     for item in summary["lane_funnel"]:
@@ -494,9 +494,9 @@ def render_run_markdown(summary):
     if sealed:
         lines.extend([
             "",
-            "## 4. 独立封存验证与测试卷成绩表",
+            "## 4. Independent validation and test results",
             "",
-            "| 卷别 / 版本 | 提交哈希 | 总通过题数 | 要点命中 keypoints | 严格配对 strict_pair | 半步配对 partial_pair | 多轮单段 multi.item | 单轮客观 | 日常开放 everyday | 通用兜底 abstain | 无效追问/套话 over_clarify | 明显答错 fact_error | 改善场景族 | 鲁棒探针 (distractor / paraphrase) |",
+            "| Split / version | Commit | Passed questions | Required points keypoints | Complete pairs strict_pair | Partial pairs partial_pair | Multi-turn items multi.item | Objective single-turn | Everyday tasks everyday | Fallback abstain | Unneeded questions / stock replies over_clarify | Detected errors fact_error | Improved scenario families | Robustness probes (distractor / paraphrase) |",
             "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
         ])
         for idx, item in enumerate(sealed.get("validation", ())):
@@ -504,9 +504,9 @@ def render_run_markdown(summary):
             h = m.get("health") or {}
             commit_short = str(item.get("commit") or "")[:12]
             if item.get("is_final") and item.get("is_dev_final"):
-                tag = "validation (dev_final+final锁定)"
+                tag = "validation (dev_final and final selected)"
             elif item.get("is_final"):
-                tag = "validation (final锁定)"
+                tag = "validation (final selected)"
             elif item.get("is_dev_final"):
                 tag = "validation (dev_final)"
             else:
@@ -588,11 +588,11 @@ def summarize_comparison(compare_dir):
 
 def render_comparison_markdown(summary):
     lines = [
-        f"# 对照实验静态汇总报告：{summary['compare_id']}",
+        f"# Matched comparison report: {summary['compare_id']}",
         "",
-        "## 1. 对照臂横向对比表",
+        "## 1. Comparison between arms",
         "",
-        "| 对照臂 | 并发度 | 自测反馈 | 耗时(s) | 请求数 | 有效候选率 | 采纳数 | 单采纳请求 | 保护题退步 | 跨席抢答 | 未提交残留 | 开发分 | 独立验证分 |",
+        "| Arm | Concurrency | Self-check feedback | Time (s) | Requests | Valid candidate rate | Accepted | Requests per acceptance | Protected regressions | Routing interceptions | Uncommitted files | Development scores | Independent validation scores |",
         "| --- | ---: | --- | ---: | --- | --- | ---: | --- | ---: | ---: | ---: | --- | --- |",
     ]
     for arm in summary["arms"]:

@@ -22,8 +22,8 @@ MAX_BOOTSTRAP_REQUESTS = 16
 MAX_LANE_PASSES = 4
 BOOTSTRAP_ROLE = "formatting"
 BOOTSTRAP_FOCUS = (
-    ("development-single-format-002", "对名单保序去重，按要求的分隔符输出"),
-    ("development-single-format-012", "去掉清单里每项的指定后缀，再按要求连接"),
+    ("development-single-format-002", "Remove duplicate list entries in order and use the requested separator"),
+    ("development-single-format-012", "Remove the specified suffix from each list entry, then join as requested"),
 )
 
 
@@ -47,30 +47,30 @@ def bootstrap_order(parent, attempt, rows, self_check=True):
     row=next((row for row in rows if row["id"]==example_id),None)
     pub_lbl=public_label(row) if row is not None else None
     example="" if row is None else (
-        f'公开练习输入：{row["prompt"]}\n公开参考答：{pub_lbl["reference"]}\n'
-        f'公开判分标签：{json.dumps(pub_lbl,ensure_ascii=False)}\n'
+        f'Public practice input:\n{row["prompt"]}\nPublic reference answer:\n{pub_lbl["reference"]}\n'
+        f'Public scoring labels:\n{json.dumps(pub_lbl,ensure_ascii=False)}\n'
     )
-    check_cmd=("python3 -B .local/self_check.py 核验公开例题与保护点，并对换过数据的输入自测 Bot().reply([用户输入])"
-               if self_check else "python3 -B 对换过数据的输入自测 Bot().reply([用户输入])")
-    chain_hint=("（例如：python3 -B .local/self_check.py && git add -- bot/formatting.py && git commit -m ...，必须用 && 将自测与 git commit 串联在同一条命令中执行）"
-                if self_check else "（必须用 && 将自测与 git commit 串联在同一条命令中执行）")
-    no_probe=("此工单的保护点仅要求非本类格式指令一律返回 None（保留原兜底），严禁读取或用脚本解析 .local/ 目录下的文件（工单已给出完整例题与判分标签，探查 .local/ 会耗尽 8 次请求额度导致无法提交）。\n"
+    check_cmd=("python3 -B .local/self_check.py to verify public targets and guards, then test Bot().reply([user_input]) with changed input values"
+               if self_check else "python3 -B to test Bot().reply([user_input]) with changed input values")
+    chain_hint=(" (example: python3 -B .local/self_check.py && git add -- bot/formatting.py && git commit -m ...; chain the check and commit with && in one shell command)"
+                if self_check else " (chain the check and commit with && in one shell command)")
+    no_probe=("The guard for this task requires returning None for unrelated formatting requests, preserving the fallback. Do not read or parse .local/ files: the complete example and labels are already supplied, and browsing internals can exhaust the eight-request allowance before delivery.\n"
               if self_check else "")
-    return (f"首版交付任务（硬性限制：本会话总共只有 {MAX_TASK_REQUESTS} 次模型请求，超过第 {MAX_TASK_REQUESTS} 次请求会被系统直接强制中断）。"
-            "第一次工具调用一起读 AGENTS.md 和 bot/bot.py，随后直接实现。"
-            "首版工作区按需检出这两个范围。控制器已核对父版，HEAD 分离是正常的，直接在该 HEAD 上提交。\n"
-            f"父版 Git 提交 {parent}。只修改 bot/formatting.py。能力：{focus}。\n"
-            "实现 answer(history, memory)，接受就返回字符串，其他请求返回 None。Bot().reply(history) 会自动调用模块。"
-            "先实现一个最小可用的通用规则，再继续扩展。此工单已经给出范围和公开例子，无需通读题库、评分器或架构文档。\n"
+    return (f"Bootstrap task. Hard limit: this session has {MAX_TASK_REQUESTS} model requests; exceeding request {MAX_TASK_REQUESTS} triggers interruption. "
+            "Read AGENTS.md and bot/bot.py together in the first tool call, then implement the change. "
+            "The bootstrap workspace checks out only these required paths. The controller verified the parent. Detached HEAD is expected; commit on it directly.\n"
+            f"Parent Git commit: {parent}. Edit only bot/formatting.py. Capability: {focus}.\n"
+            "Implement answer(history, memory): return a string for supported requests and None otherwise. Bot().reply(history) calls the module automatically. "
+            "Start with a minimal reusable rule. Scope and public examples are supplied; do not read the whole question bank, scorer or architecture documentation.\n"
             f"{no_probe}"
             f"{example}"
-            "从用户输入提取实际内容与格式要求，其他输入保留兜底。不把样例题号、原句、名字或参考答案写入规则。\n"
-            f"安排一个 exec_command 同时完成写入、用 {check_cmd}，"
-            f"以及自测通过后用 git add -- bot/formatting.py 和 git commit 提交{chain_hint}。不要把提交拆到下一次模型请求。"
-            "若自测未通过，先在剩余轮次内修正再提交。"
+            "Extract content and format requirements from actual input. Preserve the fallback elsewhere. Do not hardcode example IDs, full questions, names or reference answers.\n"
+            f"Use one exec_command call to write the code, run {check_cmd}, "
+            f"and, after the check passes, run git add -- bot/formatting.py and git commit{chain_hint}. Do not defer the commit to the next model request. "
+            "If checks fail, repair within the remaining allowance before committing. "
             "Write one candidate Git commit in English, with these five section prefixes in order: "
             "Problem:, Finding:, Change:, Result:, Evidence and metrics:. State actual measurements. "
-            "整机开发评测由控制器负责。交候选哈希后结束本轮。")
+            "The controller handles whole-bot development scoring. Return the candidate hash and end this task.")
 
 
 def _summarize_target_diagnostics(current, live_targets=()):
@@ -86,10 +86,10 @@ def _summarize_target_diagnostics(current, live_targets=()):
         runtime_len=len(hist)+1
         if runtime_len==1:
             single_count+=1
-            turn_tag="len(history)==1(单轮)"
+            turn_tag="len(history)==1(single-turn)"
         else:
             multi_count+=1
-            turn_tag=f"len(history)=={runtime_len}>=2(多轮)"
+            turn_tag=f"len(history)=={runtime_len}>=2(multi-turn)"
         label=item.get("label") or {}
         action=label.get("action") or "answer"
         action_counts[action]=action_counts.get(action,0)+1
@@ -124,10 +124,10 @@ def _summarize_target_diagnostics(current, live_targets=()):
             runtime_len=2*turn-1
             if runtime_len==1:
                 single_count+=1
-                turn_tag="len(history)==1(单轮)"
+                turn_tag="len(history)==1(single-turn)"
             else:
                 multi_count+=1
-                turn_tag=f"len(history)=={runtime_len}>=2(多轮)"
+                turn_tag=f"len(history)=={runtime_len}>=2(multi-turn)"
             label=chk.get("label") or {}
             action=label.get("action") or "answer"
             action_counts[action]=action_counts.get(action,0)+1
@@ -158,9 +158,9 @@ def _summarize_target_diagnostics(current, live_targets=()):
     act_str=", ".join(f"{k}={v}" for k,v in action_counts.items())
     rsn_str=", ".join(f"{k}={v}" for k,v in reason_counts.items())
     return (
-        f"轮数结构(单轮 len(history)==1: {single_count}, 多轮 len(history)>=2: {multi_count}) | "
-        f"期望动作(label.action: {act_str}) | 失败死因(reason: {rsn_str}) | "
-        f"逐题诊断: {'; '.join(items)}"
+        f"Turn structure (single-turn len(history)==1: {single_count}, multi-turn len(history)>=2: {multi_count}) | "
+        f"Expected actions (label.action: {act_str}) | Failure reasons (reason: {rsn_str}) | "
+        f"Item diagnostics: {'; '.join(items)}"
     )
 
 
@@ -171,120 +171,120 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
               for row in previous]
     notes=[role_note] if isinstance(role_note,dict) else list(role_note or ())
     latest_note=notes[-1] if notes else None
-    board_hint=f"及 .local/lane-notes/{role}.md（如有）" if self_check else ""
+    board_hint=f", and .local/lane-notes/{role}.md if present" if self_check else ""
     subdir=f"bot/lanes/{role}/"
     draft_rel=None
     if self_check and latest_note and latest_note.get("uncommitted_draft"):
         draft_name=Path(latest_note.get("uncommitted_draft_file") or lane["path"]).name
         draft_rel=f".local/drafts/{draft_name}"
-    draft_hint=(f"；本席上一轮有未提交完整代码草稿已保存在 {draft_rel}，可直接读取或复制回 {lane['path']} 继续修补，无需从零重写"
+    draft_hint=(f"; the previous full uncommitted draft is saved at {draft_rel}. Read it or copy it back to {lane['path']} and continue the repair rather than starting over"
                 if draft_rel else "")
     use_mem=bool(has_memory and role!="dialogue_state")
-    mem_read="、bot/memory.py" if use_mem else ""
-    mem_except="（共享记忆 bot/memory.py 除外）" if use_mem else ""
+    mem_read=", bot/memory.py" if use_mem else ""
+    mem_except=" (except shared memory in bot/memory.py)" if use_mem else ""
     focus_skill=next((item.get("skill") for item in current if isinstance(item,dict) and item.get("skill")),None)
     is_single_batch=bool(current) and all(not item.get("history") for item in current if isinstance(item,dict))
     is_multi_batch=bool(current) and any(item.get("history") for item in current if isinstance(item,dict))
     if role=="answer_routing":
         role_guard=(
-            "本席位于路由链最末位（回复组织与兜底席），日常交流、寒暄、共情与生活建议以 5～20 字为最佳（最多不超过 45 字，拒绝长篇说教与生硬套话），通知拟稿与多条件澄清按实际要素完整表达，请按五档置信度返回 (score, reply)，且由于 Bot.reply 采用全局最高分仲裁（专席命中均为 1.0 分），本席在最末尾不要返回 None，而是返回 0.15 分温和陈述兜底以彻底消除拒答："
-            "① 多轮上下文续接与前文回顾（0.72~0.85分）：a) 当 len(history) == 3、首轮请求代拟消息/通知、次轮助手追问缺项、本轮用户补齐要素时，剥离首轮委托前缀并加上得体称呼合并成稿（严禁在 len(history) > 1 时重复追问）；b) 当上轮刚询问具体目标对象、本轮用户仅回复简短属性或规格词时，返回 0.76 分确认该属性并继续追问具体目标对象；c) 当用户要求回顾或复述前文交代过的内容时，从前文用户轮 history[0::2][:-1] 提取信息如实归纳复述（对不同问法区分句式以免连续提问触发复读）；"
-            "② 单轮委托拟稿、泛指请求澄清与线下能力边界（0.58~0.65分）：严禁拦截含客观陈述材料或末句含事实求解疑问词的客观材料题！对已有具体交代事项的单轮通知或传话，必须彻底剥离委托指令外壳，群体通知加自然称呼抬头，个人传话将第三人称代词转换为第二人称，严禁原句照抄包裹套话；对缺乏具体对象名词的泛指代办委托，主动返回 0.58 分询问具体对象并说明可协助整理清单（严禁对泛指名词胡乱追问固定规格或直接当陈述句打发）；对涉及线下实体代劳的请求，返回 0.58 分简短表达关怀并说明数字助手的线上能力边界与替代协助方式；"
-            "③ 助手自身元问题与用户日程主语消歧（0.52~0.56分，首轮及多轮均生效）：当用户询问其自身今日待办或日程安排（含今日时间词且不含对助手的提问词）时，优先返回 0.56 分回应用户日程记录状态，严禁混淆主语误答成助手自身功能介绍！对针对助手的元问题按意图严格区分 4 类不同话术以防连续复读：a) 问身份定义说明离线中文对话助手定位；b) 问功能范围列举常识解答、账目核算、文本整理、消息代拟与日常陪聊；c) 问运行目的说明离线环境随时可用以便响应需求并协助整理核算；d) 问当前状态说明当前就绪等待指令；"
-            "④ 话题接话、日常问候共情、情绪极性守卫与陈述登记（0.35~0.55分）：对书名号作品话题、出行意向分享与追问、对话体验反馈、日常问候道别、高频生活咨询与近况倾诉，顺应话题核心概念与情感极性自然回应（严禁在负面倾诉或抱怨语境上颠倒情绪极性使用正向庆贺词）；若无问号陈述句含记账、报备或清单列举特征，优先返回 0.35 分简短确认登记，避免误入闲聊模板；"
-            "⑤ 多轮纠偏确认与 0.15 分非拒答温和兜底：仅当用户在多轮中间明确纠偏或叮嘱核对时返回 0.20 分简短确认（严禁对所有非问句无脑返回同句）；对未命中上述分支的其余任何输入，在函数末尾返回 0.15 分的不含问号、不含武断数字的温和陈述句（按末句是否为问句区分句式，若与上一轮助手回复 history[-2] 相同则切换备选句式防复读）；"
+            "This is the final reply-composition/fallback lane. For casual conversation, greetings, empathy and everyday advice, aim for 5-20 Chinese characters, at most 45; avoid lectures and stock phrases. Drafts and multi-condition clarification must include all required information. Return (score, reply) using five tiers. Bot.reply chooses the global maximum and specialists use 1.0. At the final fallback, return a gentle statement with score 0.15 rather than None: "
+            "1. Continuation and recall (0.72-0.85): when len(history) == 3 and the user supplies details after the assistant requested them for a draft, remove the original delegation prefix and produce the complete message with a suitable greeting; do not repeat that request when len(history) > 1. If a user supplies only an attribute after being asked for the object, acknowledge the attribute at 0.76 and still ask for the specific object. For recall requests, summarize previous user messages from history[0::2][:-1] faithfully; vary phrasing across differently worded requests to avoid repetition. "
+            "2. Single-turn drafting, broad requests and physical-task limits (0.58-0.65): do not intercept objective questions about supplied material. For complete drafting requests, remove the instruction wrapper, greet a group naturally and turn third-person references into direct address for personal messages. Do not wrap the original question in stock phrases. For a request without a specific object, use 0.58 to ask what it is and offer list support; do not ask an arbitrary specification or dismiss it as a statement. For physical errands, use 0.58 to express care, explain the digital assistant's limits and offer an alternative. "
+            "3. Assistant questions versus the user's schedule (0.52-0.56, in single and multi-turn contexts): if the user asks about today's own tasks, with a time cue and no question about the assistant, use 0.56 to answer about schedule records, not assistant capabilities. Distinguish four assistant intents to prevent repeated introductions: identity as an offline Chinese assistant; capabilities such as facts, accounts, text, drafting and chat; purpose as offline availability for assistance; and current readiness for instructions. "
+            "4. Open topics, greetings, empathy and statement acknowledgment (0.35-0.55): respond naturally to titled works, travel plans and follow-ups, dialogue-quality feedback, greetings, farewells, daily advice and experiences. Match the topic and emotional direction; never congratulate a negative complaint. For an expense, report or list statement without a question mark, prefer a brief registration acknowledgment at 0.35 instead of a small-talk template. "
+            "5. Correction acknowledgment and fallback: use 0.20 only for an explicit mid-conversation correction or reminder to check; do not give the same acknowledgment for every statement. For other unmatched inputs return a gentle statement at 0.15 with no question mark or invented numbers. Distinguish question/statement phrasing; if it repeats history[-2], choose another phrase. "
         )
     elif role in {"reasoning","formatting","followup"} and is_single_batch:
         clarify_guard=(
-            "单轮缺项追问（single_clarify）仅当句子含明确委托代办词且针对具体事项缺少必要执行槽位（如时间、地点、对象、方式或规格）时才触发，"
-            "严禁对宾语为泛指名词的空泛请求强行追问具体规格（遇到泛指请求必须返回 None 交由下游询问具体事项），也严禁拦截含多笔数值明细或条件偏好的普通陈述句；"
+            "Trigger single_clarify only for an explicit delegated task with a concrete object that lacks a necessary detail such as time, place, object, method or specification. "
+            "For a generic-object request, return None so a later module can ask for the specific task; do not force a specification question. Do not intercept ordinary statements containing multiple amounts, conditions or preferences. "
             if role=="followup" else (
-                "单轮数学与材料题入口必须校验末句含问号或明确疑问词（严禁把仅含数值但无疑问词的记账或方案陈述句当算术题抢答），匹配量词字符集须带方括号 ([%s])，需全面覆盖：① 比例折扣（先乘折扣率再加减偏移量）、② 满减加附加费与汉数字人数均摊、③ 单价×数量多品类累加（识别口语化货币小数）、④ 速度×时间与多段路程累加、⑤ 单位换算与容器分装整除/余数、⑥ 分段阶梯计费与加购总价；"
+                "For single-turn math/material tasks, require a final question mark or explicit question word; do not treat numerical expense/plan statements as arithmetic questions. Put quantity character classes in brackets ([%s]). Cover proportional discounts before offsets, threshold discounts plus fees and division by Chinese-number group sizes, unit price times quantity across items including spoken decimals, speed times time across journey segments, unit conversion and container quotient/remainder, and tiered fees plus extras. "
                 if role=="reasoning" else ""
             )
         )
         role_guard=(
-            "本单目标均为单轮题（运行时 len(history) == 1，背景材料与末句均在 history[0] 同一段话内，"
-            "请按标点切分前文条件与末句，并在该单轮子模块入口守卫 if len(history) != 1: return None 以免误抢多轮题；"
+            "All targets in this task are single-turn: len(history) == 1, with material and the final question together in history[0]. "
+            "Split conditions from the final question by punctuation. Guard the single-turn plugin with if len(history) != 1: return None to avoid intercepting multi-turn tasks. "
             f"{clarify_guard}"
-            "命中本类规则时统一返回 1.0 分）；"
+            "Return score 1.0 when the rule matches. "
         )
     elif (role=="dialogue_state" or role in {"reasoning","formatting","followup"}) and is_multi_batch:
         multi_guard=(
-            "改口撤回（revision）需扫描初始主选/备选所在轮之后的所有用户轮（含末轮问句的非疑问前半句）并支持直接改选备选方案或撤回改口回到原确认项；"
-            "多轮约束筛选（constraints）仅解析冒号后分号/顿号或命名并列候选方案，严禁把无冒号的普通逗号问句强拆成假选项，且遇到改口、撤回或数值汇总提问词时返回 None 让路；"
-            "指代消解（reference）对含改口、撤回或行程冲突变动词的题目返回 None 让路；"
+            "For revision, scan every user turn after the original main/backup choice, including a statement before the latest question. Support switching to a backup or withdrawing a correction to restore the prior confirmed choice. "
+            "For constraints, parse explicitly named parallel alternatives or alternatives after a colon separated by semicolons/list punctuation. Do not split a normal comma-separated question without a colon into fake options. Return None for correction, withdrawal or total-calculation questions. "
+            "For reference resolution, return None on correction, withdrawal or schedule-conflict changes so the appropriate module handles them. "
         )
         role_guard=(
-            "本单目标均为多轮配对题（运行时 len(history) >= 2，history 按 [用户0, 助手1, 用户2, 助手3, ..., 当前用户] 严格交替，"
-            "所有偶数下标 history[0::2] 或 memory.get('user_turns') 才是用户发言，奇数下标是助手回复，抽取数值、事项、改口与候选方案时必须只遍历用户轮 history[0::2] 以免把助手回复里的数字重复累加；"
-            "请在该多轮子模块入口守卫 if len(history) < 2: return None 且校验末轮 history[-1] 为明确提问句，切勿将非提问的日常倾诉或陈述句误判为多轮提问；"
-            "合并计算（combine）需区分正向累加与退换/扣减/优惠，遇到后轮更正同名事项或上一笔金额时必须用新金额覆盖同名事项或保底覆盖上一笔记录（严禁把被否定/退换的旧金额与新金额重复相加），且仅当对话明确含多人分摊或均摊语境时才输出分摊话术，普通个人记账合计统一输出总额（严禁无脑套用分摊话术）；若末轮带单选指代词且前文有多个并列候选方案则应返回 None 交给指代消解；"
+            "All targets in this task are multi-turn pairs: len(history) >= 2, alternating [user_0, assistant_1, user_2, assistant_3, ..., current_user]. "
+            "Only even indices history[0::2], or memory.get('user_turns'), are user messages. Odd indices are assistant replies. Extract amounts, tasks, corrections and options only from user turns to avoid counting assistant numbers twice. "
+            "Guard the multi-turn plugin with if len(history) < 2: return None and require a clear question in history[-1]. Do not misread an ordinary statement or emotional disclosure as a question. "
+            "For combine, distinguish addition from returns, deductions and discounts. Later corrections replace the amount for the named item, or the preceding entry as a fallback; never add both the rejected old amount and its replacement. Use bill-splitting wording only when the context explicitly requests splitting, otherwise report a general total. If the final question selects one of several earlier alternatives, return None for reference resolution. "
             f"{multi_guard}"
-            "命中本类规则时统一返回 1.0 分，严禁用 0.96/0.99 跨子模块抢分）；"
+            "Use score 1.0 for matching specialist rules; do not compete across plugins with 0.96 or 0.99. "
         )
     else:
         role_guard=""
     plugin_stem=f"single_{focus_skill}" if (role=="followup" and is_single_batch and focus_skill) else focus_skill
     plugin_hint=(
-        f"（Bot.reply 会自动扫描并调用 {subdir}*.py 中定义的 answer(history, memory)，"
-        f"若 {lane['path']} 已有较多逻辑，建议直接新建或修改独立子技能插件 {subdir}{plugin_stem}.py 实现 answer(history, memory)，"
-        f"无需改动已有的 {lane['path']} 即可零冲突生效）"
+        f" (Bot.reply automatically discovers answer(history, memory) in {subdir}*.py. "
+        f"If {lane['path']} is already large, create or edit the separate plugin {subdir}{plugin_stem}.py with answer(history, memory). "
+        f"It is loaded without editing {lane['path']}.) "
         if (plugin_stem and role!="dialogue_state") else (
-            f"（Bot.reply 会自动扫描并调用 {subdir}*.py 中定义的 observe(turns)/analyze(turns) 并入 memory['facts'] 以及调用 answer(turns, memory)，"
-            f"建议在 {subdir}{plugin_stem}.py 中实现独立子模块以零冲突扩展共享状态与多轮回答）"
+            f" (Bot.reply automatically calls observe(turns)/analyze(turns) in {subdir}*.py into memory['facts'], and also calls answer(turns, memory). "
+            f"Use {subdir}{plugin_stem}.py for an independent shared-state or multi-turn answer plugin.) "
             if (plugin_stem and role=="dialogue_state") else ""
         )
     )
     if use_mem:
         mem_step2=(
-            f"{role_guard}本单所有错例聚焦同一核心能力的不同场景，请优先消费共享记忆参数 memory['facts'] 与 memory['topic']"
-            "（下方公开错例已内联展示当前 bot/memory.py 提取的 memory_observed 快照），"
-            "提炼去名词化的跨场景通用算子与句法槽位规则（严禁针对单题特定人名、商品名、房间号、歌名或数值硬编码窄分支）！"
+            f"{role_guard}These failures target the same capability in different scenarios. Prefer shared memory['facts'] and memory['topic']; "
+            "the examples below include memory_observed snapshots from the current bot/memory.py. "
+            "Extract general operators and syntax/slot rules independent of specific nouns. Do not hardcode branches for a question's names, products, room numbers, songs or values. "
         )
     else:
         mem_step2=(
-            f"{role_guard}本单所有错例聚焦同一核心能力的不同场景，请提炼去名词化的跨场景通用算子与句法槽位规则"
-            "（多轮配对题必须用同一套逻辑同时覆盖 -a 与 -b 正反条件，严禁针对单题特定人名、商品名、房间号、歌名或数值硬编码窄分支）！"
+            f"{role_guard}These failures target the same capability in different scenarios. Extract general operators and syntax/slot rules independent of specific nouns. "
+            "The same logic must handle both -a and -b conditions of a pair. Do not hardcode question-specific names, products, room numbers, songs or values. "
         )
     if self_check:
-        check_step=(f"请严格按三步闭环在 {MAX_TASK_REQUESTS} 次请求内完成交付（硬性限制：超过第 {MAX_TASK_REQUESTS} 次请求会话立即强制中断）：\n"
-                    f"第一步（合并读取与定位）：用第 1 次工具调用一并读取 AGENTS.md、bot/bot.py{mem_read}、{lane['path']}（如存在）{board_hint}{draft_hint}，"
-                    "结合下方公开错例（已含完整 label 判分条件）、公开保护题与本席上次尝试定位问题；"
-                    f"严禁读取或用脚本解析 .local/cases.json、.local/rule_score.py、.local/self_check.py 源码，严禁跨席读取其他席位的 bot/*.py 文件{mem_except}（探查无关文件会耗尽轮次导致无法提交）；\n"
-                    f"第二步（编写最小可用规则）：本席主入口为 {lane['path']}，如需拆分辅助子模块可放在专属子目录 {subdir} 下{plugin_hint}，编写最小可用规则；{mem_step2}严禁手写复杂的 /tmp 临时测试脚本或多余 heredoc；\n"
-                    f"第三步（保底提交或限次修正）：写完代码直接运行 python3 -B .local/self_check.py，且必须在同一条 exec_command 中用 && 串联 git add -- {lane['path']}（若使用了 {subdir} 则一并 git add）和 git commit 保底交付，"
-                    "使自测通过（退出码 0）的当轮直接完成提交，绝不要把运行 self_check.py 和执行 git commit 拆成两次模型请求！"
-                    "若 self_check.py 报保护题退步或目标题未过（退出码非 0），&& 后的提交不会执行，请在剩余请求额度内最多修正 1～2 次并再次用“自测 && git commit”串联命令提交（若同轮内第二次提交必须使用 git commit --amend），"
-                    "切勿在未提交状态下耗尽 8 次请求。\n")
+        check_step=(f"Complete the three-step loop within {MAX_TASK_REQUESTS} requests. Exceeding request {MAX_TASK_REQUESTS} interrupts the session:\n"
+                    f"Step 1 (read and locate): in the first tool call, read AGENTS.md, bot/bot.py{mem_read}, {lane['path']} if present{board_hint}{draft_hint}. "
+                    "Locate the problem using the public failures with full labels, public guards and your lane's prior attempt. "
+                    f"Do not read or parse .local/cases.json, .local/rule_score.py or the source of .local/self_check.py. Do not read other lanes' bot/*.py files{mem_except}; unrelated browsing can exhaust the delivery budget.\n"
+                    f"Step 2 (implement): your entrypoint is {lane['path']}; helpers belong in {subdir}{plugin_hint}. Write a minimal reusable rule. {mem_step2}Do not write complex temporary /tmp test scripts or unnecessary heredocs.\n"
+                    f"Step 3 (check and commit): run python3 -B .local/self_check.py and chain git add -- {lane['path']} plus git commit with && in the same exec_command call; also stage helpers in {subdir}. "
+                    "A passing check (exit 0) must deliver the commit in that same request. Do not split self_check.py and git commit into separate model requests. "
+                    "If a guard regresses or targets fail (nonzero exit), && prevents the commit. Make at most one or two repairs within the remaining allowance, then repeat the chained command. For a second commit in the same task, use git commit --amend. "
+                    "Do not exhaust eight requests with uncommitted work.\n")
     else:
-        check_step=(f"请严格按三步闭环在 {MAX_TASK_REQUESTS} 次请求内完成交付（硬性限制：超过第 {MAX_TASK_REQUESTS} 次请求会话立即强制中断）：\n"
-                    f"第一步（合并读取与定位）：用第 1 次工具调用一并读取 AGENTS.md、bot/bot.py{mem_read} 与 {lane['path']}（如存在），定位公开错例问题；严禁跨席读取其他席位的 bot/*.py 文件{mem_except}；\n"
-                    f"第二步（编写最小可用规则）：本席主入口为 {lane['path']}，如需拆分辅助子模块可放在专属子目录 {subdir} 下，编写最小可用规则；{mem_step2}严禁手写复杂的 /tmp 临时测试脚本或多余 heredoc；\n"
-                    f"第三步（保底提交或限次修正）：用 python3 -B 检查换过数据的输入时，在同一条命令中用 && 串联 git add -- {lane['path']}（若使用了 {subdir} 则一并 git add）和 git commit 保底交付（若同轮内第二次提交必须使用 git commit --amend），"
-                    "切勿在未提交状态下耗尽 8 次请求。\n")
+        check_step=(f"Complete the three-step loop within {MAX_TASK_REQUESTS} requests. Exceeding request {MAX_TASK_REQUESTS} interrupts the session:\n"
+                    f"Step 1 (read and locate): read AGENTS.md, bot/bot.py{mem_read} and {lane['path']} if present in the first tool call. Locate the public failure. Do not read other lanes' bot/*.py files{mem_except}.\n"
+                    f"Step 2 (implement): your entrypoint is {lane['path']}; helpers belong in {subdir}. Write a minimal reusable rule. {mem_step2}Do not write complex temporary /tmp tests or unnecessary heredocs.\n"
+                    f"Step 3 (check and commit): test changed input values with python3 -B and chain git add -- {lane['path']} and git commit with && in the same command; stage any helpers in {subdir} too. For a second commit in this task, use git commit --amend. "
+                    "Do not exhaust eight requests with uncommitted work.\n")
     extra=""
     diag_summary=_summarize_target_diagnostics(current,live_targets)
     if diag_summary:
-        extra+=f"本单错例客观诊断摘要：{diag_summary}\n"
+        extra+=f"Target diagnostic summary: {diag_summary}\n"
     if live_targets:
-        extra+=f"连续对话检查点目标：{json.dumps(live_targets,ensure_ascii=False)}\n"
+        extra+=f"Live-dialogue checkpoint targets:\n{json.dumps(live_targets,ensure_ascii=False)}\n"
     if self_check:
-        extra+=f"公开保护题：{json.dumps(guards,ensure_ascii=False)}\n"
+        extra+=f"Public guards:\n{json.dumps(guards,ensure_ascii=False)}\n"
         if latest_note is not None:
-            extra+=f"本席历史黑板：.local/lane-notes/{role}.md（累计 {len(notes)} 次尝试，可查看历次退步、抢答与未提交提醒）\n"
+            extra+=f"Lane notes: .local/lane-notes/{role}.md ({len(notes)} attempts; review regressions, interceptions and unfinished work)\n"
         if draft_rel is not None:
-            extra+=f"本席未提交完整草稿：{draft_rel}（可直接复用修补并串联 python3 -B .local/self_check.py && git add -- {lane['path']} && git commit 提交）\n"
+            extra+=f"Full uncommitted draft: {draft_rel}; reuse and repair it, then chain python3 -B .local/self_check.py && git add -- {lane['path']} && git commit.\n"
     if latest_note is not None:
         brief_note={k:v for k,v in latest_note.items() if k not in {"uncommitted_draft","uncommitted_draft_file","uncommitted_drafts"}}
-        extra+=f"本席上次尝试：{json.dumps(brief_note,ensure_ascii=False)}\n"
-    return (f"本轮席位：{lane['name']}。本席主入口为 {lane['path']}，如需拆分辅助子模块可放在专属子目录 {subdir} 下（提交时一并 git add）。已核对父版 Git 提交 {parent}。\n"
-            "工作区内只有必要的本地源码和约定，分离 HEAD 可直接提交。\n"
+        extra+=f"Previous lane attempt:\n{json.dumps(brief_note,ensure_ascii=False)}\n"
+    return (f"Lane: {lane['name']}. Entrypoint: {lane['path']}. Helpers belong in {subdir}; include them in git add. Verified parent Git commit: {parent}.\n"
+            "The workspace contains only required local source and agreements. Commit directly on the detached HEAD.\n"
             f"{check_step}"
             f"{lane['instructions']}\n"
-            f"公开错例：{json.dumps(current,ensure_ascii=False)}\n"
+            f"Public failures:\n{json.dumps(current,ensure_ascii=False)}\n"
             f"{extra}"
-            f"上一批公开决定：{json.dumps(feedback,ensure_ascii=False)}\n{PROMPT}")
+            f"Previous batch's public decisions:\n{json.dumps(feedback,ensure_ascii=False)}\n{PROMPT}")
 
 
 def choose_cases(outcome, deck, attempt, role, limit=2, role_note=None, *, paired_capability=False):
@@ -804,7 +804,7 @@ def summarize_role_note(record, commit_message, role, rows, output, workspace=No
             status_lines=[line.strip() for line in status.splitlines() if line.strip()]
             uncommitted=[line.split()[-1] for line in status_lines]
             if uncommitted:
-                tried=f"{tried} | 未提交工作区改动: {', '.join(uncommitted)}"
+                tried=f"{tried} | Uncommitted workspace changes: {', '.join(uncommitted)}"
                 ordered=sorted(status_lines,key=lambda l:(0 if l.startswith("??") else 1))
                 for line in ordered:
                     rel=line.split()[-1]
@@ -862,7 +862,7 @@ def summarize_role_note(record, commit_message, role, rows, output, workspace=No
                 raw_ws_note=ws_note_file.read_text(encoding="utf-8",errors="replace").strip()
                 custom_lines=[
                     ln.strip() for ln in raw_ws_note.splitlines()
-                    if ln.strip() and not ln.startswith(("# 席位黑板","- 目标模块","- 负责技能","- 累计尝试","## 第 ","- 尝试摘要","- 未提交残留","- 上次未提交","- 题目 ","- 跨席抢答","```"))
+                    if ln.strip() and not ln.startswith(("# 席位黑板","- 目标模块","- 负责技能","- 累计尝试","## 第 ","- 尝试摘要","- 未提交残留","- 上次未提交","- 题目 ","- 跨席抢答","```","# Lane notes:","- Target module:","- Skills:","- Attempts:","## Round ","- Attempt summary:","- Uncommitted files:","- Previous draft","- Case ","- Routing interception:"))
                 ]
                 if custom_lines:
                     note["agent_reflection"]="; ".join(custom_lines[-2:])[:200]
@@ -880,26 +880,26 @@ def format_lane_board(role, notes):
     lane=LANES[role]
     items=[notes] if isinstance(notes,dict) else list(notes or ())
     lines=[
-        f"# 席位黑板：{lane['name']} ({role})",
-        f"- 目标模块：`{lane['path']}`",
-        f"- 负责技能：{', '.join(lane['skills'])}",
-        f"- 累计尝试次数：{len(items)}",
+        f"# Lane notes: {lane['name']} ({role})",
+        f"- Target module: `{lane['path']}`",
+        f"- Skills: {', '.join(lane['skills'])}",
+        f"- Attempts: {len(items)}",
     ]
     for note in items:
-        lines.append(f"\n## 第 {note.get('round','?')} 轮 — 决定：{note.get('decision','unknown')}")
-        lines.append(f"- 尝试摘要：{note.get('tried','')}")
+        lines.append(f"\n## Round {note.get('round','?')} — Decision: {note.get('decision','unknown')}")
+        lines.append(f"- Attempt summary: {note.get('tried','')}")
         if note.get("uncommitted"):
-            lines.append(f"- 未提交残留提醒：{', '.join(note['uncommitted'])}（请先保底 git commit，切勿在未提交状态下耗尽轮次）")
+            lines.append(f"- Uncommitted files: {', '.join(note['uncommitted'])}; deliver a passing commit before exhausting the allowance.")
         if note is items[-1] and note.get("uncommitted_draft"):
             draft_name=note.get("uncommitted_draft_file") or Path(lane["path"]).name
-            lines.append(f"- 上次未提交代码草稿（完整文件已保存在 `.local/drafts/{draft_name}`，可直接复用修补并串联 self_check.py && git commit 提交）：\n```python\n"
+            lines.append(f"- Previous draft (full file in `.local/drafts/{draft_name}`; reuse, repair and chain self_check.py && git commit):\n```python\n"
                          + note["uncommitted_draft"][:4500].rstrip() + "\n```")
         for case in note.get("cases",()):
-            lines.append(f"- 题目 {case.get('id')} ({case.get('kind')}): reason={case.get('reason')} | "
+            lines.append(f"- Case {case.get('id')} ({case.get('kind')}): reason={case.get('reason')} | "
                          f"module={case.get('module')} | prompt={case.get('prompt','')}")
         for item in note.get("intercepted",()):
-            lines.append(f"- 跨席抢答：{item.get('id')} 原由 {item.get('from')} 通过，被 {item.get('by')} 截走"
-                         f"（reason={item.get('reason')}）")
+            lines.append(f"- Routing interception: {item.get('id')} previously passed via {item.get('from')}, then was taken by {item.get('by')}"
+                         f" (reason={item.get('reason')})")
     return "\n".join(lines)+"\n"
 
 
@@ -1026,18 +1026,18 @@ def format_plan_md(outcome, rows, role_history, current_role=None):
     fe=hl.get("fact_error",{"count":0,"total":len(rows)})
     by_skill=stats.get("by_skill",{})
     lines=[
-        "# Autoresearch & RSI 持久计划表 (PLAN.md)",
+        "# Autoresearch & RSI persistent plan (PLAN.md)",
         "",
-        "## 1. 全局三支柱与四维健康度进度",
-        f"- 总通过题数 (`total_passed`): `{tp.get('passed',0)}/{tp.get('total',len(rows))}` | 要点命中 (`keypoints`): `{kp.get('passed',0)}/{kp.get('total',0)}`",
-        f"- 多轮支柱 (`multi_turn`): 严格配对 `{sp.get('passed',0)}/{sp.get('total',0)}` · 半步配对 `{pp.get('passed',0)}/{pp.get('total',0)}` · 单段 `{mi.get('passed',0)}/{mi.get('total',0)}`",
-        f"- 客观支柱 (`knowledge_task`): `{so.get('passed',0)}/{so.get('total',0)}` | 日常支柱 (`everyday`): `{ev.get('passed',0)}/{ev.get('total',0)}`",
-        f"- 四维健康度: `abstain={ab.get('count',0)}/{ab.get('total',len(rows))}` · `over_clarify={oc.get('count',0)}/{oc.get('total',len(rows))}` · `fact_error={fe.get('count',0)}/{fe.get('total',len(rows))}`",
+        "## 1. Capability and dialogue-health progress",
+        f"- Passed questions (`total_passed`): `{tp.get('passed',0)}/{tp.get('total',len(rows))}` | Required points (`keypoints`): `{kp.get('passed',0)}/{kp.get('total',0)}`",
+        f"- Multi-turn (`multi_turn`): complete pairs `{sp.get('passed',0)}/{sp.get('total',0)}` · partial pairs `{pp.get('passed',0)}/{pp.get('total',0)}` · items `{mi.get('passed',0)}/{mi.get('total',0)}`",
+        f"- Objective tasks (`knowledge_task`): `{so.get('passed',0)}/{so.get('total',0)}` | Everyday tasks (`everyday`): `{ev.get('passed',0)}/{ev.get('total',0)}`",
+        f"- Dialogue health: `abstain={ab.get('count',0)}/{ab.get('total',len(rows))}` · `over_clarify={oc.get('count',0)}/{oc.get('total',len(rows))}` · `fact_error={fe.get('count',0)}/{fe.get('total',len(rows))}`",
         "",
-        "## 2. 各席位子能力进度与迭代计划",
+        "## 2. Lane skill progress and iteration plan",
     ]
     for lane_id, lane_spec in LANES.items():
-        marker=" (当前激活席位)" if lane_id==current_role else ""
+        marker=" (active lane)" if lane_id==current_role else ""
         skill_parts=[]
         for sk in lane_spec["skills"]:
             for prefix in ("single/","pair/"):
@@ -1048,12 +1048,12 @@ def format_plan_md(outcome, rows, role_history, current_role=None):
         notes=list((role_history or {}).get(lane_id,()))
         kept=sum(1 for n in notes if isinstance(n,dict) and n.get("decision")=="accepted")
         last_note=notes[-1] if notes else None
-        last_summary=(f"第{last_note.get('round')}轮 `{last_note.get('decision')}`: {str(last_note.get('tried',''))[:90]}"
-                      if isinstance(last_note,dict) else "尚无尝试")
+        last_summary=(f"Round {last_note.get('round')} `{last_note.get('decision')}`: {str(last_note.get('tried',''))[:90]}"
+                      if isinstance(last_note,dict) else "No attempts yet")
         fail_diag=_lane_failure_breakdown(outcome,rows,lane_id)
-        lines.append(f"- **{lane_spec['name']} (`{lane_id}`)**{marker}: 采纳 `{kept}/{len(notes)}` 轮 | "
-                     + (" · ".join(skill_parts) if skill_parts else "共享记忆支撑")
-                     + f" | 未过诊断: `{fail_diag}` | 最近状态: {last_summary}")
+        lines.append(f"- **{lane_spec['name']} (`{lane_id}`)**{marker}: accepted `{kept}/{len(notes)}` rounds | "
+                     + (" · ".join(skill_parts) if skill_parts else "Shared-memory support")
+                     + f" | Failure diagnostics: `{fail_diag}` | Latest state: {last_summary}")
     return "\n".join(lines)+"\n"
 
 
@@ -1121,21 +1121,21 @@ def sync_agent_memory(token_file, project, run, role, notes, outcome, rows, *, r
             f"updated_at: {today}",
             "---",
             "",
-            f"# {lane['name']} (`{role}`) — 本场实验 RSI 自进化记忆",
-            f"- 当前子能力得分: `{score_hook}` | 已采纳轮数: `{len(kept_notes)}/{len(items)}`",
-            f"- 当前未过题死因诊断 (`failure_modes`): `{fail_diag}`（`abstain`=漏召回拒答，`fact_error`=算错/串台，`detail_missing`=漏关键要素，`action_mismatch`=直答/反问错位）",
-            f"- 最近一轮 (R{last_rnd}) 决定: `{last_dec}` — {last_tried}",
+            f"# {lane['name']} (`{role}`) — RSI memory for this experiment",
+            f"- Current skill scores: `{score_hook}` | Accepted rounds: `{len(kept_notes)}/{len(items)}`",
+            f"- Failure modes (`failure_modes`): `{fail_diag}` (`abstain`=missed coverage/refusal, `fact_error`=wrong calculation or context, `detail_missing`=missing required information, `action_mismatch`=answer/clarification mismatch)",
+            f"- Latest round (R{last_rnd}) decision: `{last_dec}` — {last_tried}",
             "- **Why:** Preserve passing rules, prevent cross-domain template leakage (always respect `label.incompatible` and context boundaries), and avoid repeating rejected patterns or uncommitted timeouts.",
             f"- **How to apply:** Read `.local/PLAN.md` and `.local/lane-notes/{role}.md`; keep existing passing branches intact and chain `self_check.py && git commit`.",
         ]
         reflections=[n.get("agent_reflection") for n in items if isinstance(n,dict) and n.get("agent_reflection")]
         if reflections:
-            body_lines.append(f"- **本席自省笔记回流 (`agent_reflection`):** {reflections[-1]}")
+            body_lines.append(f"- **Lane reflection (`agent_reflection`):** {reflections[-1]}")
         if last_note.get("uncommitted_draft_file"):
             df=last_note["uncommitted_draft_file"]
-            body_lines.append(f"- **待恢复草稿提醒:** 上一轮遗留未提交草稿 `.local/drafts/{df}`，本轮可直接复用修补并立即提交。")
+            body_lines.append(f"- **Draft to recover:** `.local/drafts/{df}` remains uncommitted from the previous round; reuse, repair and commit it promptly.")
         for c in last_note.get("cases",())[:2]:
-            body_lines.append(f"- 待修复/回归错例 `{c.get('id')}` ({c.get('kind')}): `reason={c.get('reason')}` | `module={c.get('module')}`")
+            body_lines.append(f"- Repair/regression case `{c.get('id')}` ({c.get('kind')}): `reason={c.get('reason')}` | `module={c.get('module')}`")
         body_text="\n".join(body_lines)+"\n"
     for d in target_dirs:
         try:

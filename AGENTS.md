@@ -2,6 +2,8 @@
 
 Follow the controller's current work order. Keep branches, candidates, commits and raw evidence local. Do not push or open a pull request without authorization.
 
+Write instructions, hypotheses, plans, reflections, lane notes and progress summaries in English. Keep Chinese dialogue examples and bot replies in Chinese, clearly separated as quoted task data. Translate a whole instruction block rather than mixing prose languages within it. See the [language policy](docs/language-policy.md).
+
 ## Scope and ownership
 
 - The [shared prompt](prompts/system.md) defines the common task. The [role configuration](penguin/projects.json) defines roles and file permissions. Edit only your assigned `bot/<module>.py` and `bot/lanes/<role>/` files. Include new helpers in the commit.

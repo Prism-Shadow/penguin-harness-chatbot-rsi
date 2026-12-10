@@ -74,7 +74,7 @@ def run_pipeline(args, dev, evaluator, evaluator_home):
     except subprocess.CalledProcessError as error:
         if error.returncode!=2:
             raise
-        print("实验按规则收束：未形成 B1，独立评测尚未开始。")
+        print("Run stopped under the registered rules: no B1 was produced; independent evaluation has not started.")
         return 2
     if args.development_only:
         return 0

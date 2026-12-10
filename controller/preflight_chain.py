@@ -17,6 +17,7 @@ import launch_wsl as launcher
 from penguin_tasks import Dispatch
 from public_history import PublicHistory
 import report_run
+import language_checks
 from roster import CAPABILITY_PATHS
 import setup_repro_env
 import starter_bot
@@ -190,7 +191,7 @@ def bootstrap_work_orders():
         message=controller.bootstrap_order("fake-parent",number,rows)
         example=by_id[example_id]
         assert focus in message and example["prompt"] in message and example["label"]["reference"] in message
-        assert "换过数据" in message and "不要把提交拆到下一次模型请求" in message
+        assert "changed input values" in message and "Do not defer the commit to the next model request" in message
         assert ".local/self_check.py" in message
         assert ".local/self_check.py" not in controller.bootstrap_order("fake-parent",number,rows,self_check=False)
     assert controller.bootstrap_order("fake-parent",1,rows)!=controller.bootstrap_order("fake-parent",2,rows)
@@ -491,7 +492,7 @@ def salvage_and_memory_and_fault_isolation(root):
                                  role_note=[rec5["role_note"]])
     assert (job6.workspace/".local/drafts/followup.py").is_file()
     assert ".local/drafts/followup.py" in job6.message
-    assert "严禁跨席读取其他席位的 bot/*.py 文件" in job6.message
+    assert "Do not read other lanes' bot/*.py files" in job6.message
 
     # Verify frozen_handoff prefers later snapshot on tied (pair, single) rank (e.g. after memory.py / content_proxy)
     fh=frozen_handoff(b0,art2,[(art2,(1,1)),(art3,(1,1))],True,3)
@@ -501,7 +502,7 @@ def salvage_and_memory_and_fault_isolation(root):
     rep=report_run.summarize_run(run_dir)
     assert rep["salvaged_rounds"]==4 and rep["final_multi_item"]==[6,6]
     rep_md=report_run.render_run_markdown(rep)
-    assert "轮末自动挽救轮数 (`salvaged_rounds`)" in rep_md and "多轮单段命中 (`multi.item`)" in rep_md
+    assert "Salvaged rounds (`salvaged_rounds`)" in rep_md and "multi-turn items (`multi.item`)" in rep_md
     args_pass=SimpleNamespace(optimizer="fake-opt",source=root,dev_api="fake",token_file=root,
                               task_stall_seconds=5,task_hard_seconds=10,requests=64,parallel=1,passes=5)
     with patch.object(launcher,"as_user",side_effect=subprocess.CalledProcessError(2,"optimize")) as cmd_mock:
@@ -664,7 +665,7 @@ def replay_controller(root, emit_public_history=None):
             return child
 
         def run(self, role, workspace, prompt, remaining):
-            assert remaining>0 and "父版 Git 提交" in prompt
+            assert remaining>0 and "parent git commit" in prompt.lower()
             assert (workspace/".local/self_check.py").is_file() and (workspace/".local/cases.json").is_file()
             assert not git(workspace,"status","--porcelain")
             index=int(workspace.name.split("-")[-1])
@@ -675,16 +676,16 @@ def replay_controller(root, emit_public_history=None):
             else:
                 self.barrier.wait()
             if index>=3:
-                assert "公开保护题：" in prompt and ".local/self_check.py" in prompt
-                assert "第一步（合并读取与定位）" in prompt and "第三步（保底提交或限次修正）" in prompt
+                assert "Public guards:" in prompt and ".local/self_check.py" in prompt
+                assert "Step 1 (read and locate)" in prompt and "Step 3 (check and commit)" in prompt
             if index==11:
-                assert role=="followup" and "本席上次尝试：" in prompt
+                assert role=="followup" and "Previous lane attempt:" in prompt
                 assert ".local/lane-notes/followup.md" in prompt
                 assert "mock-loop-2-a" in prompt and "Change: Combine the modules." in prompt
                 board_file=workspace/".local/lane-notes/followup.md"
                 assert board_file.is_file() and not git(workspace,"status","--porcelain")
                 board_text=board_file.read_text(encoding="utf-8")
-                assert "第 5 轮" in board_text and "regression" in board_text
+                assert "Round 5" in board_text and "regression" in board_text
                 assert "mock-loop-2-a" in board_text and "answer_routing" in board_text
             if index==13:
                 assert role=="reasoning" and ".local/lane-notes/reasoning.md" in prompt
@@ -759,7 +760,7 @@ def replay_controller(root, emit_public_history=None):
     assert private_canaries[4] not in json.dumps(regressed_round["role_note"],ensure_ascii=False)
     uncommitted_round=read(run_dir/"round-07.json")
     assert uncommitted_round["role_note"]["uncommitted"]==["bot/reasoning.py"]
-    assert "未提交工作区改动: bot/reasoning.py" in uncommitted_round["role_note"]["tried"]
+    assert "Uncommitted workspace changes: bot/reasoning.py" in uncommitted_round["role_note"]["tried"]
     assert "bot/reasoning.py" in (run_dir/"lane-notes/reasoning.md").read_text(encoding="utf-8")
     assert "mock-loop-2-a" in (run_dir/"lane-notes/followup.md").read_text(encoding="utf-8")
     assert read(run_dir/"handoff.json")["handoff"]["candidates"][0]["commit"]==finished["candidate"]
@@ -848,12 +849,12 @@ def replay_controller(root, emit_public_history=None):
                 git(workspace,"commit","-m",
                     "preflight: overly broad reasoning\n\nProblem: Fake questions.\nFinding: The rule is too broad.\nChange: Try a fixed wrong answer.\nResult: Regression.\nEvidence and metrics: Fake questions.")
             if not has_self_check:
-                assert ".local/cases.json" not in prompt and "公开保护题：" not in prompt
-                assert "本席上次尝试：" not in prompt
+                assert ".local/cases.json" not in prompt and "Public guards:" not in prompt
+                assert "Previous lane attempt:" not in prompt
             else:
-                assert ".local/self_check.py" in prompt and "公开保护题：" in prompt
+                assert ".local/self_check.py" in prompt and "Public guards:" in prompt
                 if index==8 and role=="reasoning":
-                    assert "本席上次尝试：" in prompt and "Change: Try a fixed wrong answer." in prompt
+                    assert "Previous lane attempt:" in prompt and "Change: Try a fixed wrong answer." in prompt
                     assert "mock-loop-1-a" in prompt
                     (workspace/"bot/reasoning.py").write_text(
                         'def answer(history,memory):\n'
@@ -897,14 +898,14 @@ def replay_controller(root, emit_public_history=None):
     assert run_summary["protected_regressions"]==1 and run_summary["route_interceptions"]==2
     assert run_summary["uncommitted_rounds"]==1
     run_md=report_run.render_run_markdown(run_summary)
-    assert "逐轮得分演化表（Trajectory）" in run_md and "各席位采纳/回退漏斗表（Lane Funnel）" in run_md
+    assert "Score trajectory" in run_md and "Lane delivery and acceptance" in run_md
     assert "bot/reasoning.py" in run_md and "mock-loop-2-a" in run_md
 
     comp_summary=report_run.summarize_comparison(compare_out)
     assert [arm["arm"] for arm in comp_summary["arms"]]==["public-no-self-check","public-self-check"]
     assert comp_summary["arms"][0]["accepted_candidates"]==1 and comp_summary["arms"][1]["accepted_candidates"]==2
     comp_md=report_run.render_comparison_markdown(comp_summary)
-    assert "对照臂横向对比表" in comp_md and "public-self-check" in comp_md
+    assert "Comparison between arms" in comp_md and "public-self-check" in comp_md
 
     repro_tools=setup_repro_env.check_local_tools()
     assert repro_tools["ready"] is True
@@ -922,6 +923,7 @@ def replay_controller(root, emit_public_history=None):
 
 
 def run(root, emit=None, emit_public_history=None):
+    language_checks.verify(controller, report_run, root)
     dispatch_fault(root)
     watchdogs(root)
     wave_budget(root)
@@ -1021,8 +1023,8 @@ def run(root, emit=None, emit_public_history=None):
     assert "dev_final" in eval_rep["sealed_evaluation"]["test"]
     assert "final_total_passed" in eval_rep and "final_keypoints" in eval_rep
     eval_md=report_run.render_run_markdown(eval_rep)
-    assert "独立封存验证与测试卷成绩表" in eval_md and "test/dev_final" in eval_md and "要点命中 (`keypoints`)" in eval_md
-    assert "四维对话健康度与三支柱指标" in eval_md and "health.abstain" in eval_md and "everyday" in eval_md
+    assert "Independent validation and test results" in eval_md and "test/dev_final" in eval_md and "required points (`keypoints`)" in eval_md
+    assert "Dialogue health and three capability groups" in eval_md and "health.abstain" in eval_md and "everyday" in eval_md
     pub_rows_chk, pub_cps_chk, _=controller.public_deck()
     live_t=controller.choose_live_targets({"checks":{}},pub_cps_chk,"answer_routing")
     assert {"development-live-notice-001","development-live-chat-001","development-live-mixed-001",
@@ -1034,10 +1036,10 @@ def run(root, emit=None, emit_public_history=None):
     live_k=controller.choose_live_targets({"checks":{}},pub_cps_chk,"knowledge")
     assert {item["id"] for item in live_k}=={"development-live-mixed-001"}
     ar_order=controller.work_order("fake-parent","answer_routing",[],[{"id":"x","prompt":"测","module":"bot","reason":"fallback_or_echo","label":{"action":"write","must":[["好"]],"incompatible":["暂时无法作答"]}}],live_targets=live_t)
-    assert "len(history) > 1" in ar_order and "去名词化" in ar_order and "连续对话检查点目标" in ar_order
-    assert "本单错例客观诊断摘要：" in ar_order and "5～20 字为最佳" in ar_order and "module=bot" in ar_order
+    assert "len(history) > 1" in ar_order and "independent of specific nouns" in ar_order and "Live-dialogue checkpoint targets" in ar_order
+    assert "Target diagnostic summary:" in ar_order and "aim for 5-20 Chinese characters" in ar_order and "module=bot" in ar_order
     rs_order=controller.work_order("fake-parent","reasoning",[],[{"id":"x","prompt":"测","skill":"math","history":[]}])
-    assert "len(history) != 1" in rs_order and "本单错例客观诊断摘要：" in rs_order
+    assert "len(history) != 1" in rs_order and "Target diagnostic summary:" in rs_order
     ar_picks=controller.choose_cases(
         {"rows":[{"id":r["id"],"pass":False,"reason":"unsolved","module":"fallback"} for r in pub_rows_chk],
          "answers":["暂不作答"]*len(pub_rows_chk)},
@@ -1059,11 +1061,11 @@ def run(root, emit=None, emit_public_history=None):
     assert "abstain_on_followup_turn" in diagnose_human_quality({"skill":"social","label":{"action":"write"},"history":["你好","你好呀"]},"暂时无法作答。")
     assert "consecutive_repeat_detected" in diagnose_human_quality({"skill":"social","label":{"action":"write"},"history":["你好","在呢！"]},"在呢！")
     fu_single_order=controller.work_order("fake-parent","followup",[],[{"id":"x","prompt":"测","skill":"clarify","history":[]}])
-    assert "single_clarify" in fu_single_order and "泛指名词" in fu_single_order
+    assert "single_clarify" in fu_single_order and "generic-object" in fu_single_order
     fu_multi_order=controller.work_order("fake-parent","followup",[],[{"id":"x","prompt":"测","skill":"constraints","history":["前文","收到"]}])
     assert "constraints" in fu_multi_order and "revision" in fu_multi_order and "reference" in fu_multi_order and "combine" in fu_multi_order
     rs_single_order=controller.work_order("fake-parent","reasoning",[],[{"id":"x","prompt":"测","skill":"math","history":[]}])
-    assert "比例折扣" in rs_single_order
+    assert "proportional discounts" in rs_single_order
     ar_clean_order=controller.work_order("fake-parent","answer_routing",[],[{"id":"x","prompt":"测"}])
     for spoiler in ("《白夜》","夜之向日葵","买水","大号的还是中号的","转给发起人","打八折"):
         for order_txt in (ar_clean_order,fu_single_order,fu_multi_order,rs_single_order):
@@ -1082,7 +1084,7 @@ def run(root, emit=None, emit_public_history=None):
         label={"action":"write"},passed=True,reason="matched",
     )
     plan_txt=controller.write_plan_md(root,root,good_score,dev,{"formatting":[{"round":1,"decision":"accepted","tried":"去重"}]},current_role="formatting")
-    assert "Autoresearch & RSI 持久计划表" in plan_txt and "未过诊断:" in plan_txt and (root/"PLAN.md").is_file() and (root/".local/PLAN.md").is_file()
+    assert "Autoresearch & RSI persistent plan" in plan_txt and "Failure diagnostics:" in plan_txt and (root/"PLAN.md").is_file() and (root/".local/PLAN.md").is_file()
     tsv_txt=controller.write_results_tsv(root,root,[{"index":1,"role":"formatting","candidate":b1_commit,"decision":"accepted","development_rank":(0,1,0),"role_note":{"tried":"去重"},"task":{"requests":4,"seconds":12.3}}],content_start,b0_commit=b0["commit"])
     assert "round\tlane\tcommit\tstatus" in tsv_txt and "\tkeep\t" in tsv_txt and (root/"results.tsv").is_file()
     controller.sync_agent_memory(None,"chatbot_rsi_scratch_dev",root,"formatting",[{"round":1,"decision":"accepted","tried":"去重","agent_reflection":"避免写死分隔符"}],good_score,dev)

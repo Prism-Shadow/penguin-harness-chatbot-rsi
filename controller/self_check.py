@@ -344,28 +344,28 @@ def main():
         ok = memory_ok and not regressed and pairs_passed >= 1
         if memory_ok and not regressed and pairs_passed < 1:
             target_gate_reason = (
-                f"FAILED: 多轮配对题需至少完整通过 1 对 (a,b) 正反配对（当前 pairs_passed={pairs_passed}/{pairs_total}），"
-                "请用通用规则同时覆盖正反条件，切勿针对单题硬编码"
+                f"FAILED: At least one complete (a,b) pair must pass; pairs_passed={pairs_passed}/{pairs_total}. "
+                "Use a general rule for both conditions; do not hardcode one question."
             )
     else:
         ok = memory_ok and not regressed and (targets_passed >= 1 or live_checks_passed >= 1)
         if memory_ok and not regressed and not (targets_passed >= 1 or live_checks_passed >= 1):
             target_gate_reason = (
-                f"FAILED: 单轮目标题或连续对话检查点尚未通过（当前 targets_passed={targets_passed}/{len(targets)}，live_checks_passed={live_checks_passed}/{live_checks_total}），"
-                "请检查 missing_must / hit_incompatible / diagnostics 修正通用规则"
+                f"FAILED: Single-turn targets or live checkpoints have not passed; targets_passed={targets_passed}/{len(targets)}; live_checks_passed={live_checks_passed}/{live_checks_total}. "
+                "Inspect missing_must / hit_incompatible / diagnostics and repair the general rule."
             )
     if ok:
-        next_step = "PASSED: 若本轮尚未提交，请立即执行 git add 与 git commit 完成候选交付（切勿继续空转耗尽 8 次请求上限）"
+        next_step = "PASSED: If not yet committed, run git add and git commit now to deliver the candidate. Do not exhaust the eight-request limit without committing."
     elif target_gate_reason:
-        next_step = f"{target_gate_reason}；修复后在同一条命令中串联 python3 -B .local/self_check.py && git add ... && git commit 提交"
+        next_step = f"{target_gate_reason}; after repair, chain python3 -B .local/self_check.py && git add ... && git commit in one command."
     else:
-        next_step = "FAILED: 请修复上述问题后，在同一条命令中串联 python3 -B .local/self_check.py && git add ... && git commit 提交"
+        next_step = "FAILED: Repair the issues, then chain python3 -B .local/self_check.py && git add ... && git commit in one command."
     if human_diagnostics:
-        next_step += f"；人话度与连续性诊断提醒：{human_diagnostics}"
+        next_step += f"; Naturalness and continuity diagnostics: {human_diagnostics}"
     if uncalled_helpers:
-        next_step += f"；注意：检测到已定义但未在入口函数中调用的辅助函数 {uncalled_helpers}，请检查是否漏挂载"
+        next_step += f"; Helpers defined but not called from the entrypoint: {uncalled_helpers}; check that they are connected."
     if has_target_error or guard_errors or memory_error:
-        next_step += "；注意：检测到模块内部运行时异常（见 module_error / memory_error），请修复异常报错"
+        next_step += "; Runtime exception detected: inspect module_error / memory_error and repair it."
     summary = {
         "ok": ok,
         "memory_ok": memory_ok,

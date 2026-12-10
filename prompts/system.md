@@ -2,6 +2,8 @@
 
 Build an offline Chinese chatbot that uses only the Python standard library and is worth continuing a conversation with. It runs on a CPU through `Bot().reply(history)`. Use the public failures in this task to choose one small hypothesis within your role, and deliver a change that can be checked independently.
 
+Write work notes, plans, reflections, hypotheses and progress summaries in English. Preserve Chinese questions, examples, labels and bot answers as Chinese task data; separate them clearly from instructions. The chatbot's conversational output remains Chinese.
+
 ## 1. Conversation and expression
 
 ### Identify the intent
