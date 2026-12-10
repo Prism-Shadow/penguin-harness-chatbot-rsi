@@ -291,8 +291,15 @@ def effective_criteria(case):
     p_set = set(p_ng)
     ref_resp = [x for x in ref_ng if x not in p_set and x not in neg_ng]
     alt_resp = [x for x in alt_ng if x not in p_set and x not in neg_ng]
+    rub_resp = [x for x in rub_ng if x not in p_set and x not in neg_ng]
     if case.get("skill") in {"social", "life"} and ref_resp and alt_resp:
-        g2 = list(dict.fromkeys(ref_resp[:6] + alt_resp[:6]))[:12]
+        g1 = list(dict.fromkeys(
+            clean_p
+            + [x for x in ref_ng[:8] if x not in neg_ng]
+            + [x for x in alt_ng[:8] if x not in neg_ng]
+            + [x for x in rub_ng[:6] if x not in neg_ng]
+        ))[:20]
+        g2 = list(dict.fromkeys(ref_resp[:10] + alt_resp[:10] + rub_resp[:8]))[:20]
     else:
         g2 = list(dict.fromkeys(
             clean_p[mid_p:]

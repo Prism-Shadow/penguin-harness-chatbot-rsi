@@ -1011,11 +1011,15 @@ def run(root, emit=None, emit_public_history=None):
     live_t=controller.choose_live_targets({"checks":{}},pub_cps_chk,"answer_routing")
     assert {"development-live-notice-001","development-live-chat-001","development-live-mixed-001",
             "development-live-assistant-qa-001","development-live-vague-task-001",
-            "development-single-greeting-001","development-single-daily-ask-001"} <= {item["id"] for item in live_t}
+            "development-single-greeting-001","development-single-daily-ask-001",
+            "development-live-shopping-chain-001","development-live-schedule-disambig-001",
+            "development-live-media-chat-001","development-live-travel-chat-001",
+            "development-live-en-meta-001"} <= {item["id"] for item in live_t}
     live_k=controller.choose_live_targets({"checks":{}},pub_cps_chk,"knowledge")
     assert {item["id"] for item in live_k}=={"development-live-mixed-001"}
     ar_order=controller.work_order("fake-parent","answer_routing",[],[{"id":"x","prompt":"测"}],live_targets=live_t)
     assert "len(history) > 1" in ar_order and "去名词化" in ar_order and "连续对话检查点目标" in ar_order
+    assert "今天要做什么" in ar_order and "夜之向日葵" in ar_order and "买水" in ar_order
     rs_order=controller.work_order("fake-parent","reasoning",[],[{"id":"x","prompt":"测","skill":"math","history":[]}])
     assert "len(history) != 1" in rs_order
     ar_picks=controller.choose_cases(
@@ -1033,7 +1037,7 @@ def run(root, emit=None, emit_public_history=None):
     assert "abstain_on_followup_turn" in diagnose_human_quality({"skill":"social","label":{"action":"write"},"history":["你好","你好呀"]},"暂时无法作答。")
     assert "consecutive_repeat_detected" in diagnose_human_quality({"skill":"social","label":{"action":"write"},"history":["你好","在呢！"]},"在呢！")
     fu_single_order=controller.work_order("fake-parent","followup",[],[{"id":"x","prompt":"测","skill":"clarify","history":[]}])
-    assert "single_clarify" in fu_single_order and "花了X元" in fu_single_order
+    assert "single_clarify" in fu_single_order and "花了X元" in fu_single_order and "大号的还是中号的" in fu_single_order
     fu_multi_order=controller.work_order("fake-parent","followup",[],[{"id":"x","prompt":"测","skill":"constraints","history":["前文","收到"]}])
     assert "constraints" in fu_multi_order and "revision" in fu_multi_order and "reference" in fu_multi_order and "转给发起人" in fu_multi_order
     rs_single_order=controller.work_order("fake-parent","reasoning",[],[{"id":"x","prompt":"测","skill":"math","history":[]}])
@@ -1043,6 +1047,8 @@ def run(root, emit=None, emit_public_history=None):
     assert not _diagnose_cross_domain_leakage(["我们AA平摊，一共28元","收到","我转多少？"],"你个人最后得转给发起人14元。")
     assert "statement_hijacked_by_chitchat" in _diagnose_cross_domain_leakage(["记一下，周三打车花了28元。"],"晚高峰等公交最磨人了，站到避风的地方。")
     assert "statement_hijacked_by_math_sum" in _diagnose_cross_domain_leakage(["记一下，周三打车花了28元，周四买咖啡花了18元。"],"按你说的这些加起来一共46元。")
+    assert "ungrounded_size_clarify_on_generic_item" in _diagnose_cross_domain_leakage(["帮我去买东西"],"你要的东西你是想要大号的还是中号的？")
+    assert "subject_confusion_self_intro_on_user_schedule" in _diagnose_cross_domain_leakage(["帮我看看今天要做什么"],"我可以帮你解答生活与传统文化常识、核对账单平摊。")
     plan_txt=controller.write_plan_md(root,root,good_score,dev,{"formatting":[{"round":1,"decision":"accepted","tried":"去重"}]},current_role="formatting")
     assert "Autoresearch & RSI 持久计划表" in plan_txt and "未过诊断:" in plan_txt and (root/"PLAN.md").is_file() and (root/".local/PLAN.md").is_file()
     tsv_txt=controller.write_results_tsv(root,root,[{"index":1,"role":"formatting","candidate":b1_commit,"decision":"accepted","development_rank":(0,1,0),"role_note":{"tried":"去重"},"task":{"requests":4,"seconds":12.3}}],content_start,b0_commit=b0["commit"])
