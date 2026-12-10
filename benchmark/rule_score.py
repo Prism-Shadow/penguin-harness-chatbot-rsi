@@ -13,7 +13,8 @@ ROBOTIC_RE = re.compile(
     r"可以写，但还差|把这两样补给我|直接给你一版能复制|给你一版，改两个词就能发|"
     r"要更客气、更委婉|先别急着给自己加要求|挑一件最小的事把节奏接回来|"
     r"先把不能破的那条底线定下来|作为(?:一[个名])?(?:AI|人工智能|语言模型)|"
-    r"确实得当心.*别硬来|先放一放缓一缓，别太较劲"
+    r"确实得当心.*别硬来|先放一放缓一缓，别太较劲|"
+    r"(?:替我|帮我)?在[^\s，,。：:]{1,12}(?:群|社群)里?(?:发个|写个|拟个)(?:更正)?通知"
 )
 _STOP_NGRAMS = {
     "可以", "或者", "如果", "因为", "所以", "但是", "而且", "不过", "就是", "还是",
@@ -322,7 +323,10 @@ def grade_detail(case, reply):
     ask = key(case["prompt"])
     reply_key = key(reply)
     is_echo = (reply_key == ask) or (
-        action != "exact" and len(ask) >= 15 and len(reply_key) >= int(len(ask) * 0.85) and reply_key in ask
+        action != "exact" and len(ask) >= 15 and (
+            (len(reply_key) >= int(len(ask) * 0.85) and reply_key in ask)
+            or ask in reply_key
+        )
     )
     abstain_unexpected = bool(
         total > 0
