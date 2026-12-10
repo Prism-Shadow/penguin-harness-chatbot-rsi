@@ -154,6 +154,10 @@ def _diagnose_cross_domain_leakage(dialogue, reply):
             and any(k in last for k in ("记一下", "备忘", "备选有", "要办三件事"))
             and any(k in reply for k in ("等公交", "避风", "泡个脚"))):
         tags.append("statement_hijacked_by_chitchat")
+    if ("？" not in last and "?" not in last
+            and not any(k in last for k in ("多少", "几", "算", "合计", "总共"))
+            and ("加起来一共" in reply or "合起来一共是" in reply)):
+        tags.append("statement_hijacked_by_math_sum")
     return tags
 
 

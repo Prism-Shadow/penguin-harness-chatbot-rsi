@@ -1040,6 +1040,7 @@ def run(root, emit=None, emit_public_history=None):
     assert "scene_hijack_transfer_phrase" in _diagnose_cross_domain_leakage(["周三打车28元","收到","一共多少？"],"你个人最后得转给发起人28元。")
     assert not _diagnose_cross_domain_leakage(["我们AA平摊，一共28元","收到","我转多少？"],"你个人最后得转给发起人14元。")
     assert "statement_hijacked_by_chitchat" in _diagnose_cross_domain_leakage(["记一下，周三打车花了28元。"],"晚高峰等公交最磨人了，站到避风的地方。")
+    assert "statement_hijacked_by_math_sum" in _diagnose_cross_domain_leakage(["记一下，周三打车花了28元，周四买咖啡花了18元。"],"按你说的这些加起来一共46元。")
     plan_txt=controller.write_plan_md(root,root,good_score,dev,{"formatting":[{"round":1,"decision":"accepted","tried":"去重"}]},current_role="formatting")
     assert "Autoresearch & RSI 持久计划表" in plan_txt and "未过诊断:" in plan_txt and (root/"PLAN.md").is_file() and (root/".local/PLAN.md").is_file()
     tsv_txt=controller.write_results_tsv(root,root,[{"index":1,"role":"formatting","candidate":b1_commit,"decision":"accepted","development_rank":(0,1,0),"role_note":{"tried":"去重"},"task":{"requests":4,"seconds":12.3}}],content_start,b0_commit=b0["commit"])
