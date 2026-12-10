@@ -1,38 +1,60 @@
 ---
 name: dialogue-autoresearch-rsi
-description: Autoresearch & RSI loop for growing a natural Chinese dialogue bot — 4-way human dialogue taxonomy, confidence-tiered routing, modular lane sub-plugins, and zero-regression atomic commits within an 8-request cap.
+description: Self-evolving Autoresearch & RSI meta-skill for building an offline Chinese dialogue bot — 3-step atomic execution loop, 4-way dialogue intent taxonomy, 5-tier confidence routing, and objective diagnostic-driven refinement.
 ---
 
-# Dialogue Autoresearch & RSI Skill
+# Dialogue Autoresearch & RSI Meta-Skill
 
-Use this skill in every development round to evolve `bot/` through small, generalizable, zero-regression commits.
+Use this meta-skill in every development round to evolve `bot/` through generalizable, de-lexicalized, zero-regression commits within the hard request cap.
 
-## 1. Native Context & Durable State
-- **User Memory (`MEMORY.md` / `rsi-state.md`)**: Automatically injected by PenguinHarness in `# Memory -> ## User memory`. Check it first for this lane's current sub-skill scores, active sub-plugins, and regression guardrails from earlier rounds of the current run.
-- **Persistent Plan (`.local/PLAN.md`) & Experiment Ledger (`.local/results.tsv`)**: Track 3-pillar (`everyday`, `knowledge_task`, `multi_turn`) progress and Keep/Discard history across rounds.
-- **Lane Blackboard (`.local/lane-notes/<role>.md`) & Saved Drafts (`.local/drafts/`)**: If the previous round left an uncommitted draft, copy or refine `.local/drafts/<file>.py` and run `python3 -B .local/self_check.py && git add ... && git commit` immediately.
+## 1. Native RSI Context & 3-Step Execution Loop
+- **Native Context & Evolving Artifacts**:
+  - **User Memory (`MEMORY.md` / `rsi-state.md`)**: Automatically injected by PenguinHarness under `# Memory -> ## User memory`. Inspect it first for this lane's current sub-skill pass rates, failure mode breakdown, and recent round decisions.
+  - **Self-Evolving Skill (`SKILL.md` / `.local/SKILL.md`)**: Initialized as a clean meta-skill seed at B0 and automatically updated after each round with verified in-run patterns and regression guardrails in Section 4.
+  - **Persistent Plan (`.local/PLAN.md`) & Experiment Ledger (`.local/results.tsv`)**: Track 3-pillar (`everyday`, `knowledge_task`, `multi_turn`) progress, health metrics, and Keep/Discard history across rounds.
+  - **Lane Blackboard (`.local/lane-notes/<role>.md`) & Saved Drafts (`.local/drafts/`)**: Record prior attempts, regressions, cross-lane interceptions, and any uncommitted draft files for immediate recovery.
+- **3-Step Execution Loop (Hard Cap: 8 Model Requests)**:
+  1. **Step 1 — Batched Read & Localization**: In your first tool call, read `AGENTS.md`, `bot/bot.py`, your lane module (and `bot/memory.py` when shared memory is active), plus `.local/lane-notes/<role>.md` or `.local/drafts/` if present. Combine these with the work order's objective target diagnostics to localize the failure mode.
+  2. **Step 2 — De-Lexicalized Rule Abstraction**: Implement minimal, generalizable syntax and slot operators in your lane entrypoint or modular sub-plugins under `bot/lanes/<role>/*.py`. Extract entities, numbers, and conditions dynamically from user turns rather than hardcoding prompt-specific nouns or literal reference answers.
+  3. **Step 3 — Atomic Self-Check & Commit**: In a single shell command, chain verification and Git delivery:
+     `python3 -B .local/self_check.py && git add -- <modified_paths> && git commit -m "..."`
+     Never split `self_check.py` and `git commit` across separate model turns. If `self_check.py` fails (non-zero exit), refine within your remaining request budget and re-run the chained command.
 
-## 2. 4-Way Human Dialogue Taxonomy & Confidence Tiers
-1. **Greeting & Persona (`answer_routing`, score `0.5`)**: Warm, natural 1-2 sentence greeting or offline assistant self-introduction.
-2. **Sharing & Empathy (`answer_routing`, score `0.45~0.55`)**: Respond to the specific scenario (commute seat, 3-pointer, rain delay, cooking, quilt blown by wind, tiredness, farewell) with genuine human words not copied from the user's prompt. Never use robotic templates (`已收到您的…`, `确实得当心…别硬来`, `1. … 2. …`).
-3. **Stating Facts / Constraints (`answer_routing`, score `0.2` on multi-turn non-question turns)**: Acknowledge user facts/corrections (`好嘞，记清楚了，不会弄混的`) without premature clarifying questions.
-4. **Asking / Requesting (`1.0` specialist lanes; `0.8` 3-turn notice completion; `0.6` missing-slot clarification)**:
-   - Single-turn modules (`len(history) == 1`) must guard `if len(history) != 1: return None`.
-   - Multi-turn modules (`len(history) >= 2`) must guard `if len(history) < 2: return None` and iterate only over user turns `history[0::2]` (`memory["user_turns"]`).
+## 2. Dialogue Intent Taxonomy & Confidence-Tiered Architecture
+- **4-Way Dialogue Intent Taxonomy**:
+  1. **Social Greeting & Assistant Meta-Inquiry**: Natural, conversational responses (日常交流、寒暄、共情与生活建议以 5～20 字为最佳（最多不超过 45 字），通知拟稿与多条件澄清按实际要素完整表达；正常人说话以 5～20 字为最佳，最多不超过 45 字) for greetings, assistant identity/capability/purpose/status inquiries, and open-ended casual topics. Disambiguate user-subject queries (e.g., asking about the user's own schedule) from assistant-subject queries.
+  2. **Experience Sharing & Empathy**: Respond to daily life scenarios with context-appropriate sentiment polarity and natural wording. Maintain sentiment consistency (never reply with celebratory phrases to complaints or negative experiences) and avoid repetitive templates.
+  3. **Fact / Constraint Statement & Mid-Turn Correction**: When the user states facts, records items/numbers, or clarifies a distinction without asking a question, acknowledge and register the statement concisely without premature questioning.
+  4. **Task Request & Factual Reasoning**: Deterministic formatting, knowledge retrieval, quantitative reasoning, multi-turn state tracking, missing-slot clarification, and message drafting.
+- **5-Tier Confidence Routing Protocol (`(score, reply)`)**:
+  - **Tier 1 (`1.0`) — Specialist Deterministic Rules**: Used by `formatting`, `reasoning`, `dialogue_state`, `followup`, and `knowledge` when structural and semantic preconditions strictly match. Never use fractional scores (such as `0.96` or `0.99`) to override sibling modules.
+  - **Tier 2 (`0.72 ~ 0.85`) — Multi-Turn Context Continuation & Recall**: Used for 3-turn drafting completion after slot supplementation, short attribute/specification follow-ups to a prior assistant question, and summarizing or recalling prior user turns (`history[0::2][:-1]`).
+  - **Tier 3 (`0.45 ~ 0.65`) — Single-Turn Drafting, Disambiguation & Concise Daily Response**: Used by `answer_routing` for complete single-turn message drafting (stripping delegation prefixes and converting pronouns), underspecified generic request inquiry, offline capability boundary explanation, subject disambiguation, and empathetic daily conversation.
+  - **Tier 4 (`0.30 ~ 0.40`) — Non-Question Statement Registration**: Used when a user turn contains no question mark or interrogative cue and states records, plans, or itemized notes.
+  - **Tier 5 (`0.15 ~ 0.20`) — Mid-Turn Correction Acknowledgment & Non-Refusal Gentle Fallback**: `0.20` for explicit mid-turn correction reminders; `0.15` at the end of `answer_routing` as a gentle, non-interrogative, number-free safety net that prevents abstention and avoids consecutive repetition.
+- **Turn-Length & Speaker Indexing Contracts**:
+  - **Single-Turn Guard**: Single-turn specialist rules must guard `if len(history) != 1: return None`.
+  - **Multi-Turn Guard**: Multi-turn specialist rules must guard `if len(history) < 2: return None` and verify that the final turn `history[-1]` is an actual question or request before triggering answer synthesis.
+  - **Even-Indexed User Turn Contract**: `history` strictly alternates `[user_0, assistant_1, user_2, assistant_3, ..., current_user]`. Always iterate exclusively over `history[0::2]` (or `memory.get("user_turns")`) when extracting user facts, numbers, options, or revisions so assistant replies are never double-counted.
 
-## 3. Cross-Plugin Guardrails (Preventing False Positive Interceptions)
-- **`single_clarify` (`bot/lanes/followup/single_clarify.py`)**: Trigger (`1.0`) ONLY when `len(history) == 1` AND the user explicitly delegates a specific action (`帮我/替我/麻烦/请你/通知/转告/预约/去借/去还/去买/去印`) with a missing slot. NEVER trigger on generic shopping/errand nouns (`买东西/买点东西/买个东西/买水/购物` where the sliced noun is generic like `东西/物品/商品/水`), and never trigger on multi-item expense statements (`花了X元`) or preference declarations (`我想选…不超过X元`).
-- **`constraints` (`bot/lanes/followup/constraints.py`)**: Parse candidate options ONLY when the final question explicitly lists parallel named options (via `：`, `；`, `、`, or `A…B…`). Never split an ordinary comma-separated question into fake options, and return `None` when revision/accounting cues (`备选/改成/换成/撤回/一共/平均/多少元/几点/几号`) appear.
-- **`revision` (`bot/lanes/dialogue_state/revision.py`) & `reference` (`bot/lanes/followup/reference.py`)**: Scan all user turns after the initial primary/backup listing (`users[listing_index + 1:]`, including the non-question clauses of `users[-1]`) and support switching to `"备选/另一个"` directly; `reference.py` must return `None` whenever revision/cancellation cues (`备选/改成/换成/取消/撤回/撞了/冲突/加班`) are present.
-- **`combine` (`bot/lanes/dialogue_state/combine.py` & `bot/lanes/reasoning/combine.py`)**: When a later user turn corrects an earlier amount (`不对，XX其实是B元` or `刚才那件退了/换成B元的`), overwrite the old amount instead of adding both old and new amounts. Only mention `转给发起人` or per-person split when the dialogue explicitly contains split/AA cues (`平摊/均摊/分摊/AA/发起人`); for ordinary totals use natural phrasing (`合起来一共是X元。`).
-- **`math` (`bot/lanes/reasoning/math.py`)**: Handle discount multipliers (`打X折/八折/半价`) by multiplying the original price before adding/subtracting offsets; never sum the raw price and the discount offset directly.
-- **`answer_routing` (`bot/answer_routing.py`)**:
-  - Favor concise 15–45 character human-like replies for casual and everyday dialogue instead of long instruction-manual paragraphs.
-  - Never trigger notice/relay drafting on objective reading comprehension prompts (`通知写着/通知说/公告写明` or questions ending with `哪样/哪个/多少`).
-  - Always strip the user's delegation prefix (`（替我/帮我）在XX群里发个（更正）通知，`, `（在XX群里）跟/给XX说一声，`) and convert third-person `让他/她那边` into second-person `您那边/你那边`; never wrap the raw prompt inside `您好，…，麻烦您啦` (rejected as echo/robotic).
-  - Disambiguate subject on schedule vs capability queries: when the user asks `帮我看看今天要做什么` or `我今天要干嘛` (`今天/今日` without `你能/你会/你是`), reply about their daily schedule (`0.56`), NEVER the bot's own capability self-introduction.
-  - Distinguish the 4 assistant meta-questions without consecutive repetition (`0.52`): ① `你是谁` (offline assistant identity), ② `你能做什么` (list concrete capabilities: 常识、算账平摊、去重排序、拟通知、闲聊), ③ `你为什么运行` (run locally offline to respond anytime and help with calculation/knowledge/organization), ④ `你要干什么/在干嘛/要干嘛` (standing by for your instructions).
-  - Support prior-turn recall questions (`0.75`): when the user asks `我前面说了要你做什么` or `看看前面我说了什么`, extract and summarize prior user turns `history[0::2][:-1]` (use distinct phrasings for the two questions to avoid consecutive repetition).
-  - Handle vague shopping chains & offline errand boundaries: ① on `帮我购物/帮我去买东西` (`0.58`), ask what specific items they want to buy and offer to make a list; ② if the previous turn asked what to buy and the user replies with a short size (`小号/中号/大号`, `0.76`), acknowledge the size and ask what specific item they want; ③ on `我渴了，帮我买水` (`0.58`), care for their thirst and explain the offline errand boundary while offering to note drinks in a list.
-  - Cover media/book-title chat (`你看过《白夜》吗`, `你看过什么电影`, `你听过什么音乐`, `你听过什么引用`, standalone `《夜之向日葵》`), travel chat (`我想去北京`, `去北京玩`, `所以你去吗`), English `hello`/`thanks`, meta-complaint apology (`你为什么只会说这个问题我记下了`), daily greetings (`早上好/晚安/我睡觉了/在吗/谢谢`), daily open questions (`中午吃什么/睡不着/心情烦躁/为什么周末过得快`), and non-refusal gentle fallback (`0.15` at the very end as a safety net).
-  - When a non-question user statement records expenses, plans, or candidate lists (`记一下/备忘/花了X元/备选有/要办X件事`), acknowledge it concisely (`0.35`, e.g. `好嘞，这几笔我都记下了，有变动随时说。`) before checking chitchat keywords (`打车/公交/地铁/加班`).
+## 3. Diagnostic-Driven Refinement Protocol
+Use the objective feedback emitted by `.local/self_check.py` and the work order's diagnostic summary to guide targeted fixes:
+- **`reason` (Primary Failure Mode)**:
+  - `fallback_or_echo`: The bot abstained, returned a static fallback, or echoed the user prompt. Add coverage for the intent pattern or strip delegation prefixes when drafting.
+  - `should_answer_directly`: The reply contained a question mark when `label.action == "answer"`. Remove unnecessary counter-questions on direct answer cases.
+  - `expected_targeted_question`: `label.action` requires clarification (`ask`), but the reply made a declarative statement without asking a question.
+  - `guesses_before_clarifying` / `conflicting_claim`: The reply included a forbidden or ungrounded token from `label.incompatible`.
+  - `required_detail_missing`: The reply omitted one or more required semantic groups from `label.must`.
+  - `wrong_format_or_value`: Output failed `exact` string normalization against the target format specification.
+  - `robotic_or_verbose`: Reply matched a prohibited robotic phrase or exceeded length caps for casual/clarification skills.
+- **`missing_must` & `hit_incompatible`**:
+  - Inspect `missing_must` to see which semantic concept groups were omitted from your reply.
+  - Inspect `hit_incompatible` to see which exact tokens in your reply conflicted with the dataset's negative constraints (such as ungrounded assumptions, unrequested domain phrases, or superseded values).
+- **`intercepted` & `regressed`**:
+  - If a guard case appears in `intercepted` or `regressed`, your rule's precondition is too broad and captured a case belonging to another skill or turn structure. Tighten the entry guard (check `len(history)`, question cues, or explicit domain markers) and return `None` when uncertain.
+- **`human_diagnostics`**:
+  - Resolve `unexpected_question_on_statement` by ensuring non-question statements do not receive interrogative replies unless `label.action` requires clarification.
+  - Resolve `consecutive_repeat_detected` by varying phrasing when `norm(reply) == norm(prev_reply)`.
+
+## 4. In-Run Evolved Patterns & Guardrails (Auto-Evolved)
+*(Initialized at B0 baseline — verified patterns, accepted rule abstractions, and cross-lane regression guardrails discovered during the current run are automatically synthesized and appended here after each round.)*

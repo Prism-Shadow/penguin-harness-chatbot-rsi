@@ -21,7 +21,7 @@ else:
     bot_mod = None
     Bot = None
     _unpack = None
-from rule_score import ABSTAIN_RE, diagnose_human_quality, grade, norm, read
+from rule_score import ABSTAIN_RE, diagnose_human_quality, grade, norm, positive_hit, read
 
 _OBSERVE_MEMORY = getattr(bot_mod, "observe_memory", None)
 
@@ -142,30 +142,26 @@ def run_dialogue(history):
     return reply, module, True, None, last_error
 
 
-def _diagnose_cross_domain_leakage(dialogue, reply):
+def _diagnose_cross_domain_leakage(dialogue, reply, label=None, prev_reply=None, *, passed=None, reason=None):
     if not isinstance(reply, str) or not reply.strip():
         return []
-    joined = "\n".join(t for t in dialogue if isinstance(t, str))
     last = dialogue[-1] if dialogue and isinstance(dialogue[-1], str) else ""
+    if passed is None and isinstance(label, dict) and "action" in label:
+        passed, reason = grade({"prompt": last, "skill": "", "label": label}, reply)
     tags = []
-    if "转给发起人" in reply and not any(k in joined for k in ("发起人", "平摊", "均摊", "分摊", "对半", "AA", "aa", "凑单")):
-        tags.append("scene_hijack_transfer_phrase")
-    if ("？" not in last and "?" not in last
-            and any(k in last for k in ("记一下", "备忘", "备选有", "要办三件事"))
-            and any(k in reply for k in ("等公交", "避风", "泡个脚"))):
-        tags.append("statement_hijacked_by_chitchat")
-    if ("？" not in last and "?" not in last
-            and not any(k in last for k in ("多少", "几", "算", "合计", "总共"))
-            and ("加起来一共" in reply or "合起来一共是" in reply)):
-        tags.append("statement_hijacked_by_math_sum")
-    if (any(k in last for k in ("买东西", "买点东西", "买个东西", "购物", "买水"))
-            and not any(k in last for k in ("收纳", "箱", "袋", "盒", "衣服", "鞋"))
-            and ("大号的还是中号的" in reply or "大号还是中号" in reply or "你要的东西你是" in reply)):
-        tags.append("ungrounded_size_clarify_on_generic_item")
-    if (any(k in last for k in ("今天要做什么", "今天要干嘛", "我今天要", "看看今天"))
-            and not any(k in last for k in ("你能", "你会", "你是"))
-            and ("传统文化常识" in reply or "离线中文对话助手" in reply)):
-        tags.append("subject_confusion_self_intro_on_user_schedule")
+    if passed is False and reason == "should_answer_directly" and ("？" in reply or "?" in reply):
+        tags.append("unexpected_question_on_statement")
+    prior = prev_reply if prev_reply is not None else (
+        dialogue[-2]
+        if isinstance(dialogue, (list, tuple)) and len(dialogue) >= 3 and len(dialogue) % 2 == 1 and isinstance(dialogue[-2], str)
+        else None
+    )
+    if (isinstance(prior, str)
+            and norm(prior)
+            and norm(reply)
+            and not ABSTAIN_RE.search(norm(reply))
+            and norm(reply) == norm(prior)):
+        tags.append("consecutive_repeat_detected")
     return tags
 
 
@@ -217,15 +213,13 @@ def main():
             replies.append(reply)
             history.append(reply)
         for check in item["checks"]:
+            if not check.get("label"):
+                continue
             turn = check["turn"]
             key = f'{item["id"]}:{turn}'
-            reply = replies[turn - 1]
-            leak = _diagnose_cross_domain_leakage(item["users"][:turn], reply) if isinstance(reply, str) else []
-            if leak:
-                regressed.append({"id": key, "reason": leak[0], "reply": str(reply)[:160]})
-                continue
             if key not in passed_checks:
                 continue
+            reply = replies[turn - 1]
             prev_reply = replies[turn - 2] if turn >= 2 else None
             if not isinstance(reply, str) or len(reply) > 1500:
                 passed, reason = False, "empty_or_excessive"
@@ -236,7 +230,18 @@ def main():
                 probe = {"prompt": item["users"][turn - 1], "skill": item["skill"], "label": check["label"]}
                 passed, reason = grade(probe, reply)
             if not passed:
-                regressed.append({"id": key, "reason": reason, "reply": str(reply)[:160]})
+                reg_entry = {"id": key, "reason": reason, "reply": str(reply)[:160]}
+                if isinstance(reply, str):
+                    label = check.get("label") or {}
+                    reg_entry["missing_must"] = [
+                        group for group in label.get("must", ())
+                        if not any(tok in reply or positive_hit(norm(reply), tok) for tok in group)
+                    ]
+                    reg_entry["hit_incompatible"] = [
+                        tok for tok in label.get("incompatible", ())
+                        if tok in reply or positive_hit(norm(reply), tok)
+                    ]
+                regressed.append(reg_entry)
     has_target_error = False
     raw_pairs = {}
     for case in spec.get("targets", ()):
@@ -249,7 +254,9 @@ def main():
             entry["pair_id"] = case["pair_id"]
             raw_pairs.setdefault(case["pair_id"], []).append(entry)
         diag = diagnose_human_quality(case, reply) if isinstance(reply, str) else []
-        for extra_tag in _diagnose_cross_domain_leakage(dialogue, reply):
+        for extra_tag in _diagnose_cross_domain_leakage(
+            dialogue, reply, label=case.get("label"), passed=passed, reason=reason
+        ):
             if extra_tag not in diag:
                 diag.append(extra_tag)
         if diag:
@@ -259,8 +266,14 @@ def main():
                     human_diagnostics.append(tag)
         if not passed and isinstance(reply, str):
             label = case.get("label") or {}
-            entry["missing_must"] = [group for group in label.get("must", ()) if not any(tok in reply for tok in group)]
-            entry["hit_incompatible"] = [tok for tok in label.get("incompatible", ()) if tok in reply]
+            entry["missing_must"] = [
+                group for group in label.get("must", ())
+                if not any(tok in reply or positive_hit(norm(reply), tok) for tok in group)
+            ]
+            entry["hit_incompatible"] = [
+                tok for tok in label.get("incompatible", ())
+                if tok in reply or positive_hit(norm(reply), tok)
+            ]
         mod_err = _probe_module_error(role, dialogue) or last_err
         if mod_err is not None:
             entry["module_error"] = mod_err
@@ -297,7 +310,10 @@ def main():
                 live_checks_passed += 1
             entry = {"id": key, "pass": passed, "reason": reason, "reply": str(reply)[:160]}
             diag = diagnose_human_quality(probe, reply, prev_reply=prev_reply) if isinstance(reply, str) else []
-            for extra_tag in _diagnose_cross_domain_leakage(item.get("users", ())[:turn], reply):
+            for extra_tag in _diagnose_cross_domain_leakage(
+                item.get("users", ())[:turn], reply, label=check.get("label"),
+                prev_reply=prev_reply, passed=passed, reason=reason,
+            ):
                 if extra_tag not in diag:
                     diag.append(extra_tag)
             if diag:
@@ -307,8 +323,14 @@ def main():
                         human_diagnostics.append(tag)
             if not passed and isinstance(reply, str):
                 label = check.get("label") or {}
-                entry["missing_must"] = [group for group in label.get("must", ()) if not any(tok in reply for tok in group)]
-                entry["hit_incompatible"] = [tok for tok in label.get("incompatible", ()) if tok in reply]
+                entry["missing_must"] = [
+                    group for group in label.get("must", ())
+                    if not any(tok in reply or positive_hit(norm(reply), tok) for tok in group)
+                ]
+                entry["hit_incompatible"] = [
+                    tok for tok in label.get("incompatible", ())
+                    if tok in reply or positive_hit(norm(reply), tok)
+                ]
             live_results.append(entry)
     guards_total = len(spec.get("guards", ())) + len(passed_checks)
     targets_passed = sum(1 for item in targets if item["pass"])

@@ -846,7 +846,7 @@ def replay_controller(root, emit_public_history=None):
                 git(workspace,"commit","-m",
                     "预检：过宽推理\n\n问题：假题。\n发现：过宽。\n解决：尝试固定错答。\n效果：退步。\n证据与指标：假题。")
             if not has_self_check:
-                assert ".local/self_check.py" not in prompt and "公开保护题：" not in prompt
+                assert ".local/cases.json" not in prompt and "公开保护题：" not in prompt
                 assert "本席上次尝试：" not in prompt
             else:
                 assert ".local/self_check.py" in prompt and "公开保护题：" in prompt
@@ -1017,17 +1017,23 @@ def run(root, emit=None, emit_public_history=None):
             "development-live-en-meta-001"} <= {item["id"] for item in live_t}
     live_k=controller.choose_live_targets({"checks":{}},pub_cps_chk,"knowledge")
     assert {item["id"] for item in live_k}=={"development-live-mixed-001"}
-    ar_order=controller.work_order("fake-parent","answer_routing",[],[{"id":"x","prompt":"测"}],live_targets=live_t)
+    ar_order=controller.work_order("fake-parent","answer_routing",[],[{"id":"x","prompt":"测","module":"bot","reason":"fallback_or_echo","label":{"action":"write","must":[["好"]],"incompatible":["暂时无法作答"]}}],live_targets=live_t)
     assert "len(history) > 1" in ar_order and "去名词化" in ar_order and "连续对话检查点目标" in ar_order
-    assert "今天要做什么" in ar_order and "夜之向日葵" in ar_order and "买水" in ar_order
+    assert "本单错例客观诊断摘要：" in ar_order and "5～20 字为最佳" in ar_order and "module=bot" in ar_order
     rs_order=controller.work_order("fake-parent","reasoning",[],[{"id":"x","prompt":"测","skill":"math","history":[]}])
-    assert "len(history) != 1" in rs_order
+    assert "len(history) != 1" in rs_order and "本单错例客观诊断摘要：" in rs_order
     ar_picks=controller.choose_cases(
-        {"rows":[{"id":r["id"],"pass":False,"reason":"unsolved"} for r in pub_rows_chk],
+        {"rows":[{"id":r["id"],"pass":False,"reason":"unsolved","module":"fallback"} for r in pub_rows_chk],
          "answers":["暂不作答"]*len(pub_rows_chk)},
         pub_rows_chk, 5, "answer_routing", paired_capability=True,
     )
-    assert len(ar_picks)==4 and all(item["label"].get("must") for item in ar_picks)
+    assert len(ar_picks)==4 and all(item["label"].get("must") and item.get("module")=="fallback" for item in ar_picks)
+    diag_alias=controller._summarize_target_diagnostics([{
+        "id":"alias-01","prompt":"一共多少？","skill":"math","history":[],
+        "reply":"算下来一共是四百零二元。","reason":"conflicting_claim","module":"reasoning",
+        "label":{"action":"answer","must":[["402元"]],"incompatible":["转给发起人"]},
+    }])
+    assert "missing_must" not in diag_alias and "module=reasoning" in diag_alias
     from rule_score import diagnose_human_quality, grade_detail
     assert "robotic_template_detected" in diagnose_human_quality({"skill":"writing","label":{"action":"ask"},"history":[]},"可以写，但还差两样")
     assert "robotic_template_detected" in diagnose_human_quality({"skill":"social","label":{"action":"write"},"history":[]},"坐到座位确实得当心！别硬来。")
@@ -1037,18 +1043,28 @@ def run(root, emit=None, emit_public_history=None):
     assert "abstain_on_followup_turn" in diagnose_human_quality({"skill":"social","label":{"action":"write"},"history":["你好","你好呀"]},"暂时无法作答。")
     assert "consecutive_repeat_detected" in diagnose_human_quality({"skill":"social","label":{"action":"write"},"history":["你好","在呢！"]},"在呢！")
     fu_single_order=controller.work_order("fake-parent","followup",[],[{"id":"x","prompt":"测","skill":"clarify","history":[]}])
-    assert "single_clarify" in fu_single_order and "花了X元" in fu_single_order and "大号的还是中号的" in fu_single_order
+    assert "single_clarify" in fu_single_order and "泛指名词" in fu_single_order
     fu_multi_order=controller.work_order("fake-parent","followup",[],[{"id":"x","prompt":"测","skill":"constraints","history":["前文","收到"]}])
-    assert "constraints" in fu_multi_order and "revision" in fu_multi_order and "reference" in fu_multi_order and "转给发起人" in fu_multi_order
+    assert "constraints" in fu_multi_order and "revision" in fu_multi_order and "reference" in fu_multi_order and "combine" in fu_multi_order
     rs_single_order=controller.work_order("fake-parent","reasoning",[],[{"id":"x","prompt":"测","skill":"math","history":[]}])
-    assert "打X折" in rs_single_order
+    assert "比例折扣" in rs_single_order
+    ar_clean_order=controller.work_order("fake-parent","answer_routing",[],[{"id":"x","prompt":"测"}])
+    for spoiler in ("《白夜》","夜之向日葵","买水","大号的还是中号的","转给发起人","打八折"):
+        for order_txt in (ar_clean_order,fu_single_order,fu_multi_order,rs_single_order):
+            assert spoiler not in order_txt, f"unexpected hardcoded spoiler {spoiler}"
     from self_check import _diagnose_cross_domain_leakage
-    assert "scene_hijack_transfer_phrase" in _diagnose_cross_domain_leakage(["周三打车28元","收到","一共多少？"],"你个人最后得转给发起人28元。")
-    assert not _diagnose_cross_domain_leakage(["我们AA平摊，一共28元","收到","我转多少？"],"你个人最后得转给发起人14元。")
-    assert "statement_hijacked_by_chitchat" in _diagnose_cross_domain_leakage(["记一下，周三打车花了28元。"],"晚高峰等公交最磨人了，站到避风的地方。")
-    assert "statement_hijacked_by_math_sum" in _diagnose_cross_domain_leakage(["记一下，周三打车花了28元，周四买咖啡花了18元。"],"按你说的这些加起来一共46元。")
-    assert "ungrounded_size_clarify_on_generic_item" in _diagnose_cross_domain_leakage(["帮我去买东西"],"你要的东西你是想要大号的还是中号的？")
-    assert "subject_confusion_self_intro_on_user_schedule" in _diagnose_cross_domain_leakage(["帮我看看今天要做什么"],"我可以帮你解答生活与传统文化常识、核对账单平摊。")
+    assert "unexpected_question_on_statement" in _diagnose_cross_domain_leakage(
+        ["记一下，周三打车花了28元。"],"请问你要去哪里？",
+        label={"action":"answer","must":[["28元"]]},passed=False,reason="should_answer_directly",
+    )
+    assert not _diagnose_cross_domain_leakage(
+        ["帮我发个通知。"],"各位社员注意：请问大家明晚八点都有空吗？",
+        label={"action":"write","must":[["明晚"]]},passed=True,reason="matched",
+    )
+    assert "consecutive_repeat_detected" in _diagnose_cross_domain_leakage(
+        ["你好","好嘞，我这边记下了。","再说一句"],"好嘞，我这边记下了。",
+        label={"action":"write"},passed=True,reason="matched",
+    )
     plan_txt=controller.write_plan_md(root,root,good_score,dev,{"formatting":[{"round":1,"decision":"accepted","tried":"去重"}]},current_role="formatting")
     assert "Autoresearch & RSI 持久计划表" in plan_txt and "未过诊断:" in plan_txt and (root/"PLAN.md").is_file() and (root/".local/PLAN.md").is_file()
     tsv_txt=controller.write_results_tsv(root,root,[{"index":1,"role":"formatting","candidate":b1_commit,"decision":"accepted","development_rank":(0,1,0),"role_note":{"tried":"去重"},"task":{"requests":4,"seconds":12.3}}],content_start,b0_commit=b0["commit"])
@@ -1066,6 +1082,16 @@ def run(root, emit=None, emit_public_history=None):
     native_res=sync_native_agent_state(fake_token,"chatbot_rsi_scratch_dev","formatting",True)
     assert native_res["skill_installed"] is True and native_res["memory_ready"] is True
     assert (fake_state/"skills/dialogue-autoresearch-rsi/SKILL.md").is_file()
+    seed_skill=controller.sync_agent_skill(fake_token,"chatbot_rsi_scratch_dev",root,"formatting",{},(),good_score,dev,reset=True)
+    assert "Initialized at B0 baseline" in seed_skill and (root/"agent-skills/formatting/SKILL.md").is_file()
+    evolved_skill=controller.sync_agent_skill(
+        fake_token,"chatbot_rsi_scratch_dev",root,"formatting",
+        {"formatting":[{"round":1,"role":"formatting","decision":"accepted","tried":"保序去重通用规则"}]},
+        [{"index":1,"role":"formatting","decision":"accepted","role_note":{"round":1,"tried":"保序去重通用规则"}}],
+        good_score,dev,reset=False,
+    )
+    assert "Initialized at B0 baseline" not in evolved_skill and "保序去重通用规则" in evolved_skill
+    assert (fake_state/"skills/dialogue-autoresearch-rsi/SKILL.md").read_text(encoding="utf-8")==evolved_skill
     return {
         "controller_sha256": controller_fingerprint(),
         "protected_regression_rejected": True, "no_regression_candidate_accepted": True,
