@@ -1,0 +1,8 @@
+{
+  "development": {"single": 120, "pairs": 60, "short_pairs": 45, "access": "optimizer"},
+  "validation": {"single": 48, "pairs": 24, "short_pairs": 18, "access": "evaluator"},
+  "test": {"single": 48, "pairs": 24, "short_pairs": 18, "access": "evaluator"},
+  "validation_candidate_cap": 3,
+  "validation_min_pair_gain": 2,
+  "validation_min_improved_families": 2
+}

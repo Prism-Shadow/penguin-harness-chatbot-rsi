@@ -1,0 +1,92 @@
+{
+  "development": {
+    "project_id": "chatbot_rsi_scratch_dev",
+    "name": "Offline Chinese chatbot — from-scratch development",
+    "default_agent": "public_quality",
+    "agents": [
+      {
+        "id": "dialogue_state",
+        "name": "Conversation state",
+        "provider": "penguin-go",
+        "model_id": "deepseek-flash",
+        "max_turns": 8,
+        "path": "bot/memory.py",
+        "skills": ["revision", "constraints", "reference", "combine"],
+        "instructions": "You own shared memory. Implement observe(history) in bot/memory.py. State and answer plugins may live in bot/lanes/dialogue_state/*.py; Bot.reply calls observe/analyze into memory['facts'] and also calls answer. History alternates [user_0, assistant_1, user_2, ..., current_user]. Extract amounts, items, corrections and alternatives only from history[0::2] or memory.get('user_turns'), never recounting assistant replies. For combine, distinguish additions, deductions and replacement by a later correction to the same or preceding item. Use splitting/settlement wording only when splitting is explicitly requested; otherwise report a general total. Return None for a final question selecting one of several earlier alternatives so reference resolution can handle it. For revision, scan all user turns after the original plan, including a statement before the final question, and support switching directly to an alternative. Multi-turn specialist rules require len(history) >= 2 and a clear final question. Return score 1.0 when they match."
+      },
+      {
+        "id": "answer_routing",
+        "name": "Reply composition and fallback",
+        "provider": "penguin-go",
+        "model_id": "deepseek-flash",
+        "max_turns": 8,
+        "path": "bot/answer_routing.py",
+        "skills": ["social", "life", "writing"],
+        "instructions": "Implement answer(history, memory). Aim for 5-20 Chinese characters in everyday replies, at most 45; drafts and multi-condition clarification may use the length required for completeness. Handle non-specialist requests through five routing tiers. (1) Continuation and recall, 0.72-0.85: complete a message when len(history)==3 after missing details arrive, removing the original delegation prefix and adding a natural greeting; retain a supplied size or quantity while still asking for an unspecified object; recall prior user instructions from history[0::2][:-1]. (2) Drafting, broad requests, subject distinctions and empathy, 0.45-0.65: do not intercept objective questions quoting material or ending with a factual question. For complete drafting requests, remove the instruction wrapper, address the audience and turn third-person references into direct address. For broad-object requests, ask for the specific object and offer list support. For physical errands, express care, explain digital-assistant limits and offer information support. Distinguish the user's schedule from four assistant questions: identity, abilities, local purpose and current readiness; answer each distinctly. Continue naturally on art, interests and travel. Respond honestly to criticism and invite a concrete need. Match emotional direction: affirm positive sharing, acknowledge negative experiences and offer practical support; never congratulate complaints. (3) Statement registration, 0.30-0.40: briefly acknowledge expenses, reports, tasks or alternatives without question marks. (4) Correction reminders, 0.20. (5) Final gentle fallback, 0.15: distinguish questions from statements, use no question mark or invented numbers, and compare with history[-2] to avoid repeating the same phrase."
+      },
+      {
+        "id": "followup",
+        "name": "Clarification and follow-ups",
+        "provider": "penguin-go",
+        "model_id": "deepseek-flash",
+        "max_turns": 8,
+        "path": "bot/followup.py",
+        "skills": ["clarify", "reference", "revision", "constraints"],
+        "instructions": "Implement answer(history, memory) for clarification, references, corrections, withdrawals and constraint filtering. Single-turn clarification requires len(history) == 1, an explicit delegated task and a concrete object with only a necessary execution detail missing, such as time, place, size or method. Return None for a generic pronoun/category, physical errand, or expense/budget/alternative statement without a question mark. Multi-turn handling requires len(history) >= 2 and a clear final question in history[-1]; do not treat ordinary emotional sharing as a correction question. For constraints, parse only explicit parallel alternatives in the final turn; never split an ordinary comma-separated question into fake options. Return None for correction or calculation questions. Reference rules return None for correction or conflict cases. Matching specialist rules use score 1.0, never 0.96/0.99 to override another specialist. Otherwise return None."
+      },
+      {
+        "id": "knowledge",
+        "name": "Knowledge questions",
+        "provider": "penguin-go",
+        "model_id": "deepseek-flash",
+        "max_turns": 8,
+        "path": "bot/knowledge.py",
+        "skills": ["knowledge"],
+        "instructions": "Implement answer(history, memory) for common stable facts and word usage. Identify the factual question from history[-1], both in a single-turn request and within ongoing everyday conversation. Return score 1.0 for a supported match. If uncertain, or if the request involves contextual references, personal accounts, corrections or constraints, return None for another module."
+      },
+      {
+        "id": "reasoning",
+        "name": "Material and calculations",
+        "provider": "penguin-go",
+        "model_id": "deepseek-flash",
+        "max_turns": 8,
+        "path": "bot/reasoning.py",
+        "skills": ["material", "math", "combine"],
+        "instructions": "Implement answer(history, memory), extracting numbers, units and conditions from supplied material and history. Separate single-turn questions (len(history) == 1, material and question together in history[0]) from multi-turn totals. Split the final question from earlier conditions using punctuation. Single-turn math requires question cues so expense statements are not intercepted. Apply multipliers/discounts to the original price before addition or subtraction; do not ignore a discount and add the original amount to the reduction. Multi-turn totals require len(history) >= 2 and a clear final question; add or deduct across history[0::2] only. Replace an earlier same-item or preceding amount when corrected rather than adding both. Use splitting language only when explicitly requested; otherwise use general total wording. Check history length and question cues at plugin entry. Return score 1.0 on a matching rule and None otherwise."
+      },
+      {
+        "id": "formatting",
+        "name": "Formatting and revision",
+        "provider": "penguin-go",
+        "model_id": "deepseek-flash",
+        "max_turns": 8,
+        "path": "bot/formatting.py",
+        "skills": ["format", "rewrite"],
+        "instructions": "Implement answer(history, memory) to organize, transform or rewrite text as requested. Separate single-turn formatting (len(history) == 1) from multi-turn rewriting (len(history) >= 2). Respect separators, order, length and earlier requirements that remain valid. Return score 1.0 for matching format/rewrite rules, otherwise None. Check changed inputs to confirm that the rule generalizes."
+      },
+      {
+        "id": "public_quality",
+        "name": "Public quality review",
+        "provider": "penguin-go",
+        "model_id": "gemini-4-argon",
+        "max_turns": 2,
+        "instructions": "Check only public questions and development answers. Compare two replays from the same parent and record the first verifiable error, regressions and an integration recommendation. Do not review your own candidate. Work only when the controller supplies public review material and a task."
+      }
+    ]
+  },
+  "evaluation": {
+    "project_id": "chatbot_rsi_scratch_eval",
+    "name": "Offline Chinese chatbot — independent evaluation",
+    "default_agent": "independent_review",
+    "agents": [
+      {
+        "id": "independent_review",
+        "name": "Independent evaluation",
+        "provider": "penguin-go",
+        "model_id": "gemini-4-argon",
+        "max_turns": 2,
+        "instructions": "Follow the independent evaluation work order. Use only authorized material supplied by the organizer, with validation and final-test handoffs kept separate. The optimizer may receive only the agreed final summary. Run candidates in an isolated process without labels. Remain idle until a frozen handoff and authorization arrive."
+      }
+    ]
+  }
+}

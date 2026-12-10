@@ -1,0 +1,181 @@
+{
+  "dataset_version": "corpus-v1",
+  "language": "zh-CN",
+  "authorship": "Penguin Go Gemini Argon, original synthetic dialogue",
+  "decks": {
+    "development": {
+      "rows": 240,
+      "single": 120,
+      "strict_pairs": 60,
+      "by_turns": {
+        "1": 120,
+        "2": 28,
+        "3": 34,
+        "4": 28,
+        "5": 20,
+        "6": 6,
+        "7": 4
+      },
+      "single_by_skill": {
+        "social": 15,
+        "life": 15,
+        "knowledge": 15,
+        "material": 15,
+        "math": 15,
+        "format": 15,
+        "writing": 15,
+        "clarify": 15
+      },
+      "pairs_by_skill": {
+        "reference": 10,
+        "revision": 10,
+        "constraints": 10,
+        "clarify": 10,
+        "combine": 10,
+        "rewrite": 10
+      },
+      "metrics": {
+        "judge_only": 29,
+        "open": 36,
+        "objective": 175
+      },
+      "robustness": {
+        "paraphrase": 6,
+        "distractor": 6
+      },
+      "dataset_sha256": "33d6164d7f1e80b6c7e3d5b4d8286729ac9709157272581801e71b37557230fa",
+      "robustness_sha256": "1fe22c35b769ec75fe352c0aa7bea6af7f4fdc2d875224b846a2924165376bb9",
+      "quality_review": {
+        "knowledge_reviewed": 15,
+        "pairs_reviewed": 10,
+        "pair_issues_flagged": 3,
+        "repaired_and_rechecked": 3,
+        "unresolved_review_flags": 0
+      }
+    },
+    "validation": {
+      "rows": 96,
+      "single": 48,
+      "strict_pairs": 24,
+      "by_turns": {
+        "1": 48,
+        "2": 14,
+        "3": 12,
+        "4": 10,
+        "5": 4,
+        "6": 6,
+        "7": 2
+      },
+      "single_by_skill": {
+        "social": 6,
+        "life": 6,
+        "knowledge": 6,
+        "material": 6,
+        "math": 6,
+        "format": 6,
+        "writing": 6,
+        "clarify": 6
+      },
+      "pairs_by_skill": {
+        "reference": 4,
+        "revision": 4,
+        "constraints": 4,
+        "clarify": 4,
+        "combine": 4,
+        "rewrite": 4
+      },
+      "metrics": {
+        "judge_only": 10,
+        "open": 16,
+        "objective": 70
+      },
+      "robustness": {
+        "paraphrase": 6,
+        "distractor": 6
+      },
+      "dataset_sha256": "101ef444f672f07305ae1e688a1bdfb59bf37ab8dcdc7f767de84bbf0a1344c8",
+      "robustness_sha256": "1a95461a9c78bf9f1d6ac4814661d269988963a1b05693753a70af4fb4b3e109",
+      "quality_review": {
+        "knowledge_reviewed": 6,
+        "pairs_reviewed": 10,
+        "pair_issues_flagged": 2,
+        "repaired_and_rechecked": 2,
+        "unresolved_review_flags": 0
+      }
+    },
+    "test": {
+      "rows": 96,
+      "single": 48,
+      "strict_pairs": 24,
+      "by_turns": {
+        "1": 48,
+        "2": 14,
+        "3": 12,
+        "4": 10,
+        "5": 8,
+        "6": 4
+      },
+      "single_by_skill": {
+        "social": 6,
+        "life": 6,
+        "knowledge": 6,
+        "material": 6,
+        "math": 6,
+        "format": 6,
+        "writing": 6,
+        "clarify": 6
+      },
+      "pairs_by_skill": {
+        "reference": 4,
+        "revision": 4,
+        "constraints": 4,
+        "clarify": 4,
+        "combine": 4,
+        "rewrite": 4
+      },
+      "metrics": {
+        "open": 22,
+        "judge_only": 4,
+        "objective": 70
+      },
+      "robustness": {
+        "paraphrase": 6,
+        "distractor": 6
+      },
+      "dataset_sha256": "3103488d01fc85242346d5df6acdbdddbe8f0e1bcaa9ad1467e3966073f4581f",
+      "robustness_sha256": "d93174a8c48d5dd11779378d6a36fd854d42e3e75e4936f0961bc5e9dddd430e",
+      "quality_review": {
+        "knowledge_reviewed": 6,
+        "knowledge_issues_flagged": 1,
+        "pairs_reviewed": 9,
+        "pair_issues_flagged": 3,
+        "repaired_and_rechecked": 4,
+        "unresolved_review_flags": 0
+      }
+    }
+  },
+  "cross_split_checks": {
+    "development/validation": {
+      "profiles_compared": 23040,
+      "exact_user_input_overlap": 0,
+      "largest_trigram_jaccard": 0.7273
+    },
+    "development/test": {
+      "profiles_compared": 23040,
+      "exact_user_input_overlap": 0,
+      "largest_trigram_jaccard": 0.7273
+    },
+    "validation/test": {
+      "profiles_compared": 9216,
+      "exact_user_input_overlap": 0,
+      "largest_trigram_jaccard": 0.7273
+    }
+  },
+  "files_sha256": {
+    "rule_score.py": "9880837a653100fc66993f3a1b0e53bd5570762cd415a68fd039e441dad57660",
+    "metrics.py": "c126bdc883f8edc5372657a21bc76af0cb3ea451905eb97fabe4acbcb5d3437e",
+    "judge-rubric.md": "8ab3ac1547279b8b99ffc69cb076c733dd4becffc7b81a62ceb71b5ba6d41648",
+    "split-policy.json": "5243678cad6baf8921c1b2deeceb83c5c8668fcd4ab40bbdce2551c6d85cd1a7"
+  },
+  "model_run_performed": false
+}
