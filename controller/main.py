@@ -14,6 +14,7 @@ from starter_bot import ORDER
 from workflow import (ROOT, CAPABILITY_PATHS, PREFIXES, Development, Rejected, clone_local, development_rank, digest,
                       evaluate_bundle, export, frozen_handoff, git, git_bytes, independent_evaluation, inspect,
                       interceptions, lock, public_label, rank, read, regression, save)
+from rule_score import norm, positive_hit
 
 
 MAX_BOOTSTRAP_TASKS = 2
@@ -69,6 +70,97 @@ def bootstrap_order(parent, attempt, rows, self_check=True):
             "整机开发评测由控制器负责。交候选哈希后结束本轮。")
 
 
+def _summarize_target_diagnostics(current, live_targets=()):
+    items=[]
+    single_count=0
+    multi_count=0
+    action_counts={}
+    reason_counts={}
+    for item in current or ():
+        if not isinstance(item,dict):
+            continue
+        hist=item.get("history") or ()
+        runtime_len=len(hist)+1
+        if runtime_len==1:
+            single_count+=1
+            turn_tag="len(history)==1(单轮)"
+        else:
+            multi_count+=1
+            turn_tag=f"len(history)=={runtime_len}>=2(多轮)"
+        label=item.get("label") or {}
+        action=label.get("action") or "answer"
+        action_counts[action]=action_counts.get(action,0)+1
+        reason=item.get("reason") or "unsolved"
+        reason_counts[reason]=reason_counts.get(reason,0)+1
+        module=item.get("module") or "unknown"
+        reply=str(item.get("reply") or "")
+        reply_norm=norm(reply)
+        hit_incomp=[
+            tok for tok in label.get("incompatible",())
+            if isinstance(tok,str) and tok and (tok in reply or positive_hit(reply_norm,tok))
+        ]
+        missing_must=[
+            grp for grp in label.get("must",())
+            if isinstance(grp,(list,tuple))
+            and not any(isinstance(tok,str) and tok and (tok in reply or positive_hit(reply_norm,tok)) for tok in grp)
+        ]
+        detail=f"{item.get('id','?')} [{turn_tag}, module={module}, action={action}, reason={reason}"
+        if hit_incomp:
+            detail+=f", hit_incompatible={hit_incomp}"
+        if missing_must:
+            detail+=f", missing_must={missing_must[:2]}"
+        detail+="]"
+        items.append(detail)
+    for lt in live_targets or ():
+        if not isinstance(lt,dict):
+            continue
+        for chk in lt.get("checks",()):
+            if not isinstance(chk,dict) or chk.get("pass") is True:
+                continue
+            turn=int(chk.get("turn",1))
+            runtime_len=2*turn-1
+            if runtime_len==1:
+                single_count+=1
+                turn_tag="len(history)==1(单轮)"
+            else:
+                multi_count+=1
+                turn_tag=f"len(history)=={runtime_len}>=2(多轮)"
+            label=chk.get("label") or {}
+            action=label.get("action") or "answer"
+            action_counts[action]=action_counts.get(action,0)+1
+            reason=chk.get("reason") or "unsolved"
+            reason_counts[reason]=reason_counts.get(reason,0)+1
+            module=chk.get("module") or "live"
+            reply=str(chk.get("reply") or "")
+            reply_norm=norm(reply)
+            hit_incomp=[
+                tok for tok in label.get("incompatible",())
+                if isinstance(tok,str) and tok and (tok in reply or positive_hit(reply_norm,tok))
+            ]
+            missing_must=[
+                grp for grp in label.get("must",())
+                if isinstance(grp,(list,tuple))
+                and not any(isinstance(tok,str) and tok and (tok in reply or positive_hit(reply_norm,tok)) for tok in grp)
+            ]
+            cid=f"{lt.get('id','?')}:{turn}"
+            detail=f"{cid} [{turn_tag}, module={module}, action={action}, reason={reason}"
+            if hit_incomp:
+                detail+=f", hit_incompatible={hit_incomp}"
+            if missing_must:
+                detail+=f", missing_must={missing_must[:2]}"
+            detail+="]"
+            items.append(detail)
+    if not items:
+        return ""
+    act_str=", ".join(f"{k}={v}" for k,v in action_counts.items())
+    rsn_str=", ".join(f"{k}={v}" for k,v in reason_counts.items())
+    return (
+        f"轮数结构(单轮 len(history)==1: {single_count}, 多轮 len(history)>=2: {multi_count}) | "
+        f"期望动作(label.action: {act_str}) | 失败死因(reason: {rsn_str}) | "
+        f"逐题诊断: {'; '.join(items)}"
+    )
+
+
 def work_order(parent, role, previous, current, guards=(), role_note=None, self_check=True, *,
                has_memory=False, live_targets=()):
     lane=LANES[role]
@@ -92,19 +184,19 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
     is_multi_batch=bool(current) and any(item.get("history") for item in current if isinstance(item,dict))
     if role=="answer_routing":
         role_guard=(
-            "本席位于路由链最末位（回复组织与兜底席），提倡 15～45 字简短拟人回复（拒绝长篇说教），请按五档置信度返回 (score, reply)，且由于 Bot.reply 采用全局最高分仲裁（专席命中均为 1.0 分），本席在最末尾不要返回 None，而是返回 0.15 分温和陈述兜底以彻底消灭「暂时无法作答」："
-            "① 多轮拟稿续接、购物补槽续接与前文回顾（0.72~0.8分）：a) 当 len(history) == 3、首轮 history[0] 请求帮发/写通知、次轮 history[1] 为追问问句、本轮 history[2] 补齐信息时，去掉首轮「帮我」前缀并加上「各位社员/大家注意：」等自然称呼合并成稿（严禁在 len(history) > 1 时追问「地点定在哪儿呀？」）；b) 当上轮刚询问买什么物品（或前文含「买东西/购物」）、本轮用户只回尺码短词（如「小号/中号/大号」）时，返回 0.76 分记住尺码并继续追问具体买哪样物品（如「记下是要小号啦，不过你还没告诉我具体要买哪样东西呢？」）；c) 当用户问「我前面说了要你做什么」或「看看前面我说了什么/我前面说了什么」时，从前文用户轮 history[0::2][:-1] 提取原话如实复述（区分两种句式以免连续提问触发复读）；"
-            "② 单轮委托捎话、拟稿与泛指购物/买水边界（0.58~0.65分）：严禁拦截含「通知写着/通知说/公告写明」或末句含疑问词（「哪样/哪个/多少」）的客观材料题！对已有具体交代事项的单轮通知或捎话，必须彻底剥离指令外壳（如「（替我/帮我）在XX群里发个（更正）通知，」「（在XX群里）跟/给XX说一声，」），群通知按群名加自然称呼抬头，个人捎话以「XX您好，」开头并将第三人称「让他/她那边」转为「您那边/你那边」，严禁把整句原题包进「您好，…，麻烦您啦」；对「帮我购物/帮我去买东西/买点东西」等无具体物品的泛指委托，主动返回 0.58 分询问想买什么具体物品并说明可帮列清单（如「你想买些什么呀？跟我说说物品和数量，我帮你列个清单。」，严禁问「大号的还是中号的」或回「好嘞，我这边记下了」）；对「我渴了，帮我买水/帮我买瓶水」返回 0.58 分简短关心并说明线上助手无法跑腿但可帮记进清单（如「我没法直接替你跑腿买水，快先倒杯温水喝吧，要买什么饮品我可以帮你记进清单。」）；"
-            "③ 助手自身四问与今日日程主语消歧（0.52~0.56分，首轮及多轮均生效）：当用户问「帮我看看今天要做什么/今天要干嘛/我今天有什么安排」（含「今天/今日」且不含「你能/你会/你是」）时，必须优先返回 0.56 分查询用户今日待办日程（如「你今天还没跟我记过日程安排呢，今天有哪些要办的事？说出来我帮你记着。」），严禁混淆主语误答成助手自身功能介绍！对助手的提问严格按末句区分 4 种不同话术以防连续复读：a) 问身份（「你是谁/你叫什么」）答离线中文对话助手身份；b) 问功能（「你能做什么/会干嘛」）列举可解答生活与传统文化常识、核对账单平摊、整理名单去重排序、代拟群通知或陪聊解闷；c) 问运行目的（「你为什么运行/为什么存在」）答在本地离线运行是为了不用联网也能随时响应你的需要，帮你算清账目、查常识和整理日常信息；d) 问当前状态（「你要干什么/你在干嘛/要干嘛」）答现在正随时待命听你安排，看你接下来有什么想聊的话题或需要帮忙处理的事；"
-            "④ 文艺作品与书名号续接、出行分享与反问、英文致谢与吐槽致歉、日常问候与生活建议（0.45~0.55分）：a) 文艺闲聊：对「你看过《XX》吗」提取作品名回「我没法真看影视或书，不过《XX》这名字很有故事感，它讲的是什么呀？」，对「你看过什么电影」回「我没法亲身看电影，但像悬疑、科幻或温情片大家都常聊，你平时喜欢看哪种？」，对「你听过什么音乐/歌」回「我平时没法真听歌，不过纯音乐、民谣和流行歌都可以跟你聊，你最近在听哪首？」，对「你听过什么引用/名言」回「像『千里之行，始于足下』这类经典名言我很熟，你有喜欢的句子吗？」，对单发书名号「《XX》」（如《夜之向日葵》）回「《XX》这名字听着就很温暖治愈，它是纯音乐还是有人声唱的呀？」；b) 出行闲聊：对「我想去北京」回「北京很值得去逛逛呀！故宫、颐和园和胡同都很有味道，你打算什么时候出发？」，对「去北京玩」回「去北京玩可以先把故宫和长城排进日程，再去胡同里尝尝烤鸭和铜锅涮肉！」，对追问「所以你去吗/你去不去」回「哈哈我是数字助手没法实地跟你一起去，不过路上查攻略、算账我都能随时陪着你！」；c) 英文与元吐槽：对 hello/hi 回中文问候，对 thanks/thank you 回「不客气呀，有需要随时叫我！」，对「你为什么只会说这个问题我记下了」回「哈哈抱歉刚才没接好你的话！你直接说想聊什么或者办什么事，我认真回答你。」；d) 覆盖早安、晚安（「我睡觉了/晚安」）、在场问候、道谢、道别、日常高频提问（中午吃什么/睡不着/心情烦躁/周末为什么过得快）、近况共情与生活建议；若无问号陈述句含记账/报备/列清单特征（如「记一下/备忘/花了X元/备选有/要办X件事」），优先返回 0.35 分简短确认（「好嘞，这几笔我都记下了，有变动随时说」）；"
-            "⑤ 多轮纠偏确认与 0.15 分非拒答温和兜底：当用户在多轮中间纠偏或交代安排（如「48磅是队友那把，别弄混」「兰花厅是隔壁班的」）时返回 0.2 分确认「好嘞，记清楚了，不会弄混的」；对未命中上述分支的其余任何输入，在函数末尾返回 0.15 分的不含问号、不含具体数字的温和陈述句（若末句含问号或疑问词回「这个问题我记下了，你可以再补充一点具体背景或细节，我好帮你一起梳理核对。」，否则回「好嘞，我这边记下了，你安心就行。」，若与上一轮助手回复 history[-2] 相同则切换备选句式防复读）；"
+            "本席位于路由链最末位（回复组织与兜底席），日常交流、寒暄、共情与生活建议以 5～20 字为最佳（最多不超过 45 字，拒绝长篇说教与生硬套话），通知拟稿与多条件澄清按实际要素完整表达，请按五档置信度返回 (score, reply)，且由于 Bot.reply 采用全局最高分仲裁（专席命中均为 1.0 分），本席在最末尾不要返回 None，而是返回 0.15 分温和陈述兜底以彻底消除拒答："
+            "① 多轮上下文续接与前文回顾（0.72~0.85分）：a) 当 len(history) == 3、首轮请求代拟消息/通知、次轮助手追问缺项、本轮用户补齐要素时，剥离首轮委托前缀并加上得体称呼合并成稿（严禁在 len(history) > 1 时重复追问）；b) 当上轮刚询问具体目标对象、本轮用户仅回复简短属性或规格词时，返回 0.76 分确认该属性并继续追问具体目标对象；c) 当用户要求回顾或复述前文交代过的内容时，从前文用户轮 history[0::2][:-1] 提取信息如实归纳复述（对不同问法区分句式以免连续提问触发复读）；"
+            "② 单轮委托拟稿、泛指请求澄清与线下能力边界（0.58~0.65分）：严禁拦截含客观陈述材料或末句含事实求解疑问词的客观材料题！对已有具体交代事项的单轮通知或传话，必须彻底剥离委托指令外壳，群体通知加自然称呼抬头，个人传话将第三人称代词转换为第二人称，严禁原句照抄包裹套话；对缺乏具体对象名词的泛指代办委托，主动返回 0.58 分询问具体对象并说明可协助整理清单（严禁对泛指名词胡乱追问固定规格或直接当陈述句打发）；对涉及线下实体代劳的请求，返回 0.58 分简短表达关怀并说明数字助手的线上能力边界与替代协助方式；"
+            "③ 助手自身元问题与用户日程主语消歧（0.52~0.56分，首轮及多轮均生效）：当用户询问其自身今日待办或日程安排（含今日时间词且不含对助手的提问词）时，优先返回 0.56 分回应用户日程记录状态，严禁混淆主语误答成助手自身功能介绍！对针对助手的元问题按意图严格区分 4 类不同话术以防连续复读：a) 问身份定义说明离线中文对话助手定位；b) 问功能范围列举常识解答、账目核算、文本整理、消息代拟与日常陪聊；c) 问运行目的说明离线环境随时可用以便响应需求并协助整理核算；d) 问当前状态说明当前就绪等待指令；"
+            "④ 话题接话、日常问候共情、情绪极性守卫与陈述登记（0.35~0.55分）：对书名号作品话题、出行意向分享与追问、对话体验反馈、日常问候道别、高频生活咨询与近况倾诉，顺应话题核心概念与情感极性自然回应（严禁在负面倾诉或抱怨语境上颠倒情绪极性使用正向庆贺词）；若无问号陈述句含记账、报备或清单列举特征，优先返回 0.35 分简短确认登记，避免误入闲聊模板；"
+            "⑤ 多轮纠偏确认与 0.15 分非拒答温和兜底：仅当用户在多轮中间明确纠偏或叮嘱核对时返回 0.20 分简短确认（严禁对所有非问句无脑返回同句）；对未命中上述分支的其余任何输入，在函数末尾返回 0.15 分的不含问号、不含武断数字的温和陈述句（按末句是否为问句区分句式，若与上一轮助手回复 history[-2] 相同则切换备选句式防复读）；"
         )
     elif role in {"reasoning","formatting","followup"} and is_single_batch:
         clarify_guard=(
-            "单轮缺项追问（single_clarify）仅当句子含明确委托代办词（如「帮我/替我/麻烦/请你/通知/转告/预约/去借/去还/去买/去印/送去/交上去/订个/拼车」）且针对具体物品/事项缺必要槽位时才触发（如打印论文/合同/报告问单面双面或装订/几份、交报销单问几点或放文件筐还是投递箱、送签到表问交给哪位老师、聚餐KTV收款码问平摊还是拆开算、订餐带小孩问大厅还是包厢及儿童餐椅、搬家问电梯还是楼梯、约还绘本问哪天、订周日包厢问中午还是晚上、拼车问东门还是南门集合、买具体收纳箱/收纳袋问大号还是中号），"
-            "严禁对泛指的「买东西/买点东西/买个东西/买水/买瓶水/购物」（切出的名词为「东西/物品/商品/水」等泛指词）追问「大号的还是中号的」（遇到泛指购物或买水必须返回 None 交给 answer_routing 询问买什么物品），也严禁拦截含多笔明细费用（「花了X元，Y花了Z元」）或偏好限制（「不超过X元/备选」）的普通陈述句；"
+            "单轮缺项追问（single_clarify）仅当句子含明确委托代办词且针对具体事项缺少必要执行槽位（如时间、地点、对象、方式或规格）时才触发，"
+            "严禁对宾语为泛指名词的空泛请求强行追问具体规格（遇到泛指请求必须返回 None 交由下游询问具体事项），也严禁拦截含多笔数值明细或条件偏好的普通陈述句；"
             if role=="followup" else (
-                "单轮数学题（math）入口必须校验含问号或疑问词（？/?/多少/几/多久/多远/够不够，严禁把仅含「花了/人均」但无疑问词的记账/方案陈述句当算术题抢答），匹配量词字符集须带方括号 ([%s])，需全面覆盖：① 折扣（「打X折/八折/半价」先乘折扣率再加减）、② 满减加配送费与汉字人数平摊（「我和两个同事/三个室友/四个人」平摊 ÷3/÷4）、③ 单价×数量多品类累加（识别「X块5=X.5元」「X毛钱=0.X元」）、④ 速度×时间与绕圈路程累加、⑤ 单位换算（1.5公斤=1500克）与容器分装整除/余数、⑥ 打印复印冲印阶梯计费与证件照加洗张数/总价；"
+                "单轮数学与材料题入口必须校验末句含问号或明确疑问词（严禁把仅含数值但无疑问词的记账或方案陈述句当算术题抢答），匹配量词字符集须带方括号 ([%s])，需全面覆盖：① 比例折扣（先乘折扣率再加减偏移量）、② 满减加附加费与汉数字人数均摊、③ 单价×数量多品类累加（识别口语化货币小数）、④ 速度×时间与多段路程累加、⑤ 单位换算与容器分装整除/余数、⑥ 分段阶梯计费与加购总价；"
                 if role=="reasoning" else ""
             )
         )
@@ -116,15 +208,15 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
         )
     elif (role=="dialogue_state" or role in {"reasoning","formatting","followup"}) and is_multi_batch:
         multi_guard=(
-            "改口撤回（revision）需扫描主选/备选所在轮之后的所有用户轮（含末轮问句的非疑问前半句）并支持直接改选「备选/另一个」；"
-            "多轮约束筛选（constraints）仅解析冒号后分号/顿号或命名并列方案，严禁把无冒号的普通逗号问句强拆成假选项且对「备选/改成/换成/撤回/一共/平均/多少元/几点/几号」让路；"
-            "指代消解（reference）对含「备选/改成/换成/撤回/撞了/冲突/加班」的改口题返回 None 让路；"
+            "改口撤回（revision）需扫描初始主选/备选所在轮之后的所有用户轮（含末轮问句的非疑问前半句）并支持直接改选备选方案或撤回改口回到原确认项；"
+            "多轮约束筛选（constraints）仅解析冒号后分号/顿号或命名并列候选方案，严禁把无冒号的普通逗号问句强拆成假选项，且遇到改口、撤回或数值汇总提问词时返回 None 让路；"
+            "指代消解（reference）对含改口、撤回或行程冲突变动词的题目返回 None 让路；"
         )
         role_guard=(
             "本单目标均为多轮配对题（运行时 len(history) >= 2，history 按 [用户0, 助手1, 用户2, 助手3, ..., 当前用户] 严格交替，"
             "所有偶数下标 history[0::2] 或 memory.get('user_turns') 才是用户发言，奇数下标是助手回复，抽取数值、事项、改口与候选方案时必须只遍历用户轮 history[0::2] 以免把助手回复里的数字重复累加；"
-            "请在该多轮子模块入口守卫 if len(history) < 2: return None 且校验末轮 history[-1] 为明确提问句，切勿将日常倾诉「换季」里的「换」误判为改口提问；"
-            "合并计算（combine）需区分累加与「退掉/减去/优惠/少算」扣减，遇到后轮「不对，XX其实是B元」或逗号切分后的「其实是B元」时必须用新金额覆盖同名事项或保底覆盖上一笔 entries[-1]（严禁把被否定/退换的旧金额与新金额重复相加），且仅当对话明确含「平摊/均摊/分摊/AA/发起人」时才输出转给发起人/分摊话术，普通个人记账合计统一用「合起来一共是X元」（严禁无脑套用「转给发起人」）；若末轮带「按这个方案/那它/这款/它去哪里」等单选指代词且前文有多个备选方案则应返回 None 交给指代消解；"
+            "请在该多轮子模块入口守卫 if len(history) < 2: return None 且校验末轮 history[-1] 为明确提问句，切勿将非提问的日常倾诉或陈述句误判为多轮提问；"
+            "合并计算（combine）需区分正向累加与退换/扣减/优惠，遇到后轮更正同名事项或上一笔金额时必须用新金额覆盖同名事项或保底覆盖上一笔记录（严禁把被否定/退换的旧金额与新金额重复相加），且仅当对话明确含多人分摊或均摊语境时才输出分摊话术，普通个人记账合计统一输出总额（严禁无脑套用分摊话术）；若末轮带单选指代词且前文有多个并列候选方案则应返回 None 交给指代消解；"
             f"{multi_guard}"
             "命中本类规则时统一返回 1.0 分，严禁用 0.96/0.99 跨子模块抢分）；"
         )
@@ -169,6 +261,9 @@ def work_order(parent, role, previous, current, guards=(), role_note=None, self_
                     f"第三步（保底提交或限次修正）：用 python3 -B 检查换过数据的输入时，在同一条命令中用 && 串联 git add -- {lane['path']}（若使用了 {subdir} 则一并 git add）和 git commit 保底交付（若同轮内第二次提交必须使用 git commit --amend），"
                     "切勿在未提交状态下耗尽 8 次请求。\n")
     extra=""
+    diag_summary=_summarize_target_diagnostics(current,live_targets)
+    if diag_summary:
+        extra+=f"本单错例客观诊断摘要：{diag_summary}\n"
     if live_targets:
         extra+=f"连续对话检查点目标：{json.dumps(live_targets,ensure_ascii=False)}\n"
     if self_check:
@@ -211,7 +306,7 @@ def choose_cases(outcome, deck, attempt, role, limit=2, role_note=None, *, paire
                 pub_lbl=public_label(row)
                 item={"id":row["id"],"prompt":row["prompt"],"skill":skill,
                       "history":row["history"],"reply":reply[:250],"reason":verdict["reason"],
-                      "reference":pub_lbl["reference"],"label":pub_lbl}
+                      "module":verdict.get("module"),"reference":pub_lbl["reference"],"label":pub_lbl}
                 if paired_capability or row.get("pair_id"):
                     item["pair_id"]=row.get("pair_id")
                 (judge_only if row.get("metric")=="judge_only" else scored)[skill].append(item)
@@ -331,6 +426,7 @@ def choose_cases(outcome, deck, attempt, role, limit=2, role_note=None, *, paire
                                 "history":r["history"],
                                 "reply":ans[:250],
                                 "reason":v.get("reason"),
+                                "module":v.get("module"),
                                 "reference":pub_lbl["reference"],
                                 "label":pub_lbl,
                             })
@@ -1026,7 +1122,7 @@ def sync_agent_memory(token_file, project, run, role, notes, outcome, rows, *, r
             f"- 当前子能力得分: `{score_hook}` | 已采纳轮数: `{len(kept_notes)}/{len(items)}`",
             f"- 当前未过题死因诊断 (`failure_modes`): `{fail_diag}`（`abstain`=漏召回拒答，`fact_error`=算错/串台，`detail_missing`=漏关键要素，`action_mismatch`=直答/反问错位）",
             f"- 最近一轮 (R{last_rnd}) 决定: `{last_dec}` — {last_tried}",
-            "- **Why:** Preserve passing rules, eliminate scene-hijack phrases (e.g. never hardcode `转给发起人` on general totals), and avoid repeating rejected patterns or uncommitted timeouts.",
+            "- **Why:** Preserve passing rules, prevent cross-domain template leakage (always respect `label.incompatible` and context boundaries), and avoid repeating rejected patterns or uncommitted timeouts.",
             f"- **How to apply:** Read `.local/PLAN.md` and `.local/lane-notes/{role}.md`; keep existing passing branches intact and chain `self_check.py && git commit`.",
         ]
         reflections=[n.get("agent_reflection") for n in items if isinstance(n,dict) and n.get("agent_reflection")]
@@ -1045,6 +1141,133 @@ def sync_agent_memory(token_file, project, run, role, notes, outcome, rows, *, r
             (d/"MEMORY.md").write_text(index_text,encoding="utf-8")
         except OSError:
             pass
+
+
+_SKILL_SECTION4_HEADER = "## 4. In-Run Evolved Patterns & Guardrails (Auto-Evolved)"
+
+
+def _evolve_skill_text(seed_text, role, role_history, records, outcome, rows, *, reset=False):
+    if reset or role not in LANES:
+        return seed_text
+    lane=LANES[role]
+    if isinstance(role_history,dict):
+        notes=list(role_history.get(role) or ())
+    elif isinstance(role_history,(list,tuple)):
+        notes=list(role_history)
+    else:
+        notes=[]
+    recs=list(records or ())
+    for r in recs:
+        if isinstance(r,dict) and r.get("role")==role and isinstance(r.get("role_note"),dict):
+            rn=r["role_note"]
+            if not any(isinstance(n,dict) and n.get("round")==rn.get("round") for n in notes):
+                notes.append(rn)
+    stats=(outcome or {}).get("stats",{}) if isinstance(outcome,dict) else {}
+    by_skill=stats.get("by_skill",{})
+    skill_summary=[]
+    for sk in lane["skills"]:
+        for prefix in ("single/","pair/"):
+            k=prefix+sk
+            if k in by_skill:
+                s_info=by_skill[k]
+                skill_summary.append(f"{k}={s_info.get('passed',0)}/{s_info.get('total',0)}")
+    score_hook=", ".join(skill_summary) if skill_summary else "shared_memory_support"
+    fail_diag=_lane_failure_breakdown(outcome,rows,role) or "pending"
+    own_accepted=[]
+    cross_accepted=[]
+    for n in notes:
+        if isinstance(n,dict) and n.get("decision")=="accepted":
+            rnd=n.get("round","?")
+            tried=str(n.get("tried","")).strip() or "accepted candidate"
+            t_ids=", ".join(str(x) for x in (n.get("target_ids") or ())[:4])
+            target_part=f" (targets: `{t_ids}`)" if t_ids else ""
+            own_accepted.append(f"  - **Round {rnd} (`{role}`, accepted)**{target_part}: {tried}")
+    for r in recs:
+        if not isinstance(r,dict) or r.get("decision")!="accepted" or r.get("role")==role:
+            continue
+        r_idx=r.get("index","?")
+        r_role=r.get("role","?")
+        rn=r.get("role_note") or {}
+        tried=str(rn.get("tried") or "accepted candidate").strip()
+        cross_accepted.append(f"  - **Round {r_idx} (`{r_role}`, cross-lane accepted)**: {tried}")
+    accepted_lines=own_accepted[-6:]+cross_accepted[-3:]
+    own_guards=[]
+    cross_guards=[]
+    for n in notes:
+        if not isinstance(n,dict):
+            continue
+        rnd=n.get("round","?")
+        dec=n.get("decision","")
+        if dec in {"regression","no_improvement"}:
+            tried=str(n.get("tried","")).strip()
+            cases_desc=[]
+            for c in (n.get("cases") or ())[:3]:
+                if isinstance(c,dict):
+                    cases_desc.append(f"`{c.get('id')}` ({c.get('kind')}: reason=`{c.get('reason')}`, module=`{c.get('module')}`)")
+            c_str="; ".join(cases_desc) if cases_desc else f"tried={tried[:100]}"
+            own_guards.append(f"  - **Round {rnd} (`{role}`, `{dec}`)**: {c_str}")
+        for ic in (n.get("intercepted") or ())[:3]:
+            if isinstance(ic,dict):
+                own_guards.append(
+                    f"  - **Round {rnd} Interception Guard**: `{ic.get('id')}` originally passed via `{ic.get('from')}`, intercepted by `{ic.get('by')}` (reason=`{ic.get('reason')}`)"
+                )
+    for r in recs:
+        if not isinstance(r,dict):
+            continue
+        r_idx=r.get("index","?")
+        r_role=r.get("role","?")
+        if r_role!=role and r.get("decision") in {"regression","no_improvement"} and r.get("regressed"):
+            regs=", ".join(str(x) for x in (r.get("regressed") or ())[:3])
+            cross_guards.append(f"  - **Round {r_idx} (`{r_role}`, `{r.get('decision')}`)**: regressed on `{regs}`")
+        for ic in (r.get("intercepted") or ())[:3]:
+            if isinstance(ic,dict) and r_role!=role:
+                cross_guards.append(
+                    f"  - **Round {r_idx} Cross-Lane Interception (`{r_role}`)**: `{ic.get('id')}` from `{ic.get('from')}` intercepted by `{ic.get('by')}` (reason=`{ic.get('reason')}`)"
+                )
+    guard_lines=own_guards[-6:]+cross_guards[-3:]
+    sec4_lines=[
+        _SKILL_SECTION4_HEADER,
+        f"- **Active Lane Snapshot (`{role}` / {lane['name']})**: target=`{lane['path']}` | sub-skills=`{score_hook}` | unsolved_failure_modes=`{fail_diag}`",
+        "- **Verified Accepted Rule Abstractions (`decision == \"accepted\"`)**:",
+    ]
+    if accepted_lines:
+        sec4_lines.extend(accepted_lines)
+    else:
+        sec4_lines.append("  - *(No accepted rule commits recorded yet in the current run — prioritize a minimal, high-precision rule that passes `self_check.py`.)*")
+    sec4_lines.append("- **Regression & Cross-Lane Interception Guardrails (`regression` / `no_improvement` / `intercepted`)**:")
+    if guard_lines:
+        sec4_lines.extend(guard_lines)
+    else:
+        sec4_lines.append("  - *(Zero regressions or cross-lane interceptions recorded so far — maintain strict `len(history)` and intent guards.)*")
+    sec4_text="\n".join(sec4_lines)+"\n"
+    if _SKILL_SECTION4_HEADER in seed_text:
+        prefix=seed_text.split(_SKILL_SECTION4_HEADER,1)[0]
+        return prefix+sec4_text
+    return seed_text.rstrip()+"\n\n"+sec4_text
+
+
+def sync_agent_skill(token_file, project, run, role, role_history, records, outcome, rows, *, reset=False):
+    if role not in LANES:
+        return ""
+    seed_path=ROOT/"penguin/skills/dialogue-autoresearch-rsi/SKILL.md"
+    seed_text=seed_path.read_text(encoding="utf-8") if seed_path.is_file() else f"# Dialogue Autoresearch & RSI Meta-Skill\n\n{_SKILL_SECTION4_HEADER}\n"
+    skill_text=_evolve_skill_text(seed_text,role,role_history,records,outcome,rows,reset=reset)
+    target_files=[]
+    if run is not None:
+        target_files.append(Path(run)/"agent-skills"/role/"SKILL.md")
+    if token_file is not None and project:
+        harness_skill=(
+            Path(token_file).resolve().parent
+            /"projects"/project/"agents"/role/"agent_state"/"skills"/"dialogue-autoresearch-rsi"/"SKILL.md"
+        )
+        target_files.append(harness_skill)
+    for fpath in target_files:
+        try:
+            fpath.parent.mkdir(parents=True,exist_ok=True)
+            fpath.write_text(skill_text,encoding="utf-8")
+        except OSError:
+            pass
+    return skill_text
 
 
 @dataclass(frozen=True)
@@ -1144,6 +1367,12 @@ def prepare_task(index, role, control, run, development, rows, bootstrap, previo
             write_results_tsv(run,workspace,records,b0_outcome or development.outcome,b0_commit=b0_commit)
         if not bootstrap and role_note:
             write_lane_board(run,workspace,role,role_note,self_check=self_check)
+        has_prior=bool((role_history or {}).get(role) or records)
+        skill_text=sync_agent_skill(None,None,run,role,role_history or {},records,development.outcome,rows,reset=not has_prior)
+        if skill_text:
+            ws_skill=Path(workspace)/".local"/"SKILL.md"
+            ws_skill.parent.mkdir(parents=True,exist_ok=True)
+            ws_skill.write_text(skill_text,encoding="utf-8")
     return Job(index,role,workspace,parent,message,tuple(item["id"] for item in targets))
 
 
@@ -1324,8 +1553,10 @@ def optimize(args):
             for r_id in LANES:
                 if role_history.get(r_id):
                     sync_agent_memory(args.token_file,args.project,run,r_id,role_history[r_id],developer.outcome,rows)
+                    sync_agent_skill(args.token_file,args.project,run,r_id,role_history,all_records,developer.outcome,rows)
                 else:
                     sync_agent_memory(args.token_file,args.project,run,r_id,(),developer.outcome,rows,reset=True)
+                    sync_agent_skill(args.token_file,args.project,run,r_id,role_history,all_records,developer.outcome,rows,reset=True)
             write_plan_md(run,None,developer.outcome,rows,role_history,self_check=self_check)
             write_results_tsv(run,None,all_records,baseline,b0_commit=b0["commit"])
             record_progress(dispatch,history,developer,completed_rounds,all_records[-1] if all_records else None,b1 is not None)
@@ -1348,6 +1579,7 @@ def optimize(args):
             completed_rounds=0
             for r_id in LANES:
                 sync_agent_memory(args.token_file,args.project,run,r_id,(),baseline,rows,reset=True)
+                sync_agent_skill(args.token_file,args.project,run,r_id,role_history,all_records,baseline,rows,reset=True)
             write_plan_md(run,None,baseline,rows,role_history,self_check=self_check)
             write_results_tsv(run,None,all_records,baseline,b0_commit=b0["commit"])
             record_progress(dispatch,history,developer,completed_rounds,None,False)
@@ -1369,6 +1601,7 @@ def optimize(args):
                 role_history.setdefault(record["role"],[]).append(record["role_note"])
                 write_lane_board(run,None,record["role"],role_history[record["role"]],self_check=self_check)
                 sync_agent_memory(args.token_file,args.project,run,record["role"],role_history[record["role"]],developer.outcome,rows)
+                sync_agent_skill(args.token_file,args.project,run,record["role"],role_history,all_records,developer.outcome,rows)
                 write_plan_md(run,None,developer.outcome,rows,role_history,self_check=self_check)
                 write_results_tsv(run,None,all_records,baseline,b0_commit=b0["commit"])
                 if artifact:
@@ -1415,6 +1648,7 @@ def optimize(args):
                     role_history.setdefault(job.role,[]).append(record["role_note"])
                     write_lane_board(run,None,job.role,role_history[job.role],self_check=self_check)
                     sync_agent_memory(args.token_file,args.project,run,job.role,role_history[job.role],developer.outcome,rows)
+                    sync_agent_skill(args.token_file,args.project,run,job.role,role_history,all_records,developer.outcome,rows)
                     write_plan_md(run,None,developer.outcome,rows,role_history,self_check=self_check)
                     write_results_tsv(run,None,all_records,baseline,b0_commit=b0["commit"])
                     if artifact:
