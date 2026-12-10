@@ -1031,15 +1031,21 @@ def run(root, emit=None, emit_public_history=None):
     fu_single_order=controller.work_order("fake-parent","followup",[],[{"id":"x","prompt":"测","skill":"clarify","history":[]}])
     assert "single_clarify" in fu_single_order and "花了X元" in fu_single_order
     fu_multi_order=controller.work_order("fake-parent","followup",[],[{"id":"x","prompt":"测","skill":"constraints","history":["前文","收到"]}])
-    assert "constraints" in fu_multi_order and "revision" in fu_multi_order and "reference" in fu_multi_order
+    assert "constraints" in fu_multi_order and "revision" in fu_multi_order and "reference" in fu_multi_order and "转给发起人" in fu_multi_order
+    rs_single_order=controller.work_order("fake-parent","reasoning",[],[{"id":"x","prompt":"测","skill":"math","history":[]}])
+    assert "打X折" in rs_single_order
+    from self_check import _diagnose_cross_domain_leakage
+    assert "scene_hijack_transfer_phrase" in _diagnose_cross_domain_leakage(["周三打车28元","收到","一共多少？"],"你个人最后得转给发起人28元。")
+    assert not _diagnose_cross_domain_leakage(["我们AA平摊，一共28元","收到","我转多少？"],"你个人最后得转给发起人14元。")
+    assert "statement_hijacked_by_chitchat" in _diagnose_cross_domain_leakage(["记一下，周三打车花了28元。"],"晚高峰等公交最磨人了，站到避风的地方。")
     plan_txt=controller.write_plan_md(root,root,good_score,dev,{"formatting":[{"round":1,"decision":"accepted","tried":"去重"}]},current_role="formatting")
-    assert "Autoresearch & RSI 持久计划表" in plan_txt and (root/"PLAN.md").is_file() and (root/".local/PLAN.md").is_file()
+    assert "Autoresearch & RSI 持久计划表" in plan_txt and "未过诊断:" in plan_txt and (root/"PLAN.md").is_file() and (root/".local/PLAN.md").is_file()
     tsv_txt=controller.write_results_tsv(root,root,[{"index":1,"role":"formatting","candidate":b1_commit,"decision":"accepted","development_rank":(0,1,0),"role_note":{"tried":"去重"},"task":{"requests":4,"seconds":12.3}}],content_start,b0_commit=b0["commit"])
     assert "round\tlane\tcommit\tstatus" in tsv_txt and "\tkeep\t" in tsv_txt and (root/"results.tsv").is_file()
-    controller.sync_agent_memory(None,"chatbot_rsi_scratch_dev",root,"formatting",[{"round":1,"decision":"accepted","tried":"去重"}],good_score,dev)
+    controller.sync_agent_memory(None,"chatbot_rsi_scratch_dev",root,"formatting",[{"round":1,"decision":"accepted","tried":"去重","agent_reflection":"避免写死分隔符"}],good_score,dev)
     mem_idx=(root/"agent-memory/formatting/user/MEMORY.md").read_text(encoding="utf-8")
     mem_body=(root/"agent-memory/formatting/user/rsi-state.md").read_text(encoding="utf-8")
-    assert "rsi-state.md" in mem_idx and "name: rsi-state" in mem_body
+    assert "rsi-state.md" in mem_idx and "name: rsi-state" in mem_body and "failure_modes" in mem_body and "避免写死分隔符" in mem_body
     from configure import sync_native_agent_state
     fake_harness=root/"fake-harness"
     fake_state=fake_harness/"projects/chatbot_rsi_scratch_dev/agents/formatting/agent_state"
