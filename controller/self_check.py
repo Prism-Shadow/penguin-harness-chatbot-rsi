@@ -158,6 +158,14 @@ def _diagnose_cross_domain_leakage(dialogue, reply):
             and not any(k in last for k in ("多少", "几", "算", "合计", "总共"))
             and ("加起来一共" in reply or "合起来一共是" in reply)):
         tags.append("statement_hijacked_by_math_sum")
+    if (any(k in last for k in ("买东西", "买点东西", "买个东西", "购物", "买水"))
+            and not any(k in last for k in ("收纳", "箱", "袋", "盒", "衣服", "鞋"))
+            and ("大号的还是中号的" in reply or "大号还是中号" in reply or "你要的东西你是" in reply)):
+        tags.append("ungrounded_size_clarify_on_generic_item")
+    if (any(k in last for k in ("今天要做什么", "今天要干嘛", "我今天要", "看看今天"))
+            and not any(k in last for k in ("你能", "你会", "你是"))
+            and ("传统文化常识" in reply or "离线中文对话助手" in reply)):
+        tags.append("subject_confusion_self_intro_on_user_schedule")
     return tags
 
 
@@ -211,9 +219,13 @@ def main():
         for check in item["checks"]:
             turn = check["turn"]
             key = f'{item["id"]}:{turn}'
+            reply = replies[turn - 1]
+            leak = _diagnose_cross_domain_leakage(item["users"][:turn], reply) if isinstance(reply, str) else []
+            if leak:
+                regressed.append({"id": key, "reason": leak[0], "reply": str(reply)[:160]})
+                continue
             if key not in passed_checks:
                 continue
-            reply = replies[turn - 1]
             prev_reply = replies[turn - 2] if turn >= 2 else None
             if not isinstance(reply, str) or len(reply) > 1500:
                 passed, reason = False, "empty_or_excessive"
