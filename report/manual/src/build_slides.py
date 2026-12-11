@@ -7,6 +7,7 @@ from layout import (
     BORDER,
     INK,
     MANUAL,
+    REPOSITORY_URL,
     SECONDARY,
     TINT,
     VIOLET,
@@ -14,6 +15,9 @@ from layout import (
     Deck,
     link,
 )
+
+REPORT_BLOB = f"{REPOSITORY_URL}/blob/main/report/"
+CHINESE_REPORT = REPORT_BLOB + "Chatbot-RSI-v1.0-Report-ZH-CN.pdf"
 
 
 def design(deck):
@@ -83,10 +87,10 @@ def design(deck):
         "如果答混了，就把错题交给负责这部分的 AI。它改完代码，再把先前的题重做一遍。",
         15.7,
     )
-    deck.source("report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf", "查看这组借用题的原始例子")
+    deck.source("report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf", "查看报告里的借用题示例", url=CHINESE_REPORT)
     deck.note(
         "这里用简化的前文说明配对题。最后一问一样，正确答案取决于前文。实际发布版在这组借用题的两侧都答对。六个 AI 助手各管一部分代码，系统在整套公开练习题上检验每次修改。",
-        ["docs/benchmark-and-metrics.md", "report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf"],
+        ["docs/benchmark-and-metrics.md", CHINESE_REPORT],
     )
     # Slide 03
     deck.page(
@@ -714,10 +718,10 @@ def desktop_workflow(deck):
         14.5,
         122,
     )
-    deck.source("report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf", "打开原始中文实验报告")
+    deck.source("report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf", "打开中文版实验报告", url=CHINESE_REPORT)
     deck.note(
         "图来自当前仓库的中文技术报告。报告对 14 类题作描述性分类：4 类表现较稳定，6 类对表面措辞敏感，4 类开发与测试都较弱。该诊断来自这次轨迹，不能据此证明接受门禁必然防止测试误差反弹。",
-        ["report/figures", "report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf"],
+        [f"{REPOSITORY_URL}/tree/main/report/figures", CHINESE_REPORT],
     )
 
 
@@ -1003,7 +1007,7 @@ def command_line_workflow(deck):
         156,
         426,
         173,
-        "发布版 · 在第 23 页的代码目录中",
+        "发布版 · 在主分支（main）的代码目录中",
         [
             "$ python3 -B scripts/reproduce_l0.py",
             "$ python3 -B report/build_reports.py",
@@ -1027,12 +1031,12 @@ def command_line_workflow(deck):
         "重新跑出的成绩属于新的运行目录。要用它们出报告，先替换报告使用的轨迹数据和正文数值。",
         13.1,
     )
-    deck.source("report/build_reports.py", "查看报告构建脚本")
+    deck.source("report/build_reports.py", "查看报告构建脚本", url=REPORT_BLOB + "build_reports.py")
     deck.note(
-        "发布脚本读取已有的 report/trajectory_full.json 和中英文 TeX 源文稿，不会自动把新运行目录里的数字写回文稿。当前 figures 中包含七组双语图。",
+        "按实验手册第 23 页将主分支（main）下载到单独目录，再运行本页命令。报告脚本使用仓库里的逐轮得分和中英文 TeX 源稿。撰写新运行的报告时，另用该次运行保存的数据。",
         [
-            "report/build_reports.py",
-            "report/make_figures.py",
+            REPORT_BLOB + "build_reports.py",
+            REPORT_BLOB + "make_figures.py",
             "controller/launch_wsl.py",
         ],
     )
@@ -1166,7 +1170,7 @@ def results_and_resources(deck):
             386,
             "中文实验报告",
             "5 页报告、原始图表和逐轮分析",
-            link("report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf"),
+            CHINESE_REPORT,
         ),
     ]:
         deck.rule(48, y, 475)

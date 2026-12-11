@@ -531,13 +531,13 @@ python3 --version""",
     manual.table(
         ["图组", "读图时回答的问题"],
         [
-            ("报告图 1–2\u3000流程与题库", "开发和评测怎样隔离？哪些题构成一组？"),
+            ("流程与题库", "开发和评测怎样隔离？哪些题构成一组？"),
             (
-                "报告图 3–5\u3000轨迹与拟合",
+                "逐轮得分与题型表现",
                 "公开题和新题是否同步改善？哪些能力对换种问法敏感？",
             ),
             (
-                "报告图 6–7\u3000成对题、助手与案例",
+                "成对题、助手与案例",
                 "同题两侧能否同时通过？进步来自哪些修改？",
             ),
         ],
@@ -553,7 +553,7 @@ python3 --version""",
     )
     manual.links(
         ("图表构建脚本", BLOB + "report/make_figures.py"),
-        ("归档中文报告", BLOB + "report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf"),
+        ("中文版实验报告", BLOB + "report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf"),
     )
 
 
@@ -793,7 +793,7 @@ ls report/Chatbot-RSI-v1.0-Report-*.pdf""",
         "在完整归档重建发布版报告",
     )
     manual.paragraph(
-        "构建完成后，report/ 下应能打开 ZH-CN 与 EN 两份 5 页报告；report/figures/ 含七组图的中英文 PDF、SVG。只有绘图依赖时可先运行 python3 -B report/make_figures.py。"
+        "构建完成后，report/ 下应能打开 ZH-CN 与 EN 两份 5 页报告。report/figures/ 中有中英文配图（PDF、SVG）。只需重画图表时，运行 python3 -B report/make_figures.py。"
     )
     manual.note(
         "L0 只重算 B0、B1、Final 三个里程碑。新运行的全轨迹需要保留每个中间快照，在最终锁定后另行做回顾性分析。"
@@ -838,7 +838,7 @@ def results_and_resources(manual):
         [37, 26, 26, 26, 29],
     )
     manual.note(
-        "按 results.tsv 的保留顺序，把当前版本比上一个保留版多答对的题记给当轮助手，共 130 道。报告图 6b 使用了另一组固定数字。引用每个助手答对的新增题数时，以本表和逐轮记录为准。"
+        "按 results.tsv 的保留顺序，把当前版本比上一个保留版多答对的题记给当轮助手，共 130 道。"
     )
     manual.heading("怎样解释开发与测试的差距")
     manual.paragraph(
