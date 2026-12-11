@@ -105,7 +105,7 @@
 
 在普通电脑、离线设备或内网环境中运行中文对话程序时，直接部署百亿参数的大模型需要较大的显存和算力，回复速度和具体措辞也不容易精确控制；但如果全靠人工手写条件分支和正则表达式，一旦对话超过两三轮，既要记住前面说过的预算和限制，又要处理用户中途改主意，规则很快就会互相冲突。
 
-本实验把「开发阶段写代码」和「运行阶段跑程序」彻底分开：开发阶段让多个编码智能体根据错题自动编写和修改 Python 标准库代码；运行阶段则把写好的代码直接导出，在普通处理器上离线运行。为了便于展示和阅读，下文用\textbf{七张低线密度、分面拆解的矢量图表}依次回答七个核心问题：
+本实验把「开发阶段写代码」和「运行阶段跑程序」彻底分开：开发阶段让多个编码智能体根据错题自动编写和修改 Python 标准库代码；运行阶段则把写好的代码直接导出，在普通处理器上离线运行。下文围绕七个具体问题展开：
 \begin{enumerate}[leftmargin=1.6em,itemsep=1.5pt,topsep=2pt]
   \item \textbf{系统闭环与运行机制（图~\ref{fig:overview}）：}代码是怎么自动开发、零变错检查和按五档优先级运行的？
   \item \textbf{题库规模与防蒙混判分（图~\ref{fig:dataset}）：}三套题库的真实题量与同题正反两问判分矩阵是什么，怎么防止靠猜或堆砌词得分？
@@ -164,13 +164,13 @@
 
 \section{实验结果与拟合状态诊断：欠拟合还是过拟合？}
 
-我们对全部 35 个版本（\texttt{B0} 到 \texttt{R35}，完整记录见附录）运行了三套题库。为了避免单张图表堆叠过多曲线，我们将结果拆分为四张专题图表：图~\ref{fig:traj} 独立展示整题通过率与得分要点命中率演进曲线（每图仅 3 条实线）；图~\ref{fig:fitting} 展示机器学习误差曲线（仅 2 条线）、泛化剪刀差 $\Delta$ 曲线（仅 1 条线）与前中期/后期轮次对比；图~\ref{fig:skills} 将 14 类题目按拟合状态拆成三个并排子图；图~\ref{fig:lanes} 展示多轮配对落差与 6 个模块净增贡献。关键阶段指标汇总于表~\ref{tab:metrics}。
+我们对全部 35 个版本（\texttt{B0} 到 \texttt{R35}，完整记录见附录）运行了三套题库，从整题与要点演进曲线（图~\ref{fig:traj}）、机器学习误差曲线与泛化剪刀差（图~\ref{fig:fitting}）、14 类题目的拟合状态（图~\ref{fig:skills}）以及多轮配对落差与模块贡献（图~\ref{fig:lanes}）四个方面分析实验结果，关键阶段指标汇总于表~\ref{tab:metrics}。
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=0.96\textwidth]{figures/fig3_trajectory_zh.pdf}
   \caption{\textbf{三套题库的整题通过率演进曲线（a）与得分要点命中率演进曲线（b）。}
-  \textbf{图表内容：}将整题通过率与要点命中率拆分为左右两张独立折线图（每张图仅保留开发集、验证集、独立测试集 3 条实线）。\textbf{a} 显示整题通过率在第 4 轮率先跑通全部 45 个连续四轮测试，第 6 轮因误伤旧题被门禁自动撤回，最终开发集达 54.2\%（130/240）、测试集达 \textbf{\color{AccentTeal}35.4\%（34/96）}；\textbf{b} 显示细粒度得分要点命中率在测试集上达到 \textbf{\color{AccentTeal}47.9\%（70/146）}，在第 22 轮（157 次请求）前三条曲线几乎重合，第 22 轮后开发集斜率陡于测试集。}
+  \textbf{图表内容：}\textbf{a} 显示整题通过率在第 4 轮率先跑通全部 45 个连续四轮测试，第 6 轮因误伤旧题被门禁自动撤回，最终开发集达 54.2\%（130/240）、测试集达 \textbf{\color{AccentTeal}35.4\%（34/96）}；\textbf{b} 显示细粒度得分要点命中率在测试集上达到 \textbf{\color{AccentTeal}47.9\%（70/146）}，在第 22 轮（157 次请求）前三条曲线几乎重合，第 22 轮后开发集斜率陡于测试集。}
   \label{fig:traj}
 \end{figure}
 
@@ -178,14 +178,14 @@
   \centering
   \includegraphics[width=0.96\textwidth]{figures/fig4_fitting_regime_zh.pdf}
   \caption{\textbf{经典机器学习误差曲线（a）、泛化剪刀差 $\Delta$ 曲线（b）及同步泛化轮次与后期独涨轮次对比（c）。}
-  \textbf{图表内容：}\textbf{a} 将纵轴换算为错误率（$100\%-\text{通过率}$，仅 2 条曲线），显示测试集错误率全程单调下降（64.6\%），零变错门禁消除了 U 型反弹，而开发集仍余 45.8\% 错题（整体欠拟合）；\textbf{b} 单独绘制开发集减测试集的泛化剪刀差 $\Delta$（仅 1 条曲线），清晰呈现前 22 轮差距稳定在 $\le 8.3\%$、第 22 至 35 轮扩至 \textbf{\color{SignalRed}18.8\%} 的两阶段拐点；\textbf{c} 对比前中期同步泛化轮次（如 \texttt{R13} 开发 +8 / 测试 +5）与后期仅开发集上涨轮次（如 \texttt{R27} 开发 +6 / 测试 +0）。}
+  \textbf{图表内容：}\textbf{a} 将纵轴换算为错误率（$100\%-\text{通过率}$），显示测试集错误率全程单调下降（64.6\%），零变错门禁消除了 U 型反弹，而开发集仍余 45.8\% 错题（整体欠拟合）；\textbf{b} 绘制开发集减测试集的泛化剪刀差 $\Delta$，呈现前 22 轮差距稳定在 $\le 8.3\%$、第 22 至 35 轮扩至 \textbf{\color{SignalRed}18.8\%} 的两阶段拐点；\textbf{c} 对比前中期同步泛化轮次（如 \texttt{R13} 开发 +8 / 测试 +5）与后期仅开发集上涨轮次（如 \texttt{R27} 开发 +6 / 测试 +0）。}
   \label{fig:fitting}
 \end{figure}
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=0.96\textwidth]{figures/fig5_skill_regimes_zh.pdf}
-  \caption{\textbf{14 类细分题目按三种拟合状态拆分的独立并排对比（a：拟合良好区；b：表面词过拟合区；c：规则表达欠拟合区）。}
+  \caption{\textbf{14 类细分题目的三种拟合状态对比（a：拟合良好区；b：表面词过拟合区；c：规则表达欠拟合区）。}
   \textbf{图表内容：}\textbf{a} 拟合良好区（4 类）：写通知请假条（测试 100.0\%）、常识问答（66.7\%）、多轮追问缺项（62.5\%）与多轮换语气（50.0\%）在开发集与测试集上双高（$\ge 50\%$）；\textbf{b} 表面词过拟合区（6 类）：开发集 $\ge 50\%$ 但因正则绑定特定句式导致测试集明显回落（如多轮跨轮算总账 70.0\% $\rightarrow$ 12.5\%、居家收纳建议 53.3\% $\rightarrow$ 0.0\%）；\textbf{c} 规则表达欠拟合区（4 类）：多轮遵守限制、单轮算术、代词指代与指出问题不明在两套题库上均 $\le 40\%$。}
   \label{fig:skills}
 \end{figure}
@@ -254,16 +254,14 @@ def _coupon_Reply(user_turns: list[str], prompt: str) -> str | None:
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt,topsep=2pt]
   \item \textbf{为什么测试误差没有 U 型反弹，但后期会出现「剪刀差」？}如图~\ref{fig:traj} 与图~\ref{fig:fitting} 所示，受零变错门禁保护的代码系统与神经网络不同：一方面，1 小时预算结束后公开开发集自身尚有 45.8\% 错题未解，系统整体仍处在\textbf{受限于纯正则表达力的欠拟合区间}；另一方面，由于任何破坏已有通用规则的修改都会被门禁立即撤回（如第 6 轮），第 22 轮之后编码智能体为攻克剩余难例而编写的窄正则表达式在遇到陌生测试题句式时不会报错覆盖旧逻辑，而是直接返回空值。这使得\textbf{代码演进中的过拟合表现为测试曲线斜率变平、开发与测试剪刀差拉大（从第 22 轮的 8.3\% 扩大到第 35 轮的 18.8\%），而不会引起测试分数倒退}。
   \item \textbf{三类题型分化与改进方向（图~\ref{fig:skills} 与图~\ref{fig:lanes}）：}（1）\textbf{拟合良好（4 类）}：写通知请假条、常识问答、追问缺失条件和换语气改写结构清晰，测试集保持 50\%--100\% 通过率；（2）\textbf{表面词过拟合（6 类）}：跨轮算总账（开发 70.0\% $\rightarrow$ 测试 12.5\%）、居家收纳建议（53.3\% $\rightarrow$ 0.0\%）等因正则绑定了开发集特定动词或问法，导致测试集「至少对一问」（45.8\%）与「两问全对」（20.8\%）出现 25.0\% 落差；（3）\textbf{表达欠拟合（4 类）}：代词指代、复杂单轮算术等连开发集通过率都不足 40\%，需靠增加开发轮次或引入标准库轻量同义词表（而非继续堆窄正则）来突破。
-  \item \textbf{仓库内一键本地离线复现命令：}本仓库已收录全部三套题库、最终演进代码与里程碑快照（分别位于 \texttt{benchmark/}、\texttt{results/bot-final/} 与 \texttt{results/milestones/}），只需 Python 3.10 即可在断网环境下零依赖复算全部实验结果并重新生成本文 7 张图表与报告：
+  \item \textbf{本地离线复现与调用命令：}仓库已包含全部三套题库（\texttt{benchmark/}）、最终演进代码（\texttt{results/bot-final/}）与里程碑快照（\texttt{results/milestones/}），在 Python 3.10 环境下可直接复算实验得分或调用对话程序：
 \end{enumerate}
 
 \begin{lstlisting}[style=pycode]
-# 1. L0 一键零依赖复算：校验三套题库并重跑 B0 / B1 / Final 全部得分（约 2 秒）
+# 1. 校验三套题库指纹并重跑 B0 / B1 / Final 全部得分
 python -B scripts/reproduce_l0.py
 # 2. 在纯 CPU 离线环境下直接调用最终对话程序（提交号 dfa1e66d6036）
 python -B -c "import sys; sys.path.insert(0, 'results/bot-final'); from bot.bot import Bot; b = Bot(); print(b.reply(['家里玄关台面老是堆满杂物，看着很烦。']))"
-# 3. 重新生成全部 7 张双语矢量图并编译中英文 PDF 报告
-python -B report/build_reports.py
 \end{lstlisting}
 
 \newpage
