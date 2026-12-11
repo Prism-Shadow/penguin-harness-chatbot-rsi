@@ -18,23 +18,23 @@
 \usepackage{hyperref}
 
 % ---------------------------------------------------------------------------
-% 6:3:1 (60% - 30% - 10%) OKLCH + W3C WCAG 2.1 Visual Hierarchy
+% Palette from make_figures.py (OKLCH and WCAG 2.2 contrast targets)
 % ---------------------------------------------------------------------------
-\definecolor{InkDark}{HTML}{1B212C}
-\definecolor{InkMid}{HTML}{4E5664}
-\definecolor{InkMuted}{HTML}{6E7683}
-\definecolor{SurfacePanel}{HTML}{F5F7FA}
-\definecolor{RuleGrid}{HTML}{DFE4EC}
-\definecolor{RuleBorder}{HTML}{BEC6D2}
-\definecolor{Slate1}{HTML}{234975}
-\definecolor{Slate2}{HTML}{4B749F}
-\definecolor{AccentTeal}{HTML}{0B7A6E}
-\definecolor{SignalRed}{HTML}{B83B2E}
+\definecolor{InkDark}{HTML}{1E2329}
+\definecolor{InkMid}{HTML}{494F56}
+\definecolor{InkMuted}{HTML}{616A73}
+\definecolor{SurfacePanel}{HTML}{F6F8F9}
+\definecolor{RuleGrid}{HTML}{E4E6E9}
+\definecolor{RuleBorder}{HTML}{B9C0C8}
+\definecolor{Slate1}{HTML}{35485C}
+\definecolor{Slate2}{HTML}{5C6F83}
+\definecolor{AccentTeal}{HTML}{2C645A}
+\definecolor{SignalRed}{HTML}{7E4842}
 
 \hypersetup{
   colorlinks=true,
   linkcolor=Slate1,
-  urlcolor=AccentTeal,
+  urlcolor=Slate1,
   citecolor=Slate1,
   pdftitle={Chatbot-RSI v1.0 Technical Report: Automated Multi-Agent Development of a Pure Python Standard-Library Chinese Chatbot},
   pdfauthor={Chatbot-RSI Research Team}
@@ -67,8 +67,8 @@
   language=Python,
   basicstyle=\ttfamily\scriptsize\color{InkDark},
   keywordstyle=\bfseries\color{Slate1},
-  commentstyle=\color{AccentTeal},
-  stringstyle=\color{SignalRed},
+  commentstyle=\color{InkMid},
+  stringstyle=\color{Slate1},
   backgroundcolor=\color{SurfacePanel},
   frame=single,
   rulecolor=\color{RuleBorder},
@@ -92,24 +92,22 @@
 \vspace{1pt}
 \noindent{\color{Slate1}\rule{\textwidth}{0.75pt}}\\[3pt]
 {\small\noindent\textbf{\color{Slate1}Abstract}\quad
-This report observes a controlled RSI-style self-iteration loop: six coding agents repeatedly edit a Chinese chatbot written only with the Python standard library, scoring each round on a fixed benchmark and reverting any round that breaks a previously passed item. In one hour, 34 rounds and 260 model requests turn a 0-score starter stub (B0) into a 26-file, 2,612-line chatbot. The bot passes 130/240 development dialogues (54.2\%) and all 45 four-turn checks. On splits sealed during development, it passes 31/96 validation and 34/96 test dialogues (35.4\%), hitting 70/146 test scoring points (47.9\%). Test error did not rebound in the retrospective replay. The development--test pass-rate gap was 8.3 percentage points at Round 22 and 18.8 at the final version. The bot still fails 45.8\% of its own development items, so it remains underfit overall; six of the 14 question types also begin to rely on the exact wording seen in practice.\par}
+Six coding agents start from an empty program, use a language model to edit and test it, and keep changes that pass the checks. The resulting Chinese chatbot runs offline with only the Python standard library and makes no model calls when answering. In one hour, 34 rounds and 260 model requests turn a 0-score starter stub (B0) into a 26-file, 2,612-line chatbot. The bot passes 130/240 development dialogues (54.2\%) and all 45 four-turn checks. On splits sealed during development, it passes 31/96 validation and 34/96 test dialogues (35.4\%), hitting 70/146 test scoring points (47.9\%). Test error did not rebound in the retrospective replay. The development--test pass-rate gap was 8.3 percentage points at Round 22 and 18.8 at the final version. The bot still fails 45.8\% of its own development items, so it remains underfit overall; six of the 14 question types also begin to rely on the exact wording seen in practice.\par}
 \vspace{1pt}
 \noindent{\color{RuleBorder}\rule{\textwidth}{0.5pt}}
 \vspace{1pt}
 
 \section{Motivation}
 
-RSI (recursive self-improvement) is interesting not for any single edit but for whether a system can propose changes round after round, test them, keep the useful ones, and push the score up. The process is hard to observe in a real system: the edit space is large, evaluation is noisy, and failures are hard to attribute. Studying it needs a small loop that records every round and scores it automatically.
+Can coding agents use failed tests to improve a program round by round, and will those gains carry over to unseen questions? Inspired by Hugging Face's \href{https://huggingfaceswarms-scaling-swarms.hf.space/}{PyBot experiment}, we study this question through offline Chinese dialogue. In Figure~\ref{fig:motivation}, the same follow-up asks where to pick up an item and what the deposit is. The answer depends on whether the user chose the tripod or the microphone earlier. This makes the task depend on context while allowing repeatable scoring. Agents use a language model to write code during development. At runtime, only the saved Python program answers.
 
-This experiment builds a smaller version of that loop, after the Hugging Face Swarms experiment (PyBot; \href{https://huggingfaceswarms-scaling-swarms.hf.space/}{huggingfaceswarms-scaling-swarms.hf.space}), where 1,000 agents spent nine days and merged over 8,500 pull requests to build a pure-Python chatbot from scratch. The original shows the approach works, but at that scale neither a single round nor the score can be recomputed end to end. The object here is a Chinese chatbot written only with the Python standard library: it is small enough to run and score repeatedly on an ordinary machine, which makes it a convenient testbed. Each round, six coding agents edit the code based on public failures; the system then runs a self-check and the full development set plus four-turn checks. If any previously passed item breaks, the whole round is reverted; otherwise it becomes the next version. Development is public; validation and test stay sealed during the loop, to check whether gains survive on new questions. 34 rounds and 260 model requests leave 35 reproducible versions.
-
-We are not studying the chatbot itself but the trajectory: how the score changes across versions, which edits are kept or reverted, and how much of the development gain carries to new questions. Figure~\ref{fig:motivation} shows the pass rates and per-round decisions across the 35 versions.
+Our recursive self-improvement (RSI) loop changes the chatbot code. Agents start from the last retained version and propose edits based on public failures. The system reruns the same tests and reverts edits that break previously correct answers. Validation and test questions stay sealed during coding. After development, we select a version on validation and run one blind test on unseen items. We then replay the 35 archived versions to see when performance on new questions improves or stalls.
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.96\textwidth]{figures/fig0_motivation.pdf}
-  \caption{\textbf{Self-iteration trajectory across 35 versions.}
-  Each round an agent edits the code and the system reruns the benchmark before keeping or reverting the edit; in Round 6 one old item broke and the whole round was reverted; the shading marks the phase after Round 22 where the gap widens. The chatbot is only the testbed; the trajectory is the object of study.}
+  \caption{\textbf{Coding agents build a chatbot that runs offline.}
+  The chat is excerpted from a public development case. The final reply comes from the offline Python program, with no model call. It identifies the tripod and gives the pickup location, Student Center, Room 203, and the deposit of 50 yuan.}
   \label{fig:motivation}
 \end{figure}
 
@@ -123,7 +121,7 @@ At runtime, the program first reads only the user's turns and builds a small sta
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.90\textwidth]{figures/fig1_overview.pdf}
+  \includegraphics[width=0.96\textwidth]{figures/fig1_overview.pdf}
   \caption{\textbf{Multi-agent coding loop (a) and the improved chatbot (b).}
   a: six agents edit their own modules; self-check and no-regression check decide keep or revert; 34 rounds, 260 requests. b: runtime reads user turns into a state record, five answer modules score replies, and the highest score wins.}
   \label{fig:overview}
@@ -206,7 +204,7 @@ Of the 14 question types, four stay stable on new questions, six work only with 
     \midrule
     Dialogues passed (error) & 0/240 (100\% err) & 80/240 (33.3\%) & 130/240 (54.2\%) & 31/96 (32.3\%) & 24/96 (25.0\%) & \textbf{\color{AccentTeal}34/96 (35.4\%)} \\
     Scoring points hit & 0/388 (0.0\%) & 144/388 (37.1\%) & 233/388 (60.1\%) & 65/149 (43.6\%) & 53/146 (36.3\%) & \textbf{\color{AccentTeal}70/146 (47.9\%)} \\
-    Dev--test pass-rate gap & 0.0\% & \textbf{8.3\%} & \textbf{\color{SignalRed}18.8\%} & 21.9\% (val gap) & 8.3\% & \textbf{\color{SignalRed}18.8\% (points 12.2\%)} \\
+    Dev--test pass-rate gap & 0.0\% & \textbf{8.3\%} & \textbf{\color{AccentTeal}18.8\%} & 21.9\% (val gap) & 8.3\% & \textbf{\color{AccentTeal}18.8\% (points 12.2\%)} \\
     Multi-turn, at least one side & 0/60 (0.0\%) & 19/60 (31.7\%) & 31/60 (51.7\%) & 9/24 (37.5\%) & 7/24 (29.2\%) & 11/24 (45.8\%) \\
     Multi-turn, both sides & 0/60 (0.0\%) & 17/60 (28.3\%) & 29/60 (48.3\%) & 4/24 (16.7\%) & 3/24 (12.5\%) & 5/24 (20.8\%) \\
     Fixed-answer / everyday & 0/75 / 0/45 & 25/75 / 19/45 & 40/75 / 30/45 & 11/30 / 7/18 & 8/30 / 6/18 & 10/30 / 8/18 \\
@@ -244,7 +242,7 @@ def _single_turn(last):
 
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt,topsep=2pt]
   \item \textbf{Data construction:} the three splits share one structure; multi-turn items appear as opposite pairs on one scenario; memorizing one side or writing both answers scores zero; validation and test stay sealed during coding.
-  \item \textbf{Training and test curves:} development 54.2\%, test 35.4\%; test error did not rebound in the retrospective replay, and final development error was 45.8\%. The pass-rate gap was 8.3 percentage points at Round 22 and 18.8 at the final version.
+  \item \textbf{Transfer to held-out questions:} the final program reached 35.4\% on unseen test items, up from zero. Development reached 54.2\%, with 45.8\% still failing. Test error did not rebound in replay. The gap widened from 8.3 points at Round 22 to 18.8 at the final version.
   \item \textbf{Case analysis:} module scoring, the Round 6 revert, and a four-turn dialogue show what the module split and the check each contribute.
 \end{enumerate}
 
