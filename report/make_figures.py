@@ -123,6 +123,134 @@ def save_both(fig, stem: str, zh: bool):
 
 
 # ---------------------------------------------------------------------------
+# Figure 0: Motivation teaser — a multi-turn dialogue and the runtime target
+# ---------------------------------------------------------------------------
+def make_fig0_motivation(zh: bool = False):
+    """Motivation: one multi-turn dialogue plus the offline runtime constraints."""
+    set_font(zh)
+    fig = plt.figure(figsize=(12.8, 4.7), dpi=300)
+    ax = fig.add_axes([0, 0, 1, 1])
+    ax.set_xlim(0, 12.8)
+    ax.set_ylim(0, 4.7)
+    ax.axis("off")
+
+    def bubble(x, y, w, h, fc, ec, lw=0.8):
+        box = mpatches.FancyBboxPatch(
+            (x, y), w, h,
+            boxstyle="round,pad=0.02,rounding_size=0.06",
+            facecolor=fc, edgecolor=ec, lw=lw, zorder=1,
+        )
+        ax.add_patch(box)
+
+    def tag(x, y, text, color):
+        w, h = (0.62 if len(text) <= 2 else 0.78), 0.30
+        box = mpatches.FancyBboxPatch(
+            (x, y), w, h,
+            boxstyle="round,pad=0.01,rounding_size=0.04",
+            facecolor=color, edgecolor="none", zorder=2,
+        )
+        ax.add_patch(box)
+        ax.text(x + w / 2, y + h / 2, text, fontsize=8.8, fontweight="bold",
+                color="#FFFFFF", ha="center", va="center", zorder=3)
+
+    # ---------------- Panel a: dialogue ----------------
+    ax.text(0.05, 4.56, "a", fontsize=12, fontweight="bold", color=INK_DARK, ha="left", va="top")
+    ax.text(0.32, 4.54, "一段多轮对话" if zh else "A multi-turn dialogue",
+            fontsize=11.0, fontweight="bold", color=INK_DARK, ha="left", va="top")
+
+    if zh:
+        rows = [
+            ("用户", "周末去草坪露营，想买块野餐布：底部要防水，还得能机洗。", SLATE_1, BG_PANEL, RULE_BORDER, 0.8),
+            ("程序", "记下了，要底部防水又能机洗。尺寸或价格有要求吗？", ACCENT_TEAL, BG_PANEL, RULE_BORDER, 0.8),
+            ("用户", "尺寸至少 2 米 × 2 米。这三个现货，我该拿哪个？", SLATE_1, BG_PANEL, RULE_BORDER, 0.8),
+            ("程序", "建议拿二号：2 米 × 2 米带防水涂层且能机洗（88 元）。", ACCENT_TEAL, TEAL_PALE, ACCENT_TEAL, 1.2),
+        ]
+    else:
+        rows = [
+            ("User", "Weekend camping: a picnic blanket, waterproof and machine-washable.", SLATE_1, BG_PANEL, RULE_BORDER, 0.8),
+            ("Bot", "Noted: waterproof and machine-washable. Size or price limit?", ACCENT_TEAL, BG_PANEL, RULE_BORDER, 0.8),
+            ("User", "At least 2 m × 2 m. Which of the three should I take?", SLATE_1, BG_PANEL, RULE_BORDER, 0.8),
+            ("Bot", "Take No. 2: 2 m × 2 m, waterproof, machine-washable (88 RMB).", ACCENT_TEAL, TEAL_PALE, ACCENT_TEAL, 1.2),
+        ]
+
+    tops = [4.08, 3.45, 2.82, 2.19]
+    for (speaker, text, tag_col, fill, edge, lw), top in zip(rows, tops):
+        y = top - 0.52
+        bubble(0.82, y, 6.05, 0.52, fill, edge, lw)
+        tag(0.10, y + 0.11, speaker, tag_col)
+        ax.text(0.98, y + 0.26, text, fontsize=10.2 if zh else 9.8,
+                color=INK_DARK, ha="left", va="center", zorder=3)
+
+    # ---------------- Panel b: three options ----------------
+    ax.text(7.68, 4.56, "b", fontsize=12, fontweight="bold", color=INK_DARK, ha="left", va="top")
+    ax.text(7.95, 4.54, "三个候选" if zh else "Three options",
+            fontsize=11.0, fontweight="bold", color=INK_DARK, ha="left", va="top")
+
+    # Header
+    col_x = [7.72, 9.05, 10.15, 11.20, 12.05]
+    headers = ["候选", "防水", "可机洗", "尺寸", "价格"] if zh else ["Option", "Waterproof", "Washable", "Size", "Price"]
+    for x, htxt in zip(col_x, headers):
+        ax.text(x, 4.05, htxt, fontsize=8.4, fontweight="bold", color=INK_MID,
+                ha="left", va="center")
+    ax.plot([7.60, 12.72], [3.90, 3.90], color=INK_DARK, lw=0.9)
+
+    # Row 2 highlight band
+    band = mpatches.Rectangle((7.60, 2.86), 5.12, 0.50, facecolor=TEAL_PALE, edgecolor="none", zorder=0)
+    ax.add_patch(band)
+
+    if zh:
+        table_rows = [
+            ["一号", "无", "有", "2×2", "65"],
+            ["二号", "有", "有", "2×2", "88"],
+            ["三号", "有", "有", "1.5×2", "55"],
+        ]
+    else:
+        table_rows = [
+            ["No. 1", "No", "Yes", "2×2", "65"],
+            ["No. 2", "Yes", "Yes", "2×2", "88"],
+            ["No. 3", "Yes", "Yes", "1.5×2", "55"],
+        ]
+
+    row_y = [3.62, 3.12, 2.62]
+    for ri, (vals, yy) in enumerate(zip(table_rows, row_y)):
+        for ci, (x, val) in enumerate(zip(col_x, vals)):
+            color = INK_DARK
+            weight = "normal"
+            if ri == 1:
+                color = ACCENT_TEAL
+                weight = "bold"
+            elif (ri == 0 and ci == 1) or (ri == 2 and ci == 3):
+                color = SIGNAL_RED
+            ax.text(x, yy, val, fontsize=9.4, fontweight=weight, color=color,
+                    ha="left", va="center", zorder=2)
+
+    ax.plot([7.60, 12.72], [2.36, 2.36], color=RULE_BORDER, lw=0.7)
+    ax.text(7.72, 2.08,
+            "只有二号同时满足三个条件" if zh else "Only No. 2 meets all three constraints",
+            fontsize=9.0, fontweight="bold", color=ACCENT_TEAL, ha="left", va="center")
+
+    # ---------------- Bottom strip: runtime constraints ----------------
+    ax.plot([0.10, 12.70], [1.48, 1.48], color=RULE_BORDER, lw=0.7)
+    ax.text(0.10, 1.29, "运行条件" if zh else "Runtime constraints",
+            fontsize=10.4, fontweight="bold", color=INK_DARK, ha="left", va="center")
+
+    chips = ["不调用大模型", "不联网", "纯 Python 3.10 标准库", "离线笔记本 / 内网"] if zh else \
+            ["no model call", "no network", "Python 3.10 standard library", "offline laptop / intranet"]
+    chip_x = [0.10, 3.25, 6.40, 9.55]
+    for x, ctext in zip(chip_x, chips):
+        box = mpatches.FancyBboxPatch(
+            (x, 0.52), 3.00, 0.55,
+            boxstyle="round,pad=0.02,rounding_size=0.06",
+            facecolor=BG_PANEL, edgecolor=RULE_BORDER, lw=0.8,
+        )
+        ax.add_patch(box)
+        ax.text(x + 1.50, 0.795, ctext, fontsize=8.8, color=INK_DARK,
+                ha="center", va="center")
+
+    save_both(fig, "fig0_motivation", zh)
+
+
+# ---------------------------------------------------------------------------
 # Figure 1: Visual System Pipeline (a), Turn-Slice Filter (b), & 5-Tier Score Competition (c)
 # Minimal connector lines: no orthogonal multi-segment branches or diagonal fan-lines.
 # ---------------------------------------------------------------------------
@@ -1070,6 +1198,7 @@ def make_fig7_cases(zh: bool = False):
 if __name__ == "__main__":
     verify_palette_w3c()
     for zh_flag in (False, True):
+        make_fig0_motivation(zh_flag)
         make_fig1_overview(zh_flag)
         make_fig2_dataset(zh_flag)
         make_fig3_trajectory(zh_flag)
@@ -1077,4 +1206,4 @@ if __name__ == "__main__":
         make_fig5_skill_regimes(zh_flag)
         make_fig6_pair_and_lanes(zh_flag)
         make_fig7_cases(zh_flag)
-    print("All 7 bilingual presentation-grade figures generated with 6:3:1 OKLCH + W3C hierarchy.")
+    print("All 8 bilingual presentation-grade figures generated with 6:3:1 OKLCH + W3C hierarchy.")

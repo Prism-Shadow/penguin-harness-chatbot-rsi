@@ -99,7 +99,15 @@ This report tests a development method: language models write code only during d
 
 \section{Motivation}
 
-Running a Chinese chatbot on an offline laptop, an intranet, or a low-end device is awkward: a large model needs memory and compute, and its wording is hard to control; hand-written rules quickly conflict once a conversation spans several turns and the user changes a budget or a limit.
+Running a Chinese chatbot on an offline laptop, an intranet, or a low-end device is awkward: a large model needs memory and compute, and its wording is hard to control; hand-written rules quickly conflict once a conversation spans several turns and the user changes a budget or a limit. Figure~\ref{fig:motivation} is a typical multi-turn example.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.94\textwidth]{figures/fig0_motivation.pdf}
+  \caption{\textbf{Target setting.}
+  The user adds constraints across turns; the program must combine all of them in the final turn and pick the only matching option. At run time it uses only the Python standard library, with no model call and no network.}
+  \label{fig:motivation}
+\end{figure}
 
 This experiment separates development from use. Models write code during development; at runtime the exported Python program calls no model and uses no network. How far can such a program get in one hour, and is it learning general rules or memorizing practice questions? Weak general rules show up as failure on practice items too (underfitting); memorized practice wording shows up as high practice scores and low scores on new questions (overfitting).
 
@@ -111,9 +119,9 @@ During development, six coding agents each own one module folder. Each round, fa
 
 At runtime, the program first reads only the user's turns and builds a small state record: amounts, thresholds, limits, and the latest change. Five answer modules then propose a reply with a score, and the entry point returns the highest-scoring reply. The program uses only the standard library: no model weights, no network.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.96\textwidth]{figures/fig1_overview.pdf}
+  \includegraphics[width=0.90\textwidth]{figures/fig1_overview.pdf}
   \caption{\textbf{Multi-agent coding loop (a) and the improved chatbot (b).}
   a: six agents edit their own modules; self-check and no-regression check decide keep or revert; 34 rounds, 260 requests. b: runtime reads user turns into a state record, five answer modules score replies, and the highest score wins.}
   \label{fig:overview}

@@ -96,7 +96,15 @@
 
 \section{动机}
 
-在离线电脑、内网或低配设备上运行中文对话程序时，直接部署大模型需要显存和算力，回复内容也不容易控制；全部手写规则又很难维持多轮对话，用户一改预算或限制，前面的规则就互相冲突。
+在离线电脑、内网或低配设备上运行中文对话程序时，直接部署大模型需要显存和算力，回复内容也不容易控制；全部手写规则又很难维持多轮对话，用户一改预算或限制，前面的规则就互相冲突。图~\ref{fig:motivation} 是一个典型的多轮例子。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.94\textwidth]{figures/fig0_motivation_zh.pdf}
+  \caption{\textbf{目标场景。}
+  用户分几轮补充条件，程序要在最后一轮同时用上这些条件，从三个候选里选出唯一满足的一个；运行时只跑 Python 标准库，不调用模型、不联网。}
+  \label{fig:motivation}
+\end{figure}
 
 如果把开发和使用分开：开发阶段让大模型写代码，使用阶段只运行导出的 Python 程序，不调用模型、不联网。这样的程序能在 1 小时内做到什么程度？它是在学通用规则，还是在背练习题？前者不够会表现为练习题也做不对（欠拟合），后者表现为练习题分数高、新题分数低（过拟合）。
 
@@ -108,9 +116,9 @@
 
 使用阶段，程序先只读用户说过的话，整理出金额、门槛、限制和最新改动；五个回答模块各自给出一个候选回复和分数，主入口取分数最高的一个。全程只有 Python 标准库，没有模型权重，也不联网。
 
-\begin{figure}[H]
+\begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.96\textwidth]{figures/fig1_overview_zh.pdf}
+  \includegraphics[width=0.90\textwidth]{figures/fig1_overview_zh.pdf}
   \caption{\textbf{多 Agent 自动改代码流程（a）与改进后的对话程序（b）。}
   a：6 个 Agent 分模块修改，自检和防退步检查决定保留或撤回，34 轮共 260 次请求；b：运行时先读用户发言建立状态，再由五个回答模块打分，取最高分回复。}
   \label{fig:overview}
