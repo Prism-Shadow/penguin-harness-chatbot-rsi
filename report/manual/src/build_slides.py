@@ -55,9 +55,9 @@ def design(deck):
     )
     # Slide 02
     deck.page(
-        "用户改了约定，机器人还能接着聊吗？",
+        "同一句追问，答案为什么会变？",
         "实验设计",
-        "同一个人最后都问：“去哪儿领，押金多少？” 先看前面那句话，再替机器人作答。",
+        "两段对话最后都问：“那我去哪儿领它，押金交多少？” 先看各自的前文，再替机器人作答。",
     )
     deck.panel(
         48,
@@ -75,8 +75,8 @@ def design(deck):
         426,
         245,
         "第二段对话",
-        "“改成借三脚架。”",
-        "换了物品，约定也变了：三脚架在 203 室领，押金 50 元。",
+        "“我要借三脚架。”",
+        "前面约好，三脚架在 203 室领，押金 50 元。",
         "机器人应答：去 203 室领，押金 50 元。",
     )
     deck.strip(
@@ -84,10 +84,10 @@ def design(deck):
         427,
         864,
         53,
-        "如果答混了，就把错题交给负责这部分的 AI。它改完代码，再把先前的题重做一遍。",
+        "答错就按错题改代码、重跑整套练习题。实验结束后，再用没见过的题检查有没有进步。",
         15.7,
     )
-    deck.source("report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf", "查看报告里的借用题示例", url=CHINESE_REPORT)
+    deck.source("report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf", "查看报告图 1 的离线作答示例", url=CHINESE_REPORT)
     deck.note(
         "这里用简化的前文说明配对题。最后一问一样，正确答案取决于前文。实际发布版在这组借用题的两侧都答对。六个 AI 助手各管一部分代码，系统在整套公开练习题上检验每次修改。",
         ["docs/benchmark-and-metrics.md", CHINESE_REPORT],
@@ -611,7 +611,7 @@ def desktop_workflow(deck):
     )
     deck.source("report/trajectory_full.json", "查看曲线的原始数据")
     deck.note(
-        "曲线按 35 个归档快照排列，涵盖 B0 及 34 个编码任务。横轴沿用账本的轮号，编号并非连续；被拒绝的候选不会提高保留版本曲线。取相邻快照的 dev_passed 差值，按当轮 lane 汇总，共 130 道。报告概览图的助手数字与逐轮账本不同，此处采用逐轮记录。",
+        "曲线按 35 个归档快照排列，涵盖 B0 及 34 个编码任务。横轴沿用账本的轮号，编号并非连续；被拒绝的候选不会提高保留版本曲线。按 results.tsv 的保留顺序，把当前保留版比上一保留版多答对的题记给当轮助手，共 130 道，与报告图 7b 一致。",
         ["results/PLAN.md", "results/results.tsv", "report/trajectory_full.json"],
     )
     # Slide 17
@@ -698,7 +698,7 @@ def desktop_workflow(deck):
         160,
         553,
         310,
-        pymupdf.Rect(0, 0, 605, 294.41),
+        pymupdf.Rect(0, 0, 605, 296.33),
     )
     deck.hint(
         627,
@@ -720,7 +720,7 @@ def desktop_workflow(deck):
     )
     deck.source("report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf", "打开中文版实验报告", url=CHINESE_REPORT)
     deck.note(
-        "图来自当前仓库的中文技术报告。报告对 14 类题作描述性分类：4 类表现较稳定，6 类对表面措辞敏感，4 类开发与测试都较弱。该诊断来自这次轨迹，不能据此证明接受门禁必然防止测试误差反弹。",
+        "左图取自中文技术报告图 5 的 a、b 两部分。报告对 14 类题作描述性分类：4 类表现较稳定，6 类对表面措辞敏感，4 类开发与测试都较弱。该诊断来自这次轨迹，不能据此证明接受门禁必然防止测试误差反弹。",
         [f"{REPOSITORY_URL}/tree/main/report/figures", CHINESE_REPORT],
     )
 
