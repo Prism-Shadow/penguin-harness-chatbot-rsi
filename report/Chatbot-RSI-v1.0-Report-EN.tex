@@ -92,7 +92,7 @@
 \vspace{1pt}
 \noindent{\color{Slate1}\rule{\textwidth}{0.75pt}}\\[3pt]
 {\small\noindent\textbf{\color{Slate1}Abstract}\quad
-This report observes a controlled RSI-style self-iteration loop: six coding agents repeatedly edit a Chinese chatbot written only with the Python standard library, scoring each round on a fixed benchmark and reverting any round that breaks a previously passed item. In one hour, 34 rounds and 260 model requests turn a 0-score starter stub (B0) into a 26-file, 2,612-line chatbot. The bot passes 130/240 development dialogues (54.2\%) and all 45 four-turn checks. On splits sealed during development, it passes 31/96 validation and 34/96 test dialogues (35.4\%), hitting 70/146 test scoring points (47.9\%). Test error falls steadily with no late rebound, but after Round 22 the gap between development and test pass rates grows from 8.3\% to 18.8\%. The bot still fails 45.8\% of its own development items, so it remains underfit overall; six of the 14 question types also begin to rely on the exact wording seen in practice.\par}
+This report observes a controlled RSI-style self-iteration loop: six coding agents repeatedly edit a Chinese chatbot written only with the Python standard library, scoring each round on a fixed benchmark and reverting any round that breaks a previously passed item. In one hour, 34 rounds and 260 model requests turn a 0-score starter stub (B0) into a 26-file, 2,612-line chatbot. The bot passes 130/240 development dialogues (54.2\%) and all 45 four-turn checks. On splits sealed during development, it passes 31/96 validation and 34/96 test dialogues (35.4\%), hitting 70/146 test scoring points (47.9\%). Test error did not rebound in the retrospective replay. The development--test pass-rate gap was 8.3 percentage points at Round 22 and 18.8 at the final version. The bot still fails 45.8\% of its own development items, so it remains underfit overall; six of the 14 question types also begin to rely on the exact wording seen in practice.\par}
 \vspace{1pt}
 \noindent{\color{RuleBorder}\rule{\textwidth}{0.5pt}}
 \vspace{1pt}
@@ -161,7 +161,7 @@ The development split has 240 items, and validation and test have 96 each, with 
 
 Development passes rise from 0 to 130/240 (54.2\%), and test passes from 0 to 34/96 (35.4\%); test scoring-point coverage reaches 47.9\% (Figure~\ref{fig:traj}).
 
-As error, test error falls from 100\% to 64.6\% with no rebound, while development error remains 45.8\% (Figure~\ref{fig:fitting}a). Through Round 22 (157 requests), the development--test pass-rate gap stays below 8.3\%; afterwards it widens to 18.8\% (Figure~\ref{fig:fitting}b).
+In the retrospective replay, test error fell from 100\% to 64.6\% without rebounding. The final development error was 45.8\% (Figure~\ref{fig:fitting}a). The development--test pass-rate gap was 8.3 percentage points at Round 22 (157 requests) and 18.8 at the final version (Figure~\ref{fig:fitting}b).
 
 Of the 14 question types, four stay stable on new questions, six work only with the wording used in practice, and four remain weak even on development items (Figure~\ref{fig:skills}). Among multi-turn pairs, 45.8\% pass at least one side and 20.8\% pass both (Figure~\ref{fig:lanes}a); the six modules together add 130 passed development items (Figure~\ref{fig:lanes}b).
 
@@ -244,7 +244,7 @@ def _single_turn(last):
 
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt,topsep=2pt]
   \item \textbf{Data construction:} the three splits share one structure; multi-turn items appear as opposite pairs on one scenario; memorizing one side or writing both answers scores zero; validation and test stay sealed during coding.
-  \item \textbf{Training and test curves:} development 54.2\%, test 35.4\%; test error falls without a rebound while development error stays at 45.8\%; after Round 22 the gap widens from 8.3\% to 18.8\%.
+  \item \textbf{Training and test curves:} development 54.2\%, test 35.4\%; test error did not rebound in the retrospective replay, and final development error was 45.8\%. The pass-rate gap was 8.3 percentage points at Round 22 and 18.8 at the final version.
   \item \textbf{Case analysis:} module scoring, the Round 6 revert, and a four-turn dialogue show what the module split and the check each contribute.
 \end{enumerate}
 

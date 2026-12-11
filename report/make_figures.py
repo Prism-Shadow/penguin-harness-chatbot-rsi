@@ -756,7 +756,7 @@ def make_fig3_trajectory(zh: bool = False):
 # ---------------------------------------------------------------------------
 # Figure 4: Dedicated Machine-Learning Error Curve & Scissor-Gap Diagnosis (a, b, c)
 #   Panel a: ONLY 2 lines — Dev Error (100% -> 45.8%) vs. Test Error (100% -> 64.6%)
-#   Panel b: ONLY 1 line  — Overfitting Scissor Gap Delta = Dev Pass - Test Pass (8.3% -> 18.8%)
+#   Panel b: Development pass rate minus test pass rate, in percentage points
 #   Panel c: Early Co-Generalizing Rounds vs. Late Dev-Only Rounds (Bar Comparison)
 # ---------------------------------------------------------------------------
 def make_fig4_fitting_regime(zh: bool = False):
@@ -786,27 +786,32 @@ def make_fig4_fitting_regime(zh: bool = False):
              transform=ax3.transAxes, fontsize=8.8, fontweight="bold", color=INK_DARK, ha="left", va="top")
 
     reqs     = np.array([r["cum_requests"] for r in TRAJ])
-    dev_pass = np.array([r["dev_passed"] / 240.0 * 100 for r in TRAJ])
-    tst_pass = np.array([r["test_passed"] / 96.0 * 100 for r in TRAJ])
+    dev_counts = np.array([r["dev_passed"] for r in TRAJ])
+    dev_pass = dev_counts / 240.0 * 100
+    test_counts = np.array([r["test_passed"] for r in TRAJ])
+    tst_pass = test_counts / 96.0 * 100
     dev_err  = 100.0 - dev_pass
     tst_err  = 100.0 - tst_pass
-    gap_arr  = dev_pass - tst_pass
+    gap_arr  = (dev_counts * 96 - test_counts * 240) * 100 / (240 * 96)
+    r22_index = next(i for i, row in enumerate(TRAJ) if row["label"] == "R22")
+    r22_requests, final_requests = reqs[r22_index], reqs[-1]
+    r22_gap, final_gap = gap_arr[r22_index], gap_arr[-1]
 
     # ---- Panel a: ONLY 2 lines (Dev Error vs. Test Error) ----
-    ax1.axvspan(157, 260, color=BG_PANEL, alpha=0.85, zorder=0)
+    ax1.axvspan(r22_requests, final_requests, color=BG_PANEL, alpha=0.85, zorder=0)
     ax1.plot(reqs, tst_err, color=ACCENT_TEAL, lw=2.3, label="测试集错误率 (64.6%)" if zh else "Test Error (64.6%)", zorder=4)
     ax1.plot(reqs, dev_err, color=SLATE_1,     lw=2.1, label="开发集错误率 (45.8%)" if zh else "Dev Error (45.8%)", zorder=3)
 
     if zh:
-        ax1.text(130, 88, "旧题不变错检查\n阻止误差反弹", fontsize=7.0, fontweight="bold", color=ACCENT_TEAL, ha="center", va="center")
+        ax1.text(130, 88, "事后回放中，\n测试错误率未反弹", fontsize=7.0, fontweight="bold", color=ACCENT_TEAL, ha="center", va="center")
         ax1.text(130, 26, "整体仍是欠拟合：\n开发集还有 45.8% 错题", fontsize=7.0, fontweight="bold", color=SLATE_1, ha="center", va="center")
     else:
-        ax1.text(130, 88, "No-regression check\nblocks any rebound", fontsize=7.0, fontweight="bold", color=ACCENT_TEAL, ha="center", va="center")
+        ax1.text(130, 88, "No test-error rebound\nin this replay", fontsize=7.0, fontweight="bold", color=ACCENT_TEAL, ha="center", va="center")
         ax1.text(130, 26, "Still underfit overall:\n45.8% dev error left", fontsize=7.0, fontweight="bold", color=SLATE_1, ha="center", va="center")
 
     ax1.set_xlim(0, 268)
     ax1.set_ylim(0, 105)
-    ax1.set_xticks([0, 85, 157, 260])
+    ax1.set_xticks([0, 85, r22_requests, final_requests])
     ax1.set_xticklabels(["0\n(B0)", "85\n(R13)", "157\n(R22)", "260\n(R35)"], fontsize=7.3)
     ax1.set_xlabel("累计大模型请求次数" if zh else "Cumulative Model Requests", fontsize=7.8, color=INK_DARK)
     ax1.set_ylabel("错误率 = 100% − 通过率 (%)" if zh else "Error Rate = 100% − Pass Rate (%)", fontsize=7.8, color=INK_DARK)
@@ -814,29 +819,33 @@ def make_fig4_fitting_regime(zh: bool = False):
     ax1.legend(loc="lower left", frameon=False, fontsize=7.1)
 
     # ---- Panel b: ONLY 1 line (Scissor Gap Delta) ----
-    ax2.axvspan(157, 260, color=RED_PALE, alpha=0.45, zorder=0)
-    ax2.axvline(157, color=SIGNAL_RED, lw=0.9, ls="--", zorder=2)
+    ax2.axvspan(r22_requests, final_requests, color=RED_PALE, alpha=0.45, zorder=0)
+    ax2.axvline(r22_requests, color=SIGNAL_RED, lw=0.9, ls="--", zorder=2)
     ax2.fill_between(reqs, 0, gap_arr, color=RED_PALE, alpha=0.65, zorder=1)
     ax2.plot(reqs, gap_arr, color=SIGNAL_RED, lw=2.3, marker="o", markersize=3.0, markevery=4, zorder=4)
 
-    ax2.scatter([157, 260], [gap_arr[21], gap_arr[-1]], color=SIGNAL_RED, s=40, zorder=5)
-    if zh:
-        ax2.text(78, 13.5, "前 22 轮\n两边一起提高\n差距 ≤ 8.3%", fontsize=7.0, fontweight="bold", color=SLATE_1, ha="center", va="center")
-        ax2.text(202, 22.4, "第 22–35 轮\n只认练习题说法\n差距扩大到 18.8%", fontsize=7.0, fontweight="bold", color=SIGNAL_RED, ha="center", va="center")
-        ax2.text(157, gap_arr[21] - 1.5, "8.3%", fontsize=7.3, fontweight="bold", color=SLATE_1, ha="center", va="top")
-        ax2.text(260, gap_arr[-1] - 1.5, "18.8%", fontsize=7.5, fontweight="bold", color=SIGNAL_RED, ha="center", va="top")
-    else:
-        ax2.text(78, 13.5, "Rounds 1–22\nboth improve\ngap <= 8.3%", fontsize=7.0, fontweight="bold", color=SLATE_1, ha="center", va="center")
-        ax2.text(202, 22.4, "Rounds 22–35\npractice-only wording\ngap widens to 18.8%", fontsize=7.0, fontweight="bold", color=SIGNAL_RED, ha="center", va="center")
-        ax2.text(157, gap_arr[21] - 1.5, "8.3%", fontsize=7.3, fontweight="bold", color=SLATE_1, ha="center", va="top")
-        ax2.text(260, gap_arr[-1] - 1.5, "18.8%", fontsize=7.5, fontweight="bold", color=SIGNAL_RED, ha="center", va="top")
+    ax2.scatter([r22_requests, final_requests], [r22_gap, final_gap], color=SIGNAL_RED, s=40, zorder=5)
+    ax2.text(
+        202, 22.4,
+        "第 22 轮至最终版\n差距总体扩大" if zh else "R22 to final\nGap widens overall",
+        fontsize=7.0, fontweight="bold", color=SIGNAL_RED, ha="center", va="center",
+    )
+    ax2.text(
+        r22_requests, r22_gap - 1.5, f"R22: {r22_gap:.1f}",
+        fontsize=7.3, fontweight="bold", color=SLATE_1, ha="center", va="top",
+    )
+    ax2.text(
+        final_requests, final_gap - 4.0,
+        f"最终版：{final_gap:.1f}" if zh else f"Final: {final_gap:.1f}",
+        fontsize=7.5, fontweight="bold", color=SIGNAL_RED, ha="right", va="top",
+    )
 
     ax2.set_xlim(0, 268)
     ax2.set_ylim(-1, 25)
-    ax2.set_xticks([0, 85, 157, 260])
+    ax2.set_xticks([0, 85, r22_requests, final_requests])
     ax2.set_xticklabels(["0\n(B0)", "85\n(R13)", "157\n(R22)", "260\n(R35)"], fontsize=7.3)
     ax2.set_xlabel("累计大模型请求次数" if zh else "Cumulative Model Requests", fontsize=7.8, color=INK_DARK)
-    ax2.set_ylabel("开发集与测试集通过率差距 (%)" if zh else "Dev − Test Pass-Rate Gap (%)", fontsize=7.8, color=INK_DARK)
+    ax2.set_ylabel("开发集与测试集通过率差距（百分点）" if zh else "Dev − Test Pass-Rate Gap (percentage points)", fontsize=7.8, color=INK_DARK)
     clean_axes(ax2, grid_axis="y")
 
     # ---- Panel c: Early Co-Generalizing vs. Late Dev-Only Rounds ----
