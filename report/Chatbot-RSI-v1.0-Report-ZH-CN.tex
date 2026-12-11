@@ -18,23 +18,23 @@
 \usepackage{hyperref}
 
 % ---------------------------------------------------------------------------
-% 6:3:1 (60% - 30% - 10%) OKLCH + W3C WCAG 2.1 Visual Hierarchy
+% Palette from make_figures.py (OKLCH and WCAG 2.2 contrast targets)
 % ---------------------------------------------------------------------------
-\definecolor{InkDark}{HTML}{1B212C}
-\definecolor{InkMid}{HTML}{4E5664}
-\definecolor{InkMuted}{HTML}{6E7683}
-\definecolor{SurfacePanel}{HTML}{F5F7FA}
-\definecolor{RuleGrid}{HTML}{DFE4EC}
-\definecolor{RuleBorder}{HTML}{BEC6D2}
-\definecolor{Slate1}{HTML}{234975}
-\definecolor{Slate2}{HTML}{4B749F}
-\definecolor{AccentTeal}{HTML}{0B7A6E}
-\definecolor{SignalRed}{HTML}{B83B2E}
+\definecolor{InkDark}{HTML}{1E2329}
+\definecolor{InkMid}{HTML}{494F56}
+\definecolor{InkMuted}{HTML}{616A73}
+\definecolor{SurfacePanel}{HTML}{F6F8F9}
+\definecolor{RuleGrid}{HTML}{E4E6E9}
+\definecolor{RuleBorder}{HTML}{B9C0C8}
+\definecolor{Slate1}{HTML}{35485C}
+\definecolor{Slate2}{HTML}{5C6F83}
+\definecolor{AccentTeal}{HTML}{2C645A}
+\definecolor{SignalRed}{HTML}{7E4842}
 
 \hypersetup{
   colorlinks=true,
   linkcolor=Slate1,
-  urlcolor=AccentTeal,
+  urlcolor=Slate1,
   citecolor=Slate1,
   pdftitle={Chatbot-RSI v1.0 实验报告：用多 Agent 从零编写纯标准库中文对话程序},
   pdfauthor={Chatbot-RSI Research Team}
@@ -65,8 +65,8 @@
   language=Python,
   basicstyle=\ttfamily\scriptsize\color{InkDark},
   keywordstyle=\bfseries\color{Slate1},
-  commentstyle=\color{AccentTeal},
-  stringstyle=\color{SignalRed},
+  commentstyle=\color{InkMid},
+  stringstyle=\color{Slate1},
   backgroundcolor=\color{SurfacePanel},
   frame=single,
   rulecolor=\color{RuleBorder},
@@ -89,24 +89,22 @@
 \vspace{1pt}
 \noindent{\color{Slate1}\rule{\textwidth}{0.75pt}}\\[3pt]
 {\small\noindent\textbf{\color{Slate1}摘要}\quad
-本实验观察一个受控的 RSI 式自迭代循环：6 个编码 Agent 在 34 轮里反复修改一个纯 Python 标准库中文对话程序，每轮用固定题库打分，改错旧题就整轮撤回。1 小时内共发出 260 次模型请求，把 0 分的空壳程序 B0 改成 26 个文件、2,612 行的对话程序。开发集 240 题答对 130 题（54.2\%），45 个四轮对话检查全部通过；开发期间封存的验证集答对 31/96，测试集答对 34/96（35.4\%），得分点命中 70/146（47.9\%）。事后回放中，测试错误率未反弹。开发集与测试集的通过率相差 8.3 个百分点（第 22 轮），到最终版扩大至 18.8 个百分点。开发集自身还有 45.8\% 的题不会，整体仍是欠拟合；同时有 6 类题开始依赖题目里的特定说法。\par}
+本实验让 6 个编码 Agent 借助大模型，从空程序出发，反复改代码、跑题，保留通过检查的改动。写好的中文对话程序只用 Python 标准库，离线回答时零次模型调用。1 小时内共发出 260 次模型请求，把 0 分的空壳程序 B0 改成 26 个文件、2,612 行的对话程序。开发集 240 题答对 130 题（54.2\%），45 个四轮对话检查全部通过；开发期间封存的验证集答对 31/96，测试集答对 34/96（35.4\%），得分点命中 70/146（47.9\%）。事后回放中，测试错误率未反弹。开发集与测试集的通过率相差 8.3 个百分点（第 22 轮），到最终版扩大至 18.8 个百分点。开发集自身还有 45.8\% 的题不会，整体仍是欠拟合；同时有 6 类题开始依赖题目里的特定说法。\par}
 \vspace{1pt}
 \noindent{\color{RuleBorder}\rule{\textwidth}{0.5pt}}
 \vspace{1pt}
 
 \section{动机}
 
-RSI（递归式自我改进）最值得看的，不是某一次改动的结果，而是系统能不能一轮一轮地提出修改、验证、保留有效改动，并把分数推上去。这个过程在真实系统里很难观察：改动空间太大，评价不稳定，失败也很难归因。要研究它，需要一个足够小、每轮都能完整记录并自动判分的循环。
+编码 Agent 能否根据错题反复改代码，让写出的程序在没见过的新题上答得更好？受 Hugging Face 的 \href{https://huggingfaceswarms-scaling-swarms.hf.space/}{PyBot 实验}启发，我们用离线中文对话来检验这个问题。图~\ref{fig:motivation} 里的追问是「那我去哪儿领它，押金交多少？」前文选的是三脚架还是收音麦，决定了领取地点和押金。这样的题既要读懂前文，也能用明确的标准反复判分。开发时由 Agent 借助大模型写代码，作答时只运行保存下来的 Python 程序。
 
-本实验搭了一个缩小版的循环，原型是 Hugging Face 的 Swarms 实验（PyBot，\href{https://huggingfaceswarms-scaling-swarms.hf.space/}{huggingfaceswarms-scaling-swarms.hf.space}）：1,000 个 Agent 用九天、8,500 多个合并 PR，从零写出一个纯 Python 对话程序。原型证明多 Agent 自迭代能走通，但规模一大，单轮过程和评分都难以整体复算。被测对象是一个纯 Python 标准库的中文对话程序：它足够小，能在普通机器上反复运行和判分，适合作为观察对象。6 个编码 Agent 每轮根据公开错题修改代码；修改后先自检，再跑全部开发题和四轮对话；只要有一道旧题变错，这轮就整轮撤回，否则进入下一版。开发集公开，验证集和测试集在迭代期间封存，用来检查分数是不是只留在了练习题上。34 轮修改、260 次模型请求，留下 35 个可复算的版本。
-
-我们关心的不是这个对话程序本身，而是这条轨迹：分数怎样随版本变化，哪些改动被保留、哪些被撤回，开发集上涨有多少能带到新题上。图~\ref{fig:motivation} 给出 35 个版本的通过率和逐轮决定。
+在这个实验里，RSI（递归式自我改进）发生在代码上。Agent 每轮从上一版出发，根据公开错题提议修改。系统重跑同一套题，旧题变错就撤回，留下的代码进入下一轮。开发期间，验证集和测试集都封存。开发结束后用验证集选定程序，在从未给 Agent 看过的测试题上盲测一次，再回放 35 个存档版本，观察新题上的表现何时提高、何时停滞。
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.96\textwidth]{figures/fig0_motivation_zh.pdf}
-  \caption{\textbf{35 个版本的自迭代轨迹。}
-  每一轮由 Agent 改代码、系统跑题库后决定保留或撤回；第 6 轮改错 1 道旧题，整轮撤回；阴影为第 22 轮后差距扩大的阶段。对话程序只是被测对象，我们关心的是这条轨迹。}
+  \caption{\textbf{用 AI 助手写出能离线回答的中文对话程序。}
+  右侧节录自一道公开开发题。最后一句由 Python 程序离线作答，无需调用模型。程序认出“它”是三脚架，答出学生活动中心 203 室、押金 50 元。}
   \label{fig:motivation}
 \end{figure}
 
@@ -120,7 +118,7 @@ RSI（递归式自我改进）最值得看的，不是某一次改动的结果�
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.90\textwidth]{figures/fig1_overview_zh.pdf}
+  \includegraphics[width=0.96\textwidth]{figures/fig1_overview_zh.pdf}
   \caption{\textbf{多 Agent 自动改代码流程（a）与改进后的对话程序（b）。}
   a：6 个 Agent 分模块修改，自检和防退步检查决定保留或撤回，34 轮共 260 次请求；b：运行时先读用户发言建立状态，再由五个回答模块打分，取最高分回复。}
   \label{fig:overview}
@@ -203,7 +201,7 @@ RSI（递归式自我改进）最值得看的，不是某一次改动的结果�
     \midrule
     整题通过数（错误率） & 0/240 (100\%错) & 80/240 (33.3\%) & 130/240 (54.2\%) & 31/96 (32.3\%) & 24/96 (25.0\%) & \textbf{\color{AccentTeal}34/96 (35.4\%)} \\
     得分点命中数 & 0/388 (0.0\%) & 144/388 (37.1\%) & 233/388 (60.1\%) & 65/149 (43.6\%) & 53/146 (36.3\%) & \textbf{\color{AccentTeal}70/146 (47.9\%)} \\
-    开发—测试通过率差距 & 0.0\% & \textbf{8.3\%} & \textbf{\color{SignalRed}18.8\%} & 21.9\%（验证差距） & 8.3\% & \textbf{\color{SignalRed}18.8\%（得分点 12.2\%）} \\
+    开发—测试通过率差距 & 0.0\% & \textbf{8.3\%} & \textbf{\color{AccentTeal}18.8\%} & 21.9\%（验证差距） & 8.3\% & \textbf{\color{AccentTeal}18.8\%（得分点 12.2\%）} \\
     多轮至少答对一问 & 0/60 (0.0\%) & 19/60 (31.7\%) & 31/60 (51.7\%) & 9/24 (37.5\%) & 7/24 (29.2\%) & 11/24 (45.8\%) \\
     多轮两问全对 & 0/60 (0.0\%) & 17/60 (28.3\%) & 29/60 (48.3\%) & 4/24 (16.7\%) & 3/24 (12.5\%) & 5/24 (20.8\%) \\
     客观题 / 日常对话 & 0/75 / 0/45 & 25/75 / 19/45 & 40/75 / 30/45 & 11/30 / 7/18 & 8/30 / 6/18 & 10/30 / 8/18 \\
@@ -241,7 +239,7 @@ def _single_turn(last):
 
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt,topsep=2pt]
   \item \textbf{数据集构造方法：}三套题目结构相同；多轮题按同一场景的正反两问成对出现；只背一边或把两个数字都写进回复都得 0 分；验证集和测试集在开发期间封存。
-  \item \textbf{训练、测试曲线：}开发集通过率 54.2\%，测试集 35.4\%；事后回放中测试错误率未反弹，开发集仍有 45.8\% 的题未通过。两套题的通过率相差 8.3 个百分点（第 22 轮）和 18.8 个百分点（最终版）。
+  \item \textbf{改进能否带到新题：}最终版在开发集和测试集上的通过率分别达到 54.2\% 和 35.4\%，说明部分改进延续到了新题。事后回放中，测试错误率未反弹，开发集最终仍有 45.8\% 的题未通过。开发集和测试集的通过率差距从第 22 轮的 8.3 个百分点扩大到最终版的 18.8 个百分点。
   \item \textbf{案例演示和分析：}模块打分、第 6 轮改错旧题被撤回、连续四轮对话，分别说明分工和检查起了什么作用。
 \end{enumerate}
 
