@@ -126,126 +126,103 @@ def save_both(fig, stem: str, zh: bool):
 # Figure 0: Motivation teaser — a multi-turn dialogue and the runtime target
 # ---------------------------------------------------------------------------
 def make_fig0_motivation(zh: bool = False):
-    """Motivation: one multi-turn dialogue plus the offline runtime constraints."""
+    """Motivation: the observed version-to-version trajectory of the self-iteration loop."""
     set_font(zh)
-    fig = plt.figure(figsize=(12.8, 4.7), dpi=300)
-    ax = fig.add_axes([0, 0, 1, 1])
-    ax.set_xlim(0, 12.8)
-    ax.set_ylim(0, 4.7)
-    ax.axis("off")
+    fig = plt.figure(figsize=(12.8, 4.6), dpi=300)
 
-    def bubble(x, y, w, h, fc, ec, lw=0.8):
-        box = mpatches.FancyBboxPatch(
-            (x, y), w, h,
-            boxstyle="round,pad=0.02,rounding_size=0.06",
-            facecolor=fc, edgecolor=ec, lw=lw, zorder=1,
-        )
-        ax.add_patch(box)
+    idx = np.arange(len(TRAJ))
+    dev = np.array([r["dev_passed"] / 240.0 * 100 for r in TRAJ])
+    tst = np.array([r["test_passed"] / 96.0 * 100 for r in TRAJ])
 
-    def tag(x, y, text, color):
-        w, h = (0.62 if len(text) <= 2 else 0.78), 0.30
-        box = mpatches.FancyBboxPatch(
-            (x, y), w, h,
-            boxstyle="round,pad=0.01,rounding_size=0.04",
-            facecolor=color, edgecolor="none", zorder=2,
-        )
-        ax.add_patch(box)
-        ax.text(x + w / 2, y + h / 2, text, fontsize=8.8, fontweight="bold",
-                color="#FFFFFF", ha="center", va="center", zorder=3)
+    # ---------------- Panel a: pass-rate trajectory ----------------
+    ax = fig.add_axes([0.065, 0.40, 0.885, 0.50])
+    ax.text(-0.085, 1.10, "a", transform=ax.transAxes, fontsize=12,
+            fontweight="bold", color=INK_DARK, ha="left", va="top")
+    ax.text(-0.055, 1.09,
+            "通过率随版本变化" if zh else "Pass rate across versions",
+            transform=ax.transAxes, fontsize=10.4, fontweight="bold",
+            color=INK_DARK, ha="left", va="top")
 
-    # ---------------- Panel a: dialogue ----------------
-    ax.text(0.05, 4.56, "a", fontsize=12, fontweight="bold", color=INK_DARK, ha="left", va="top")
-    ax.text(0.32, 4.54, "一段多轮对话" if zh else "A multi-turn dialogue",
-            fontsize=11.0, fontweight="bold", color=INK_DARK, ha="left", va="top")
+    ax.axvspan(21, 34.5, color=RED_PALE, alpha=0.30, zorder=0)
+    ax.axvline(21, color=RULE_BORDER, lw=0.8, ls="--", zorder=1)
+    ax.plot(idx, dev, color=SLATE_1, lw=2.0, zorder=4)
+    ax.plot(idx, tst, color=ACCENT_TEAL, lw=2.3, zorder=5)
 
-    if zh:
-        rows = [
-            ("用户", "周末去草坪露营，想买块野餐布：底部要防水，还得能机洗。", SLATE_1, BG_PANEL, RULE_BORDER, 0.8),
-            ("程序", "记下了，要底部防水又能机洗。尺寸或价格有要求吗？", ACCENT_TEAL, BG_PANEL, RULE_BORDER, 0.8),
-            ("用户", "尺寸至少 2 米 × 2 米。这三个现货，我该拿哪个？", SLATE_1, BG_PANEL, RULE_BORDER, 0.8),
-            ("程序", "建议拿二号：2 米 × 2 米带防水涂层且能机洗（88 元）。", ACCENT_TEAL, TEAL_PALE, ACCENT_TEAL, 1.2),
-        ]
-    else:
-        rows = [
-            ("User", "Weekend camping: a picnic blanket, waterproof and machine-washable.", SLATE_1, BG_PANEL, RULE_BORDER, 0.8),
-            ("Bot", "Noted: waterproof and machine-washable. Size or price limit?", ACCENT_TEAL, BG_PANEL, RULE_BORDER, 0.8),
-            ("User", "At least 2 m × 2 m. Which of the three should I take?", SLATE_1, BG_PANEL, RULE_BORDER, 0.8),
-            ("Bot", "Take No. 2: 2 m × 2 m, waterproof, machine-washable (88 RMB).", ACCENT_TEAL, TEAL_PALE, ACCENT_TEAL, 1.2),
-        ]
+    ax.scatter([0], [dev[0]], color=SLATE_1, s=22, zorder=6)
+    ax.scatter([0], [tst[0]], color=ACCENT_TEAL, s=22, zorder=6)
+    ax.scatter([5], [dev[5]], color=SIGNAL_RED, s=30, marker="x", lw=1.5, zorder=7)
+    ax.scatter([34], [dev[34]], color=SLATE_1, s=26, zorder=6)
+    ax.scatter([34], [tst[34]], color=ACCENT_TEAL, s=26, zorder=6)
 
-    tops = [4.08, 3.45, 2.82, 2.19]
-    for (speaker, text, tag_col, fill, edge, lw), top in zip(rows, tops):
-        y = top - 0.52
-        bubble(0.82, y, 6.05, 0.52, fill, edge, lw)
-        tag(0.10, y + 0.11, speaker, tag_col)
-        ax.text(0.98, y + 0.26, text, fontsize=10.2 if zh else 9.8,
-                color=INK_DARK, ha="left", va="center", zorder=3)
+    ann06 = ("第 6 轮：改错 1 道旧题\n整轮撤回" if zh
+             else "Round 6: one old item broken\nedit reverted")
+    ax.annotate(ann06, xy=(5, dev[5]), xytext=(6.2, 26),
+                fontsize=7.6, fontweight="bold", color=SIGNAL_RED,
+                ha="left", va="center",
+                arrowprops=dict(arrowstyle="->", color=SIGNAL_RED, lw=0.85))
 
-    # ---------------- Panel b: three options ----------------
-    ax.text(7.68, 4.56, "b", fontsize=12, fontweight="bold", color=INK_DARK, ha="left", va="top")
-    ax.text(7.95, 4.54, "三个候选" if zh else "Three options",
-            fontsize=11.0, fontweight="bold", color=INK_DARK, ha="left", va="top")
+    ax.text(33.2, dev[-1] + 2.2,
+            "开发 54.2%\n(130/240)" if zh else "Dev 54.2%\n(130/240)",
+            fontsize=7.4, fontweight="bold", color=SLATE_1,
+            ha="right", va="bottom")
+    ax.text(33.2, tst[-1] - 7.5,
+            "测试 35.4%\n(34/96)" if zh else "Test 35.4%\n(34/96)",
+            fontsize=7.4, fontweight="bold", color=ACCENT_TEAL,
+            ha="right", va="top")
 
-    # Header
-    col_x = [7.72, 9.05, 10.15, 11.20, 12.05]
-    headers = ["候选", "防水", "可机洗", "尺寸", "价格"] if zh else ["Option", "Waterproof", "Washable", "Size", "Price"]
-    for x, htxt in zip(col_x, headers):
-        ax.text(x, 4.05, htxt, fontsize=8.4, fontweight="bold", color=INK_MID,
-                ha="left", va="center")
-    ax.plot([7.60, 12.72], [3.90, 3.90], color=INK_DARK, lw=0.9)
+    ax.annotate("", xy=(34.9, dev[-1]), xytext=(34.9, tst[-1]),
+                arrowprops=dict(arrowstyle="<->", color=SIGNAL_RED, lw=0.9))
+    ax.text(35.15, (dev[-1] + tst[-1]) / 2, "18.8%", rotation=90,
+            fontsize=7.2, fontweight="bold", color=SIGNAL_RED,
+            ha="left", va="center")
 
-    # Row 2 highlight band
-    band = mpatches.Rectangle((7.60, 2.86), 5.12, 0.50, facecolor=TEAL_PALE, edgecolor="none", zorder=0)
-    ax.add_patch(band)
+    ax.set_xlim(-0.8, 36.2)
+    ax.set_ylim(-2, 62)
+    ax.set_xticks([0, 5, 21, 34])
+    ax.set_xticklabels(["B0", "R06*", "R22", "R35"], fontsize=8.0)
+    ax.set_ylabel("通过率 (%)" if zh else "Pass rate (%)", fontsize=8.2, color=INK_DARK)
+    clean_axes(ax, grid_axis="y")
+    ax.spines["bottom"].set_bounds(0, 34)
+    ax.spines["left"].set_bounds(0, 60)
 
-    if zh:
-        table_rows = [
-            ["一号", "无", "有", "2×2", "65"],
-            ["二号", "有", "有", "2×2", "88"],
-            ["三号", "有", "有", "1.5×2", "55"],
-        ]
-    else:
-        table_rows = [
-            ["No. 1", "No", "Yes", "2×2", "65"],
-            ["No. 2", "Yes", "Yes", "2×2", "88"],
-            ["No. 3", "Yes", "Yes", "1.5×2", "55"],
-        ]
+    h_dev, = ax.plot([], [], color=SLATE_1, lw=2.0)
+    h_tst, = ax.plot([], [], color=ACCENT_TEAL, lw=2.3)
+    ax.legend([h_dev, h_tst], ["开发集" if zh else "Development", "测试集" if zh else "Test"],
+              loc="upper left", bbox_to_anchor=(0.01, 0.99), frameon=False, fontsize=7.6)
 
-    row_y = [3.62, 3.12, 2.62]
-    for ri, (vals, yy) in enumerate(zip(table_rows, row_y)):
-        for ci, (x, val) in enumerate(zip(col_x, vals)):
-            color = INK_DARK
-            weight = "normal"
-            if ri == 1:
-                color = ACCENT_TEAL
-                weight = "bold"
-            elif (ri == 0 and ci == 1) or (ri == 2 and ci == 3):
-                color = SIGNAL_RED
-            ax.text(x, yy, val, fontsize=9.4, fontweight=weight, color=color,
-                    ha="left", va="center", zorder=2)
+    # ---------------- Panel b: decision strip ----------------
+    axb = fig.add_axes([0.065, 0.07, 0.885, 0.22])
+    axb.set_xlim(-0.8, 36.2)
+    axb.set_ylim(0, 1.0)
+    axb.axis("off")
 
-    ax.plot([7.60, 12.72], [2.36, 2.36], color=RULE_BORDER, lw=0.7)
-    ax.text(7.72, 2.08,
-            "只有二号同时满足三个条件" if zh else "Only No. 2 meets all three constraints",
-            fontsize=9.0, fontweight="bold", color=ACCENT_TEAL, ha="left", va="center")
+    axb.text(-0.055, 0.96,
+             "每一轮的决定（34 轮，B0 为起点）" if zh else "Decision per round (34 rounds; B0 is the start)",
+             transform=axb.transAxes, fontsize=10.0, fontweight="bold",
+             color=INK_DARK, ha="left", va="top")
 
-    # ---------------- Bottom strip: runtime constraints ----------------
-    ax.plot([0.10, 12.70], [1.48, 1.48], color=RULE_BORDER, lw=0.7)
-    ax.text(0.10, 1.29, "运行条件" if zh else "Runtime constraints",
-            fontsize=10.4, fontweight="bold", color=INK_DARK, ha="left", va="center")
+    color_map = {
+        "baseline": SLATE_3,
+        "accepted": ACCENT_TEAL,
+        "regression": SIGNAL_RED,
+        "invalid": INK_MUTED,
+    }
+    for i, row in enumerate(TRAJ):
+        c = color_map.get(row["decision"], INK_MUTED)
+        axb.add_patch(mpatches.Rectangle((i - 0.32, 0.38), 0.64, 0.30,
+                                         facecolor=c, edgecolor="#FFFFFF", lw=0.55))
 
-    chips = ["不调用大模型", "不联网", "纯 Python 3.10 标准库", "离线笔记本 / 内网"] if zh else \
-            ["no model call", "no network", "Python 3.10 standard library", "offline laptop / intranet"]
-    chip_x = [0.10, 3.25, 6.40, 9.55]
-    for x, ctext in zip(chip_x, chips):
-        box = mpatches.FancyBboxPatch(
-            (x, 0.52), 3.00, 0.55,
-            boxstyle="round,pad=0.02,rounding_size=0.06",
-            facecolor=BG_PANEL, edgecolor=RULE_BORDER, lw=0.8,
-        )
-        ax.add_patch(box)
-        ax.text(x + 1.50, 0.795, ctext, fontsize=8.8, color=INK_DARK,
-                ha="center", va="center")
+    # legend on the right
+    items = [("保留 32" if zh else "Kept 32", ACCENT_TEAL),
+             ("撤回 1" if zh else "Reverted 1", SIGNAL_RED),
+             ("未提交 1" if zh else "Not submitted 1", INK_MUTED)]
+    lx = 24.2
+    for lab, c in items:
+        axb.add_patch(mpatches.Rectangle((lx, 0.79), 0.55, 0.15,
+                                         facecolor=c, edgecolor="none"))
+        axb.text(lx + 0.72, 0.865, lab, fontsize=7.2, color=INK_MID,
+                 ha="left", va="center")
+        lx += 3.8
 
     save_both(fig, "fig0_motivation", zh)
 

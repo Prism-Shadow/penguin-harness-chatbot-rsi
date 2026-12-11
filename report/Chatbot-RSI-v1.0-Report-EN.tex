@@ -92,24 +92,26 @@
 \vspace{1pt}
 \noindent{\color{Slate1}\rule{\textwidth}{0.75pt}}\\[3pt]
 {\small\noindent\textbf{\color{Slate1}Abstract}\quad
-This report tests a development method: language models write code only during development, and the exported program runs offline using only the Python 3.10 standard library. In one hour, six coding agents made 34 rounds of edits and 260 model requests, turning a 0-score starter stub (B0) into a 26-file, 2,612-line chatbot. The bot passes 130/240 development dialogues (54.2\%) and all 45 four-turn checks. On splits sealed during development, it passes 31/96 validation and 34/96 test dialogues (35.4\%), hitting 70/146 test scoring points (47.9\%). Test error falls steadily with no late rebound, but after Round 22 the gap between development and test pass rates grows from 8.3\% to 18.8\%. The bot still fails 45.8\% of its own development items, so it remains underfit overall; six of the 14 question types also begin to rely on the exact wording seen in practice.\par}
+This report observes a controlled RSI-style self-iteration loop: six coding agents repeatedly edit a Chinese chatbot written only with the Python standard library, scoring each round on a fixed benchmark and reverting any round that breaks a previously passed item. In one hour, 34 rounds and 260 model requests turn a 0-score starter stub (B0) into a 26-file, 2,612-line chatbot. The bot passes 130/240 development dialogues (54.2\%) and all 45 four-turn checks. On splits sealed during development, it passes 31/96 validation and 34/96 test dialogues (35.4\%), hitting 70/146 test scoring points (47.9\%). Test error falls steadily with no late rebound, but after Round 22 the gap between development and test pass rates grows from 8.3\% to 18.8\%. The bot still fails 45.8\% of its own development items, so it remains underfit overall; six of the 14 question types also begin to rely on the exact wording seen in practice.\par}
 \vspace{1pt}
 \noindent{\color{RuleBorder}\rule{\textwidth}{0.5pt}}
 \vspace{1pt}
 
 \section{Motivation}
 
-Running a Chinese chatbot on an offline laptop, an intranet, or a low-end device is awkward: a large model needs memory and compute, and its wording is hard to control; hand-written rules quickly conflict once a conversation spans several turns and the user changes a budget or a limit. Figure~\ref{fig:motivation} is a typical multi-turn example.
+RSI (recursive self-improvement) is interesting not for any single edit but for whether a system can propose changes round after round, test them, keep the useful ones, and push the score up. The process is hard to observe in a real system: the edit space is large, evaluation is noisy, and failures are hard to attribute. Studying it needs a small loop that records every round and scores it automatically.
+
+This experiment builds such a loop. The object is a Chinese chatbot written only with the Python standard library: it is small enough to run and score repeatedly on an ordinary machine, which makes it a convenient testbed. Each round, six coding agents edit the code based on public failures; the system then runs a self-check and the full development set plus four-turn checks. If any previously passed item breaks, the whole round is reverted; otherwise it becomes the next version. Development is public; validation and test stay sealed during the loop, to check whether gains survive on new questions. 34 rounds and 260 model requests leave 35 reproducible versions.
+
+We are not studying the chatbot itself but the trajectory: how the score changes across versions, which edits are kept or reverted, and how much of the development gain carries to new questions. Figure~\ref{fig:motivation} shows the pass rates and per-round decisions across the 35 versions.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.94\textwidth]{figures/fig0_motivation.pdf}
-  \caption{\textbf{Target setting.}
-  The user adds constraints across turns; the program must combine all of them in the final turn and pick the only matching option. At run time it uses only the Python standard library, with no model call and no network.}
+  \includegraphics[width=0.96\textwidth]{figures/fig0_motivation.pdf}
+  \caption{\textbf{Self-iteration trajectory across 35 versions.}
+  Each round an agent edits the code and the system reruns the benchmark before keeping or reverting the edit; in Round 6 one old item broke and the whole round was reverted. The chatbot is only the testbed; the trajectory is the object of study.}
   \label{fig:motivation}
 \end{figure}
-
-This experiment separates development from use. Models write code during development; at runtime the exported Python program calls no model and uses no network. How far can such a program get in one hour, and is it learning general rules or memorizing practice questions? Weak general rules show up as failure on practice items too (underfitting); memorized practice wording shows up as high practice scores and low scores on new questions (overfitting).
 
 \section{Method}
 
