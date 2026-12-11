@@ -20,7 +20,7 @@ def design(manual):
         "Cover intro",
     )
     v = manual.note(
-        "实验版本\u3000PenguinHarness v0.2.21（归档服务） · Chatbot-RSI v1.0"
+        "实验记录\u3000Chatbot-RSI v1.0"
     )
     v.paragraph_format.space_before = Mm(12)
     # Page 2
@@ -157,7 +157,7 @@ def preparation(manual):
             ),
             (
                 "模型与授权",
-                "L1 的六个编码助手使用 penguin-go/deepseek-flash。选做语义评审时再配置评审模型。",
+                "L1 的六个编码助手使用 penguin-go/deepseek-flash。重跑前用 penguin --version 记录服务版本，再按第 21–24 页核对沙箱、模型授权和启动条件。",
             ),
             (
                 "绘图与排版",

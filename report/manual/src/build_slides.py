@@ -369,14 +369,15 @@ def desktop_workflow(deck):
         "在「智能体」创建 Chatbot RSI，选操作人员的私有工作区。L0 脚本离线运行，通过桌面助手发出请求会调用模型。",
     )
     deck.screenshot("create-agent", 48, 156, 340, 316)
-    deck.text(413, 159, 498, 25, "发给 Agent 的请求示例", 13, VIOLET, True)
+    deck.text(413, 159, 498, 25, "可以发给桌面助手的两条指令", 13, VIOLET, True)
     deck.text(
         413,
         191,
         490,
-        74,
-        "“克隆 Prism-Shadow/penguin-harness-chatbot-rsi，运行 scripts/reproduce_l0.py，再跑 README 里的四轮玄关对话。”",
-        16,
+        92,
+        "1. 下载 Prism-Shadow/penguin-harness-chatbot-rsi，运行 scripts/reproduce_l0.py，告诉我核对出的分数。\n"
+        "2. 按实验手册第 23 页的四轮示例试聊，贴出机器人的四条回复。",
+        15,
     )
     deck.hint(
         413,
@@ -387,7 +388,12 @@ def desktop_workflow(deck):
         "用户\u3000想买个超薄鞋柜，怎么跟房东商量？\n机器人\u3000靠墙立个超薄透气翻斗鞋柜，放活性炭盒散味。\n\n用户问怎么跟房东开口，机器人给的却是选鞋柜的建议。",
         14.1,
     )
-    deck.source("scripts/reproduce_l0.py", "查看 L0 复算脚本")
+    deck.link_text(48, 505, 190, 20, "查看 L0 复算脚本  ↗", link("scripts/reproduce_l0.py"), 10.8)
+    deck.link_text(
+        250, 505, 215, 20, "打开四轮对话示例  ↗",
+        link("README.md") + "#quick-interactive-chat-with-the-evolved-chatbot-l0-pure-python-310-stdlib",
+        10.8,
+    )
     deck.note(
         "按 README 例子依次把用户发言和机器人原回复写入 history。四轮结束时，最后一句答复重复了第一轮建议。这是本机执行发布版 Final 的输出。左图展示创建 Agent 的表单。\n本机四轮对话原文：\n用户：家里玄关台面老是堆满杂物，看着很烦。\n机器人：靠墙立个超薄透气翻斗鞋柜，放活性炭盒散味。\n用户：主要是两双常穿的鞋和钥匙没地方放。\n机器人：嗯，我听着呢，有事随时跟我说。\n用户：预算两百以内，还不能打孔，怎么布置？\n机器人：这个我先记着了，你再多说点背景，我帮你一起理理。\n用户：想买个超薄鞋柜，怎么跟房东商量？\n机器人：靠墙立个超薄透气翻斗鞋柜，放活性炭盒散味。",
         ["README.md", "results/bot-final"],
@@ -396,7 +402,7 @@ def desktop_workflow(deck):
     deck.page(
         "A5 · 先用几道假题跑一遍，确认流程能走通",
         "路径 A · 桌面端",
-        "先做第 20–23 页的准备。操作人员在同一个 Bash 终端完成假题检查，将结果写入 PREFLIGHT 指定的文件。",
+        "先完成实验手册第 20–23 页的准备，再在同一个 Bash 终端执行手册第 24 页第 1 步，生成假题检查结果。",
     )
     deck.picture(ASSETS / "preflight.png", 48, 158, 429, 246)
     deck.text(
@@ -414,7 +420,7 @@ def desktop_workflow(deck):
         420,
         148,
         "把检查结果贴给桌面助手",
-        "“从这份输出看，工具就绪了吗？三组假题各通过几组？改错旧题或再次开测时发生了什么？”",
+        "“工具就绪了吗？B0、B1 和最终版各通过几组假题？改错旧题或再次开测时发生了什么？”",
         15.5,
     )
     deck.label_text(
@@ -770,7 +776,7 @@ def command_line_workflow(deck):
         size=13.1,
     )
     deck.note(
-        "开发服务记录使用过 PenguinHarness v0.2.21，桌面截图显示另一个客户端版本。安装命令应从官网下载。若 runuser 已安装但不在 PATH，检查系统 sbin 路径。",
+        "从官网下载。重跑前用 penguin -v 记录实际安装的版本，并按第 22–24 页核对模型授权、沙箱和启动条件。若 runuser 已安装但不在 PATH，检查系统 sbin 路径。",
         ["docs/reproduction-guide.md"],
     )
     # Slide 22
