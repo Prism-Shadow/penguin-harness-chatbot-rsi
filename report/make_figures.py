@@ -1,3 +1,4 @@
+import csv
 import json
 import math
 from pathlib import Path
@@ -18,6 +19,35 @@ FIG_DIR = BASE_DIR / "figures"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
 TRAJ = json.loads((BASE_DIR / "trajectory_full.json").read_text(encoding="utf-8"))
+LEDGER = BASE_DIR.parent / "results" / "results.tsv"
+
+
+def lane_gains_from_ledger(path: Path = LEDGER):
+    """Recompute per-lane net gain round by round from the committed ledger.
+
+    Each kept round credits (candidate passed - previous kept passed) to the
+    lane that ran it; reverted, crashed and unsubmitted rounds credit nothing.
+    """
+    rows = sorted(csv.DictReader(path.open(encoding="utf-8"), delimiter="\t"),
+                  key=lambda row: int(row["round"]))
+    gains, kept, dispatched = {}, {}, {}
+    retained = 0
+    for row in rows:
+        lane = row["lane"]
+        if lane == "baseline":
+            continue
+        dispatched[lane] = dispatched.get(lane, 0) + 1
+        if row["status"] != "keep":
+            continue
+        passed = int(row["total_passed"])
+        if passed < retained:
+            raise ValueError(f"round {row['round']} drops below the retained score")
+        gains[lane] = gains.get(lane, 0) + (passed - retained)
+        kept[lane] = kept.get(lane, 0) + 1
+        retained = passed
+    if sum(gains.values()) != retained:
+        raise ValueError("lane gains do not add up to the retained total")
+    return gains, kept, dispatched, retained
 
 
 # ---------------------------------------------------------------------------
@@ -120,6 +150,111 @@ def save_both(fig, stem: str, zh: bool):
     fig.savefig(FIG_DIR / f"{stem}{suffix}.pdf", bbox_inches="tight", pad_inches=0.06)
     fig.savefig(FIG_DIR / f"{stem}{suffix}.svg", bbox_inches="tight", pad_inches=0.06)
     plt.close(fig)
+
+
+# ---------------------------------------------------------------------------
+# Figure 0: Motivation teaser — a multi-turn dialogue and the runtime target
+# ---------------------------------------------------------------------------
+def make_fig0_motivation(zh: bool = False):
+    """Motivation: the observed version-to-version trajectory of the self-iteration loop."""
+    set_font(zh)
+    fig = plt.figure(figsize=(12.8, 4.6), dpi=300)
+
+    idx = np.arange(len(TRAJ))
+    dev = np.array([r["dev_passed"] / 240.0 * 100 for r in TRAJ])
+    tst = np.array([r["test_passed"] / 96.0 * 100 for r in TRAJ])
+
+    # ---------------- Panel a: pass-rate trajectory ----------------
+    ax = fig.add_axes([0.065, 0.40, 0.885, 0.50])
+    ax.text(-0.085, 1.10, "a", transform=ax.transAxes, fontsize=12,
+            fontweight="bold", color=INK_DARK, ha="left", va="top")
+    ax.text(-0.055, 1.09,
+            "通过率随版本变化" if zh else "Pass rate across versions",
+            transform=ax.transAxes, fontsize=10.4, fontweight="bold",
+            color=INK_DARK, ha="left", va="top")
+
+    ax.axvspan(21, 34.5, color=RED_PALE, alpha=0.30, zorder=0)
+    ax.axvline(21, color=RULE_BORDER, lw=0.8, ls="--", zorder=1)
+    ax.plot(idx, dev, color=SLATE_1, lw=2.0, zorder=4)
+    ax.plot(idx, tst, color=ACCENT_TEAL, lw=2.3, zorder=5)
+
+    ax.scatter([0], [dev[0]], color=SLATE_1, s=22, zorder=6)
+    ax.scatter([0], [tst[0]], color=ACCENT_TEAL, s=22, zorder=6)
+    ax.scatter([5], [dev[5]], color=SIGNAL_RED, s=30, marker="x", lw=1.5, zorder=7)
+    ax.scatter([34], [dev[34]], color=SLATE_1, s=26, zorder=6)
+    ax.scatter([34], [tst[34]], color=ACCENT_TEAL, s=26, zorder=6)
+
+    ann06 = ("第 6 轮：改错 1 道旧题\n整轮撤回" if zh
+             else "Round 6: one old item broken\nedit reverted")
+    ax.annotate(ann06, xy=(5, dev[5]), xytext=(6.2, 26),
+                fontsize=7.6, fontweight="bold", color=SIGNAL_RED,
+                ha="left", va="center",
+                arrowprops=dict(arrowstyle="->", color=SIGNAL_RED, lw=0.85))
+
+    ax.text(33.2, dev[-1] + 2.2,
+            "开发 54.2%\n(130/240)" if zh else "Dev 54.2%\n(130/240)",
+            fontsize=7.4, fontweight="bold", color=SLATE_1,
+            ha="right", va="bottom")
+    ax.text(33.2, tst[-1] - 7.5,
+            "测试 35.4%\n(34/96)" if zh else "Test 35.4%\n(34/96)",
+            fontsize=7.4, fontweight="bold", color=ACCENT_TEAL,
+            ha="right", va="top")
+
+    ax.annotate("", xy=(34.9, dev[-1]), xytext=(34.9, tst[-1]),
+                arrowprops=dict(arrowstyle="<->", color=SIGNAL_RED, lw=0.9))
+    ax.text(35.15, (dev[-1] + tst[-1]) / 2, "18.8%", rotation=90,
+            fontsize=7.2, fontweight="bold", color=SIGNAL_RED,
+            ha="left", va="center")
+
+    ax.set_xlim(-0.8, 36.2)
+    ax.set_ylim(-2, 62)
+    ax.set_xticks([0, 5, 21, 34])
+    ax.set_xticklabels(["B0", "R06*", "R22", "R35"], fontsize=8.0)
+    ax.set_ylabel("通过率 (%)" if zh else "Pass rate (%)", fontsize=8.2, color=INK_DARK)
+    clean_axes(ax, grid_axis="y")
+    ax.spines["bottom"].set_bounds(0, 34)
+    ax.spines["left"].set_bounds(0, 60)
+
+    h_dev, = ax.plot([], [], color=SLATE_1, lw=2.0)
+    h_tst, = ax.plot([], [], color=ACCENT_TEAL, lw=2.3)
+    ax.legend([h_dev, h_tst], ["开发集" if zh else "Development", "测试集" if zh else "Test"],
+              loc="upper left", bbox_to_anchor=(0.01, 0.99), frameon=False, fontsize=7.6)
+
+    # ---------------- Panel b: decision strip ----------------
+    axb = fig.add_axes([0.065, 0.07, 0.885, 0.22])
+    axb.set_xlim(-0.8, 36.2)
+    axb.set_ylim(0, 1.0)
+    axb.axis("off")
+
+    axb.text(-0.055, 0.96,
+             "每一轮的决定（34 轮，B0 为起点）" if zh else "Decision per round (34 rounds; B0 is the start)",
+             transform=axb.transAxes, fontsize=10.0, fontweight="bold",
+             color=INK_DARK, ha="left", va="top")
+
+    color_map = {
+        "baseline": SLATE_3,
+        "accepted": ACCENT_TEAL,
+        "regression": SIGNAL_RED,
+        "invalid": INK_MUTED,
+    }
+    for i, row in enumerate(TRAJ):
+        c = color_map.get(row["decision"], INK_MUTED)
+        axb.add_patch(mpatches.Rectangle((i - 0.32, 0.38), 0.64, 0.30,
+                                         facecolor=c, edgecolor="#FFFFFF", lw=0.55))
+
+    # legend on the right
+    items = [("保留 32" if zh else "Kept 32", ACCENT_TEAL),
+             ("撤回 1" if zh else "Reverted 1", SIGNAL_RED),
+             ("未提交 1" if zh else "Not submitted 1", INK_MUTED)]
+    lx = 24.2
+    for lab, c in items:
+        axb.add_patch(mpatches.Rectangle((lx, 0.79), 0.55, 0.15,
+                                         facecolor=c, edgecolor="none"))
+        axb.text(lx + 0.72, 0.865, lab, fontsize=7.2, color=INK_MID,
+                 ha="left", va="center")
+        lx += 3.8
+
+    save_both(fig, "fig0_motivation", zh)
 
 
 # ---------------------------------------------------------------------------
@@ -621,7 +756,7 @@ def make_fig3_trajectory(zh: bool = False):
 # ---------------------------------------------------------------------------
 # Figure 4: Dedicated Machine-Learning Error Curve & Scissor-Gap Diagnosis (a, b, c)
 #   Panel a: ONLY 2 lines — Dev Error (100% -> 45.8%) vs. Test Error (100% -> 64.6%)
-#   Panel b: ONLY 1 line  — Overfitting Scissor Gap Delta = Dev Pass - Test Pass (8.3% -> 18.8%)
+#   Panel b: Development pass rate minus test pass rate, in percentage points
 #   Panel c: Early Co-Generalizing Rounds vs. Late Dev-Only Rounds (Bar Comparison)
 # ---------------------------------------------------------------------------
 def make_fig4_fitting_regime(zh: bool = False):
@@ -651,27 +786,32 @@ def make_fig4_fitting_regime(zh: bool = False):
              transform=ax3.transAxes, fontsize=8.8, fontweight="bold", color=INK_DARK, ha="left", va="top")
 
     reqs     = np.array([r["cum_requests"] for r in TRAJ])
-    dev_pass = np.array([r["dev_passed"] / 240.0 * 100 for r in TRAJ])
-    tst_pass = np.array([r["test_passed"] / 96.0 * 100 for r in TRAJ])
+    dev_counts = np.array([r["dev_passed"] for r in TRAJ])
+    dev_pass = dev_counts / 240.0 * 100
+    test_counts = np.array([r["test_passed"] for r in TRAJ])
+    tst_pass = test_counts / 96.0 * 100
     dev_err  = 100.0 - dev_pass
     tst_err  = 100.0 - tst_pass
-    gap_arr  = dev_pass - tst_pass
+    gap_arr  = (dev_counts * 96 - test_counts * 240) * 100 / (240 * 96)
+    r22_index = next(i for i, row in enumerate(TRAJ) if row["label"] == "R22")
+    r22_requests, final_requests = reqs[r22_index], reqs[-1]
+    r22_gap, final_gap = gap_arr[r22_index], gap_arr[-1]
 
     # ---- Panel a: ONLY 2 lines (Dev Error vs. Test Error) ----
-    ax1.axvspan(157, 260, color=BG_PANEL, alpha=0.85, zorder=0)
+    ax1.axvspan(r22_requests, final_requests, color=BG_PANEL, alpha=0.85, zorder=0)
     ax1.plot(reqs, tst_err, color=ACCENT_TEAL, lw=2.3, label="测试集错误率 (64.6%)" if zh else "Test Error (64.6%)", zorder=4)
     ax1.plot(reqs, dev_err, color=SLATE_1,     lw=2.1, label="开发集错误率 (45.8%)" if zh else "Dev Error (45.8%)", zorder=3)
 
     if zh:
-        ax1.text(130, 88, "旧题不变错检查\n阻止误差反弹", fontsize=7.0, fontweight="bold", color=ACCENT_TEAL, ha="center", va="center")
+        ax1.text(130, 88, "事后回放中，\n测试错误率未反弹", fontsize=7.0, fontweight="bold", color=ACCENT_TEAL, ha="center", va="center")
         ax1.text(130, 26, "整体仍是欠拟合：\n开发集还有 45.8% 错题", fontsize=7.0, fontweight="bold", color=SLATE_1, ha="center", va="center")
     else:
-        ax1.text(130, 88, "No-regression check\nblocks any rebound", fontsize=7.0, fontweight="bold", color=ACCENT_TEAL, ha="center", va="center")
+        ax1.text(130, 88, "No test-error rebound\nin this replay", fontsize=7.0, fontweight="bold", color=ACCENT_TEAL, ha="center", va="center")
         ax1.text(130, 26, "Still underfit overall:\n45.8% dev error left", fontsize=7.0, fontweight="bold", color=SLATE_1, ha="center", va="center")
 
     ax1.set_xlim(0, 268)
     ax1.set_ylim(0, 105)
-    ax1.set_xticks([0, 85, 157, 260])
+    ax1.set_xticks([0, 85, r22_requests, final_requests])
     ax1.set_xticklabels(["0\n(B0)", "85\n(R13)", "157\n(R22)", "260\n(R35)"], fontsize=7.3)
     ax1.set_xlabel("累计大模型请求次数" if zh else "Cumulative Model Requests", fontsize=7.8, color=INK_DARK)
     ax1.set_ylabel("错误率 = 100% − 通过率 (%)" if zh else "Error Rate = 100% − Pass Rate (%)", fontsize=7.8, color=INK_DARK)
@@ -679,29 +819,33 @@ def make_fig4_fitting_regime(zh: bool = False):
     ax1.legend(loc="lower left", frameon=False, fontsize=7.1)
 
     # ---- Panel b: ONLY 1 line (Scissor Gap Delta) ----
-    ax2.axvspan(157, 260, color=RED_PALE, alpha=0.45, zorder=0)
-    ax2.axvline(157, color=SIGNAL_RED, lw=0.9, ls="--", zorder=2)
+    ax2.axvspan(r22_requests, final_requests, color=RED_PALE, alpha=0.45, zorder=0)
+    ax2.axvline(r22_requests, color=SIGNAL_RED, lw=0.9, ls="--", zorder=2)
     ax2.fill_between(reqs, 0, gap_arr, color=RED_PALE, alpha=0.65, zorder=1)
     ax2.plot(reqs, gap_arr, color=SIGNAL_RED, lw=2.3, marker="o", markersize=3.0, markevery=4, zorder=4)
 
-    ax2.scatter([157, 260], [gap_arr[21], gap_arr[-1]], color=SIGNAL_RED, s=40, zorder=5)
-    if zh:
-        ax2.text(78, 13.5, "前 22 轮\n两边一起提高\n差距 ≤ 8.3%", fontsize=7.0, fontweight="bold", color=SLATE_1, ha="center", va="center")
-        ax2.text(202, 22.4, "第 22–35 轮\n只认练习题说法\n差距扩大到 18.8%", fontsize=7.0, fontweight="bold", color=SIGNAL_RED, ha="center", va="center")
-        ax2.text(157, gap_arr[21] - 1.5, "8.3%", fontsize=7.3, fontweight="bold", color=SLATE_1, ha="center", va="top")
-        ax2.text(260, gap_arr[-1] - 1.5, "18.8%", fontsize=7.5, fontweight="bold", color=SIGNAL_RED, ha="center", va="top")
-    else:
-        ax2.text(78, 13.5, "Rounds 1–22\nboth improve\ngap <= 8.3%", fontsize=7.0, fontweight="bold", color=SLATE_1, ha="center", va="center")
-        ax2.text(202, 22.4, "Rounds 22–35\npractice-only wording\ngap widens to 18.8%", fontsize=7.0, fontweight="bold", color=SIGNAL_RED, ha="center", va="center")
-        ax2.text(157, gap_arr[21] - 1.5, "8.3%", fontsize=7.3, fontweight="bold", color=SLATE_1, ha="center", va="top")
-        ax2.text(260, gap_arr[-1] - 1.5, "18.8%", fontsize=7.5, fontweight="bold", color=SIGNAL_RED, ha="center", va="top")
+    ax2.scatter([r22_requests, final_requests], [r22_gap, final_gap], color=SIGNAL_RED, s=40, zorder=5)
+    ax2.text(
+        202, 22.4,
+        "第 22 轮至最终版\n差距总体扩大" if zh else "R22 to final\nGap widens overall",
+        fontsize=7.0, fontweight="bold", color=SIGNAL_RED, ha="center", va="center",
+    )
+    ax2.text(
+        r22_requests, r22_gap - 1.5, f"R22: {r22_gap:.1f}",
+        fontsize=7.3, fontweight="bold", color=SLATE_1, ha="center", va="top",
+    )
+    ax2.text(
+        final_requests, final_gap - 4.0,
+        f"最终版：{final_gap:.1f}" if zh else f"Final: {final_gap:.1f}",
+        fontsize=7.5, fontweight="bold", color=SIGNAL_RED, ha="right", va="top",
+    )
 
     ax2.set_xlim(0, 268)
     ax2.set_ylim(-1, 25)
-    ax2.set_xticks([0, 85, 157, 260])
+    ax2.set_xticks([0, 85, r22_requests, final_requests])
     ax2.set_xticklabels(["0\n(B0)", "85\n(R13)", "157\n(R22)", "260\n(R35)"], fontsize=7.3)
     ax2.set_xlabel("累计大模型请求次数" if zh else "Cumulative Model Requests", fontsize=7.8, color=INK_DARK)
-    ax2.set_ylabel("开发集与测试集通过率差距 (%)" if zh else "Dev − Test Pass-Rate Gap (%)", fontsize=7.8, color=INK_DARK)
+    ax2.set_ylabel("开发集与测试集通过率差距（百分点）" if zh else "Dev − Test Pass-Rate Gap (percentage points)", fontsize=7.8, color=INK_DARK)
     clean_axes(ax2, grid_axis="y")
 
     # ---- Panel c: Early Co-Generalizing vs. Late Dev-Only Rounds ----
@@ -888,35 +1032,40 @@ def make_fig6_pair_and_lanes(zh: bool = False):
     clean_axes(ax_a, grid_axis="y")
     ax_a.legend(loc="upper right", frameon=False, fontsize=7.4)
 
-    # Panel b: 6 Code Modules Net Contribution
+    # Panel b: 6 Code Modules Net Contribution (recomputed from results/results.tsv)
+    gains, kept, dispatched, total_gain = lane_gains_from_ledger()
+    lanes_sorted = sorted(gains, key=lambda lane: -gains[lane])
+    zh_names = {
+        "followup": "追问承接模块",
+        "formatting": "格式拟稿模块",
+        "reasoning": "算账推理模块",
+        "answer_routing": "默认接话模块",
+        "dialogue_state": "状态提取模块",
+        "knowledge": "常识问答模块",
+    }
+
     ax_b.text(-0.22, 1.14, "b", transform=ax_b.transAxes, fontsize=12, fontweight="bold", color=INK_DARK, ha="left", va="top")
     ax_b.text(-0.15, 1.13,
-              "6 个模块带来的新增开发集通过题数（共 +130 题）" if zh
-              else "Dev Dialogues Added by Module (+130 Total)",
+              f"6 个模块带来的新增开发集通过题数（共 +{total_gain} 题）" if zh
+              else f"Dev Dialogues Added by Module (+{total_gain} Total)",
               transform=ax_b.transAxes, fontsize=9.0, fontweight="bold", color=INK_DARK, ha="left", va="top")
 
-    if zh:
-        mod_names = ["追问承接模块", "格式拟稿模块", "算账推理模块",
-                     "默认接话模块", "状态提取模块", "常识问答模块"]
-    else:
-        mod_names = ["followup", "formatting", "reasoning", "answer_routing", "dialogue_state", "knowledge"]
-    mod_gains = [30, 28, 24, 22, 18, 8]
-    mod_kept  = ["7/7 轮保留", "7/7 轮保留", "6/6 轮保留", "6/6 轮保留", "4/4 轮保留", "2/4 轮保留（第6轮退回）"] if zh \
-                else ["7/7 kept", "7/7 kept", "6/6 kept", "6/6 kept", "4/4 kept", "2/4 kept (R06 reverted)"]
+    my = np.arange(len(lanes_sorted))
+    bar_c = [SIGNAL_RED if lane == "knowledge" else SLATE_1 for lane in lanes_sorted]
+    ax_b.barh(my, [gains[lane] for lane in lanes_sorted], height=0.54, color=bar_c, alpha=0.90)
 
-    my = np.arange(len(mod_names))
-    bar_c = [SLATE_1 if i < 5 else SIGNAL_RED for i in range(6)]
-    ax_b.barh(my, mod_gains, height=0.54, color=bar_c, alpha=0.90)
-
-    for yi, (mg, mk) in enumerate(zip(mod_gains, mod_kept)):
-        ax_b.text(mg + 0.8, yi, f"+{mg} 题 · {mk}" if zh else f"+{mg} items | {mk}",
-                  fontsize=7.3, color=SIGNAL_RED if yi == 5 else INK_DARK,
-                  fontweight="bold" if yi == 5 else "normal", va="center")
+    for yi, lane in enumerate(lanes_sorted):
+        note = (f"+{gains[lane]} 题 · {kept.get(lane, 0)}/{dispatched[lane]} 轮保留" if zh
+                else f"+{gains[lane]} items | {kept.get(lane, 0)}/{dispatched[lane]} kept")
+        ax_b.text(gains[lane] + 0.8, yi, note,
+                  fontsize=7.2, color=SIGNAL_RED if lane == "knowledge" else INK_DARK,
+                  fontweight="bold" if lane == "knowledge" else "normal", va="center")
 
     ax_b.set_yticks(my)
-    ax_b.set_yticklabels(mod_names, fontsize=7.6, fontweight="bold", color=INK_DARK)
+    ax_b.set_yticklabels([zh_names[lane] if zh else lane for lane in lanes_sorted],
+                         fontsize=7.6, fontweight="bold", color=INK_DARK)
     ax_b.invert_yaxis()
-    ax_b.set_xlim(0, 46)
+    ax_b.set_xlim(0, max(gains.values()) + 14)
     ax_b.set_xlabel("累计新增开发集通过题数" if zh else "Cumulative Dev Dialogues Added", fontsize=8.0, color=INK_DARK)
     clean_axes(ax_b, grid_axis="x")
 
@@ -1070,6 +1219,7 @@ def make_fig7_cases(zh: bool = False):
 if __name__ == "__main__":
     verify_palette_w3c()
     for zh_flag in (False, True):
+        make_fig0_motivation(zh_flag)
         make_fig1_overview(zh_flag)
         make_fig2_dataset(zh_flag)
         make_fig3_trajectory(zh_flag)
@@ -1077,4 +1227,4 @@ if __name__ == "__main__":
         make_fig5_skill_regimes(zh_flag)
         make_fig6_pair_and_lanes(zh_flag)
         make_fig7_cases(zh_flag)
-    print("All 7 bilingual presentation-grade figures generated with 6:3:1 OKLCH + W3C hierarchy.")
+    print("All 8 bilingual presentation-grade figures generated with 6:3:1 OKLCH + W3C hierarchy.")
