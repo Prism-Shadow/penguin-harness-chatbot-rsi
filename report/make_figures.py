@@ -1,3 +1,4 @@
+import csv
 import json
 import math
 from pathlib import Path
@@ -18,6 +19,35 @@ FIG_DIR = BASE_DIR / "figures"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
 TRAJ = json.loads((BASE_DIR / "trajectory_full.json").read_text(encoding="utf-8"))
+LEDGER = BASE_DIR.parent / "results" / "results.tsv"
+
+
+def lane_gains_from_ledger(path: Path = LEDGER):
+    """Recompute per-lane net gain round by round from the committed ledger.
+
+    Each kept round credits (candidate passed - previous kept passed) to the
+    lane that ran it; reverted, crashed and unsubmitted rounds credit nothing.
+    """
+    rows = sorted(csv.DictReader(path.open(encoding="utf-8"), delimiter="\t"),
+                  key=lambda row: int(row["round"]))
+    gains, kept, dispatched = {}, {}, {}
+    retained = 0
+    for row in rows:
+        lane = row["lane"]
+        if lane == "baseline":
+            continue
+        dispatched[lane] = dispatched.get(lane, 0) + 1
+        if row["status"] != "keep":
+            continue
+        passed = int(row["total_passed"])
+        if passed < retained:
+            raise ValueError(f"round {row['round']} drops below the retained score")
+        gains[lane] = gains.get(lane, 0) + (passed - retained)
+        kept[lane] = kept.get(lane, 0) + 1
+        retained = passed
+    if sum(gains.values()) != retained:
+        raise ValueError("lane gains do not add up to the retained total")
+    return gains, kept, dispatched, retained
 
 
 # ---------------------------------------------------------------------------
@@ -993,35 +1023,40 @@ def make_fig6_pair_and_lanes(zh: bool = False):
     clean_axes(ax_a, grid_axis="y")
     ax_a.legend(loc="upper right", frameon=False, fontsize=7.4)
 
-    # Panel b: 6 Code Modules Net Contribution
+    # Panel b: 6 Code Modules Net Contribution (recomputed from results/results.tsv)
+    gains, kept, dispatched, total_gain = lane_gains_from_ledger()
+    lanes_sorted = sorted(gains, key=lambda lane: -gains[lane])
+    zh_names = {
+        "followup": "追问承接模块",
+        "formatting": "格式拟稿模块",
+        "reasoning": "算账推理模块",
+        "answer_routing": "默认接话模块",
+        "dialogue_state": "状态提取模块",
+        "knowledge": "常识问答模块",
+    }
+
     ax_b.text(-0.22, 1.14, "b", transform=ax_b.transAxes, fontsize=12, fontweight="bold", color=INK_DARK, ha="left", va="top")
     ax_b.text(-0.15, 1.13,
-              "6 个模块带来的新增开发集通过题数（共 +130 题）" if zh
-              else "Dev Dialogues Added by Module (+130 Total)",
+              f"6 个模块带来的新增开发集通过题数（共 +{total_gain} 题）" if zh
+              else f"Dev Dialogues Added by Module (+{total_gain} Total)",
               transform=ax_b.transAxes, fontsize=9.0, fontweight="bold", color=INK_DARK, ha="left", va="top")
 
-    if zh:
-        mod_names = ["追问承接模块", "格式拟稿模块", "算账推理模块",
-                     "默认接话模块", "状态提取模块", "常识问答模块"]
-    else:
-        mod_names = ["followup", "formatting", "reasoning", "answer_routing", "dialogue_state", "knowledge"]
-    mod_gains = [30, 28, 24, 22, 18, 8]
-    mod_kept  = ["7/7 轮保留", "7/7 轮保留", "6/6 轮保留", "6/6 轮保留", "4/4 轮保留", "2/4 轮保留（第6轮退回）"] if zh \
-                else ["7/7 kept", "7/7 kept", "6/6 kept", "6/6 kept", "4/4 kept", "2/4 kept (R06 reverted)"]
+    my = np.arange(len(lanes_sorted))
+    bar_c = [SIGNAL_RED if lane == "knowledge" else SLATE_1 for lane in lanes_sorted]
+    ax_b.barh(my, [gains[lane] for lane in lanes_sorted], height=0.54, color=bar_c, alpha=0.90)
 
-    my = np.arange(len(mod_names))
-    bar_c = [SLATE_1 if i < 5 else SIGNAL_RED for i in range(6)]
-    ax_b.barh(my, mod_gains, height=0.54, color=bar_c, alpha=0.90)
-
-    for yi, (mg, mk) in enumerate(zip(mod_gains, mod_kept)):
-        ax_b.text(mg + 0.8, yi, f"+{mg} 题 · {mk}" if zh else f"+{mg} items | {mk}",
-                  fontsize=7.3, color=SIGNAL_RED if yi == 5 else INK_DARK,
-                  fontweight="bold" if yi == 5 else "normal", va="center")
+    for yi, lane in enumerate(lanes_sorted):
+        note = (f"+{gains[lane]} 题 · {kept.get(lane, 0)}/{dispatched[lane]} 轮保留" if zh
+                else f"+{gains[lane]} items | {kept.get(lane, 0)}/{dispatched[lane]} kept")
+        ax_b.text(gains[lane] + 0.8, yi, note,
+                  fontsize=7.2, color=SIGNAL_RED if lane == "knowledge" else INK_DARK,
+                  fontweight="bold" if lane == "knowledge" else "normal", va="center")
 
     ax_b.set_yticks(my)
-    ax_b.set_yticklabels(mod_names, fontsize=7.6, fontweight="bold", color=INK_DARK)
+    ax_b.set_yticklabels([zh_names[lane] if zh else lane for lane in lanes_sorted],
+                         fontsize=7.6, fontweight="bold", color=INK_DARK)
     ax_b.invert_yaxis()
-    ax_b.set_xlim(0, 46)
+    ax_b.set_xlim(0, max(gains.values()) + 14)
     ax_b.set_xlabel("累计新增开发集通过题数" if zh else "Cumulative Dev Dialogues Added", fontsize=8.0, color=INK_DARK)
     clean_axes(ax_b, grid_axis="x")
 

@@ -113,13 +113,15 @@ All numbers below are stored in [`results/summary.json`](results/summary.json) a
 
 | Coding Lane | Assigned Module Path | Dispatched | Valid Commits | Accepted (`keep`) | Reverted (`regression`) | Net Dev Gain | Model Requests |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `followup` | `bot/lanes/followup/` | 7 | 7 | **7 (100%)** | 0 | `+30` | 56 |
-| `formatting` | `bot/lanes/formatting/` | 7 | 7 | **7 (100%)** | 0 | `+28` | 52 |
-| `reasoning` | `bot/lanes/reasoning/` | 6 | 6 | **6 (100%)** | 0 | `+24` | 47 |
-| `answer_routing` | `bot/answer_routing.py` | 6 | 6 | **6 (100%)** | 0 | `+22` | 48 |
-| `dialogue_state` | `bot/memory.py`, `bot/lanes/dialogue_state/` | 4 | 4 | **4 (100%)** | 0 | `+18` | 29 |
-| `knowledge` | `bot/knowledge.py` | 4 | 3 | **2 (50%)** | 1 (`R06*`) | `+8` | 28 |
+| `answer_routing` | `bot/answer_routing.py` | 6 | 6 | **6 (100%)** | 0 | `+36` | 48 |
+| `formatting` | `bot/lanes/formatting/` | 7 | 7 | **7 (100%)** | 0 | `+26` | 52 |
+| `followup` | `bot/lanes/followup/` | 7 | 7 | **7 (100%)** | 0 | `+23` | 56 |
+| `reasoning` | `bot/lanes/reasoning/` | 6 | 6 | **6 (100%)** | 0 | `+22` | 47 |
+| `dialogue_state` | `bot/memory.py`, `bot/lanes/dialogue_state/` | 4 | 4 | **4 (100%)** | 0 | `+14` | 29 |
+| `knowledge` | `bot/knowledge.py` | 4 | 3 | **2 (50%)** | 1 (`R06*`) | `+9` | 28 |
 | **Total** | **`bot/` (26 files, 2,612 LOC)** | **34** | **33 (97.1%)** | **32 (94.1%)** | **1** | **`+130`** | **`260 / 264`** |
+
+Net Dev Gain is recomputed from [`results/results.tsv`](results/results.tsv) in kept-round order: each kept round credits the difference from the previous kept version to the lane that ran it (`+130` in total); reverted and unsubmitted rounds credit nothing. Report Figure 7b is generated from the same ledger.
 
 ---
 

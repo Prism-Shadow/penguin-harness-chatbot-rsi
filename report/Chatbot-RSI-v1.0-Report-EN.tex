@@ -101,7 +101,7 @@ This report observes a controlled RSI-style self-iteration loop: six coding agen
 
 RSI (recursive self-improvement) is interesting not for any single edit but for whether a system can propose changes round after round, test them, keep the useful ones, and push the score up. The process is hard to observe in a real system: the edit space is large, evaluation is noisy, and failures are hard to attribute. Studying it needs a small loop that records every round and scores it automatically.
 
-This experiment builds such a loop. The object is a Chinese chatbot written only with the Python standard library: it is small enough to run and score repeatedly on an ordinary machine, which makes it a convenient testbed. Each round, six coding agents edit the code based on public failures; the system then runs a self-check and the full development set plus four-turn checks. If any previously passed item breaks, the whole round is reverted; otherwise it becomes the next version. Development is public; validation and test stay sealed during the loop, to check whether gains survive on new questions. 34 rounds and 260 model requests leave 35 reproducible versions.
+This experiment builds a smaller version of that loop, after the Hugging Face Swarms experiment (PyBot; \href{https://huggingfaceswarms-scaling-swarms.hf.space/}{huggingfaceswarms-scaling-swarms.hf.space}), where 1,000 agents spent nine days and merged over 8,500 pull requests to build a pure-Python chatbot from scratch. The original shows the approach works, but at that scale neither a single round nor the score can be recomputed end to end. The object here is a Chinese chatbot written only with the Python standard library: it is small enough to run and score repeatedly on an ordinary machine, which makes it a convenient testbed. Each round, six coding agents edit the code based on public failures; the system then runs a self-check and the full development set plus four-turn checks. If any previously passed item breaks, the whole round is reverted; otherwise it becomes the next version. Development is public; validation and test stay sealed during the loop, to check whether gains survive on new questions. 34 rounds and 260 model requests leave 35 reproducible versions.
 
 We are not studying the chatbot itself but the trajectory: how the score changes across versions, which edits are kept or reverted, and how much of the development gain carries to new questions. Figure~\ref{fig:motivation} shows the pass rates and per-round decisions across the 35 versions.
 
@@ -189,7 +189,7 @@ Of the 14 question types, four stay stable on new questions, six work only with 
 \begin{figure}[H]
   \centering
   \includegraphics[width=0.96\textwidth]{figures/fig6_pair_and_lanes.pdf}
-  \caption{\textbf{Multi-turn pairs passing at least one side or both (a), and development items added by each of the six modules (b).}}
+  \caption{\textbf{Multi-turn pairs passing at least one side or both (a), and development items added by each of the six modules (b, recomputed round by round from \texttt{results.tsv}).}}
   \label{fig:lanes}
 \end{figure}
 
