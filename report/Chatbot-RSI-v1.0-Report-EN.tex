@@ -46,6 +46,7 @@
 }
 
 \pagestyle{fancy}
+\setlength{\headheight}{20pt}
 \fancyhf{}
 \fancyhead[L]{\small\color{InkMid}Chatbot-RSI v1.0 Technical Report}
 \fancyhead[R]{\small\color{InkMid}Automated Code Development \& Fitting Regime Diagnosis}
@@ -112,7 +113,16 @@ This report tests a practical question: if language models only write code durin
 
 Running a large neural language model for Chinese conversation requires significant memory and GPU compute, while writing a rule-based program by hand quickly becomes brittle once conversations span multiple turns with budgets, negative constraints, and mid-conversation changes of mind.
 
-This experiment separates development from runtime execution: during development, coding agents inspect failed practice questions and edit Python 3.10 standard-library modules; at runtime, the finished Python code runs directly on CPU without calling any model or network API. The five multi-panel figures below answer five concrete questions in order: (1) How is the code developed, checked, and executed? (2) What are the true split sizes and paired A/B grading rules that prevent guessing or keyword stuffing? (3) Viewed as a learning curve, is the system underfitting or overfitting, and why does a scissor gap open after Round 22? (4) Which of the 14 question types achieve a good fit, which overfit development phrasing, and which remain underfit? (5) How do priority score competition and 4-turn slot accumulation work on concrete examples?
+This experiment separates development from runtime execution: during development, coding agents inspect failed practice questions and edit Python 3.10 standard-library modules; at runtime, the finished Python code runs directly on CPU without calling any model or network API. For presentation clarity and low visual density, the \textbf{seven dedicated vector figures} below answer seven concrete questions in order:
+\begin{enumerate}[leftmargin=1.6em,itemsep=1.5pt,topsep=2pt]
+  \item \textbf{Closed-Loop Architecture \& Runtime (Figure~\ref{fig:overview}):} How is the code developed, checked with a zero-regression gate, and scored across five priority tiers at runtime?
+  \item \textbf{Dataset Scale \& Anti-Guessing Matrix (Figure~\ref{fig:dataset}):} What are the true split sizes and paired A/B grading rules that prevent guessing or keyword stuffing?
+  \item \textbf{Pass-Rate \& Keypoint Trajectories (Figure~\ref{fig:traj}):} How do dialogue pass rate and keypoint hit rate evolve across Development, Validation, and Test as model requests accumulate?
+  \item \textbf{ML Error Curve \& Scissor-Gap Diagnosis (Figure~\ref{fig:fitting}):} Viewed as a machine-learning error curve, is the system underfitting or overfitting, and why does a scissor gap open after Round 22 without a U-turn?
+  \item \textbf{Three Fitting Regimes Across 14 Question Types (Figure~\ref{fig:skills}):} Which 4 question types achieve a good fit, which 6 overfit development phrasing, and which 4 remain underfit?
+  \item \textbf{Half-Pair Drop \& Per-Module Net Gains (Figure~\ref{fig:lanes}):} How large is the drop from half-pair to full-pair pass rate, and how many passed dialogues did each of the 6 code modules contribute?
+  \item \textbf{Concrete Case Studies \& 4-Turn Timeline (Figure~\ref{fig:cases}):} How do priority score competition, the Round 6 revert, and 4-turn slot accumulation work on concrete examples?
+\end{enumerate}
 
 \section{System Method: Coding with Models, Running with Plain Python}
 
@@ -120,13 +130,13 @@ Figure~\ref{fig:overview} illustrates the three parts of the system: panel~\text
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.92\textwidth]{figures/fig1_overview.pdf}
+  \includegraphics[width=0.96\textwidth]{figures/fig1_overview.pdf}
   \caption{\textbf{Automated Development Loop (a), User-Turn Filter (b), and Five-Tier Priority Scoring (c).}
   \textbf{Panels:} \textbf{a} shows the 34-round development loop (260 model requests), the 32 kept commits advancing \texttt{B0} $\rightarrow$ \texttt{R35}, the single reverted branch at Round 6, and the one-shot Validation (96 items) and Test (96 items) evaluations after code lock; \textbf{b} shows \texttt{bot/memory.py} slicing \texttt{history[0::2]} to read only user turns; \textbf{c} shows \texttt{bot/bot.py} selecting the highest-scoring candidate across five priority tiers (\texttt{0.15} to \texttt{1.00}).}
   \label{fig:overview}
 \end{figure}
 
-\begin{itemize}[leftmargin=1.5em,itemsep=1.5pt,topsep=1.5pt]
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt,topsep=2pt]
   \item \textbf{Module Division \& No-Regression Check (Figure~\ref{fig:overview}a):} The codebase is split into six module folders under \texttt{bot/lanes/} (\texttt{dialogue\_state}, \texttt{answer\_routing}, \texttt{followup}, \texttt{knowledge}, \texttt{reasoning}, and \texttt{formatting}). Each task only edits its assigned folder, runs \texttt{.local/self\_check.py}, and re-runs all 240 development items and 45 four-turn checks. If even one previously passed item breaks, the edit is reverted immediately (Round 6 broke 6 items and was auto-reverted, then fixed in Round 9).
   \item \textbf{Two-Step Runtime \& Priority Score Competition (Figure~\ref{fig:overview}b--c):} \texttt{bot/memory.py} first slices \texttt{history[0::2]} to read only what the user said (preventing the bot's own prior replies from polluting state), and each module returns a \texttt{(score, reply)} pair for \texttt{bot/bot.py} to pick the highest score from \texttt{1.00} down to \texttt{0.15}.
 \end{itemize}
@@ -137,7 +147,7 @@ To show the true relative scale of the three splits and why neither memorizing o
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.92\textwidth]{figures/fig2_dataset.pdf}
+  \includegraphics[width=0.96\textwidth]{figures/fig2_dataset.pdf}
   \caption{\textbf{True-Scale Split Sizes \& 14-Type Breakdown (a) and Paired A/B Anti-Guessing Payoff Matrix (b).}
   \textbf{Panels:} \textbf{a} plots the true-scale dialogue counts across Development (240 items / 388 KPs), Validation (96 items / 149 KPs), and Test (96 items / 146 KPs) together with exact item counts across all 14 question types; \textbf{b} shows how a shared discount dialogue branches into opposite final questions (A and B) and why memorizing one side or stuffing both numbers scores 0 pt. Only parsing numbers and checking the threshold passes both sides (1 pt).}
   \label{fig:dataset}
@@ -148,7 +158,7 @@ To show the true relative scale of the three splits and why neither memorizing o
   \caption{Question Counts, Keypoints, and Usage Rules Across the Three Splits}
   \label{tab:dataset}
   \footnotesize
-  \renewcommand{\arraystretch}{1.08}
+  \renewcommand{\arraystretch}{1.10}
   \begin{tabularx}{\textwidth}{l c c c X}
     \toprule
     \textbf{Split Name} & \textbf{Dialogues} & \textbf{Keypoints} & \textbf{Extra Checks} & \textbf{Usage Stage \& Question Mix (Identical Across Splits)} \\
@@ -162,38 +172,54 @@ To show the true relative scale of the three splits and why neither memorizing o
 
 \section{Experimental Results \& Fitting Diagnosis: Underfitting or Overfitting?}
 
-We evaluated all 35 saved snapshots (\texttt{B0} to \texttt{R35}; full table in Appendix A) across all three splits and analyzed both the pass-rate curve and the classic machine-learning error curve ($\text{Error} = 100\% - \text{Pass Rate}$) in Figure~\ref{fig:traj}, Figure~\ref{fig:transfer}, and Table~\ref{tab:metrics}.
+We evaluated all 35 saved snapshots (\texttt{B0} to \texttt{R35}; full table in Appendix A) across all three splits. To keep each plot clean and readable, we separate the quantitative analysis into four focused figures: Figure~\ref{fig:traj} plots dialogue pass rate and keypoint hit rate side by side (only 3 solid curves per chart); Figure~\ref{fig:fitting} plots the classic ML error curve (2 lines), the generalization scissor gap $\Delta$ (1 line), and early vs.\ late round gains; Figure~\ref{fig:skills} splits the 14 question types into three side-by-side panels by fitting regime; and Figure~\ref{fig:lanes} shows the multi-turn half-pair vs.\ full-pair drop and net module contributions. Table~\ref{tab:metrics} summarizes key milestones.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.91\textwidth]{figures/fig3_trajectory.pdf}
-  \caption{\textbf{Pass-Rate Trajectory \& Round 22 Inflection (a), ML Error-Curve View (b), and Early vs.\ Late Rounds (c).}
-  \textbf{Panels:} \textbf{a} plots pass rate and keypoint hit rate across 260 requests, marking the Round 22 (157 requests) transition from co-fitting to a widening scissor gap; \textbf{b} plots the corresponding Error Rate ($100\% - \text{Pass Rate}$) and Overfitting Gap $\Delta$, showing that Test Error drops monotonically without a U-turn while 45.8\% Dev Error remains (overall underfitting); \textbf{c} contrasts early co-generalizing rounds (e.g., \texttt{R13} Dev +8 / Test +5) against late Dev-only rounds (e.g., \texttt{R27} Dev +6 / Test +0).}
+  \includegraphics[width=0.96\textwidth]{figures/fig3_trajectory.pdf}
+  \caption{\textbf{Dialogue Pass-Rate Trajectory (a) and Keypoint Hit-Rate Trajectory (b) Across Splits.}
+  \textbf{Panels:} Each plot contains only three solid curves (Development, Validation, and Test). \textbf{a} shows dialogue pass rate reaching 45/45 on the 4-turn checks at Round 4, surviving the Round 6 auto-revert with zero score loss, and ending at 54.2\% (130/240) on Development and \textbf{\color{AccentTeal}35.4\% (34/96)} on Test; \textbf{b} shows keypoint hit rate reaching \textbf{\color{AccentTeal}47.9\% (70/146)} on Test, tracking Development within 0.8\% through Round 22 (157 requests) before diverging.}
   \label{fig:traj}
 \end{figure}
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.91\textwidth]{figures/fig4_transfer.pdf}
-  \caption{\textbf{Three Fitting Regimes Across 14 Question Types (a), Half-Pair Drop (b), and Module Net Gains (c).}
-  \textbf{Panels:} \textbf{a} classifies all 14 question types into three diagnostic regimes: 1. Good Fit (4 types; both Dev and Test $\ge 50\%$); 2. Phrasing Overfitting (6 types; Dev $\ge 50\%$ but steep Test drop $\Delta = -25.0\%$ to $-57.5\%$); 3. Capacity Underfitting (4 types; both Dev and Test $\le 40\%$); \textbf{b} shows the $-25.0\%$ gap between multi-turn half-pairs (45.8\%) and full pairs (20.8\%) on Test; \textbf{c} shows net development dialogues added per module (+130 total).}
-  \label{fig:transfer}
+  \includegraphics[width=0.96\textwidth]{figures/fig4_fitting_regime.pdf}
+  \caption{\textbf{Classic ML Error Curve (a), Generalization Scissor Gap $\Delta$ (b), and Co-Generalizing vs.\ Late Dev-Only Rounds (c).}
+  \textbf{Panels:} \textbf{a} plots Error Rate ($100\% - \text{Pass Rate}$; 2 curves), showing Test Error dropping monotonically to 64.6\% (zero-regression gate blocks any U-turn rebound) while 45.8\% Dev Error remains (overall underfitting); \textbf{b} isolates the Scissor Gap $\Delta = \text{Dev} - \text{Test}$ (1 curve), staying $\le 8.3\%$ through Round 22 before widening to \textbf{\color{SignalRed}18.8\%} at Round 35; \textbf{c} contrasts early co-generalizing rounds (e.g., \texttt{R13} Dev +8 / Test +5) against late Dev-only rounds (e.g., \texttt{R27} Dev +6 / Test +0).}
+  \label{fig:fitting}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig5_skill_regimes.pdf}
+  \caption{\textbf{All 14 Question Types Split into Three Side-by-Side Panels by Fitting Regime (a: Good Fit; b: Phrasing Overfitting; c: Capacity Underfitting).}
+  \textbf{Panels:} \textbf{a} Good Fit (4 types): Write Notice (100.0\% Test), Knowledge QA (66.7\%), Multi-Turn Clarify (62.5\%), and Multi-Turn Rewrite (50.0\%) score $\ge 50\%$ on both splits; \textbf{b} Phrasing Overfitting (6 types): Dev $\ge 50\%$ but steep Test drop where regexes bind to specific development phrasing (e.g., Multi-Turn Sum 70.0\% $\rightarrow$ 12.5\%, Home Tidying 53.3\% $\rightarrow$ 0.0\%); \textbf{c} Capacity Underfitting (4 types): Multi-Turn Limits, Single Math, Multi-Turn Pronoun, and Spot Ambiguity remain $\le 40\%$ on both splits.}
+  \label{fig:skills}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig6_pair_and_lanes.pdf}
+  \caption{\textbf{Multi-Turn Half-Pair vs.\ Full-Pair Pass Rate (a) and Per-Module Net Development Gains (b).}
+  \textbf{Panels:} \textbf{a} shows that on the 24 held-out Test pairs, the locked bot passes at least one side on 45.8\% (11/24 pairs) but passes both sides on 20.8\% (5/24 pairs), a $-25.0\%$ drop caused by one-sided phrasing misses; \textbf{b} shows cumulative net development dialogues added and accepted rounds across all six code modules (\texttt{followup} +30, \texttt{formatting} +28, \texttt{reasoning} +24, \texttt{answer\_routing} +22, \texttt{dialogue\_state} +18, \texttt{knowledge} +8; +130 total).}
+  \label{fig:lanes}
 \end{figure}
 
 \begin{table}[H]
   \centering
   \caption{Scores and Generalization Gap at Starter (\texttt{B0}), Inflection (\texttt{R22}), and Locked (\texttt{Final}) Snapshots}
   \label{tab:metrics}
-  \footnotesize
-  \setlength{\tabcolsep}{1.8pt}
-  \renewcommand{\arraystretch}{1.08}
+  \scriptsize
+  \setlength{\tabcolsep}{1.5pt}
+  \renewcommand{\arraystretch}{1.12}
   \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccccc@{}}
     \toprule
     \textbf{Evaluation Metric} & \textbf{Dev B0} & \textbf{Dev R22} & \textbf{Dev Final} & \textbf{Val Final} & \textbf{Test R22} & \textbf{\color{AccentTeal}Test Final} \\
     \midrule
     Dialogues Passed (Error Rate) & 0/240 (100\% err) & 80/240 (33.3\%) & 130/240 (54.2\%) & 31/96 (32.3\%) & 24/96 (25.0\%) & \textbf{\color{AccentTeal}34/96 (35.4\%)} \\
     Keypoints Hit & 0/388 (0.0\%) & 144/388 (37.1\%) & 233/388 (60.1\%) & 65/149 (43.6\%) & 53/146 (36.3\%) & \textbf{\color{AccentTeal}70/146 (47.9\%)} \\
-    Dev--Test Scissor Gap $\Delta$ & 0.0\% & \textbf{8.3\% (Co-fit)} & \textbf{\color{SignalRed}18.8\% (Widened)} & 21.9\% (Val gap) & 8.3\% & \textbf{\color{SignalRed}18.8\% (KP: 12.2\%)} \\
+    Dev--Test Scissor Gap $\Delta$ & 0.0\% & \textbf{8.3\% (Co-fit)} & \textbf{\color{SignalRed}18.8\% (Widened)} & 21.9\% (Val gap) & 8.3\% & \textbf{\color{SignalRed}18.8\% (KP 12.2\%)} \\
     Paired Questions ($\ge 1$ side) & 0/60 (0.0\%) & 19/60 (31.7\%) & 31/60 (51.7\%) & 9/24 (37.5\%) & 7/24 (29.2\%) & 11/24 (45.8\%) \\
     Paired Questions (Both A \& B) & 0/60 (0.0\%) & 17/60 (28.3\%) & 29/60 (48.3\%) & 4/24 (16.7\%) & 3/24 (12.5\%) & 5/24 (20.8\%) \\
     Objective / Everyday Passed & 0/75 / 0/45 & 25/75 / 19/45 & 40/75 / 30/45 & 11/30 / 7/18 & 8/30 / 6/18 & 10/30 / 8/18 \\
@@ -208,7 +234,7 @@ Figure~\ref{fig:cases} and Listing 1 examine four concrete cases from commit \te
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.92\textwidth]{figures/fig5_cases.pdf}
+  \includegraphics[width=0.96\textwidth]{figures/fig7_cases.pdf}
   \caption{\textbf{Paired Score Comparison (a), Round 6 Priority Hijack vs.\ Round 9 Fix (b), and 4-Turn Timeline (c).}
   \textbf{Panels:} \textbf{a} compares Example 1 (both A and B score \texttt{1.00} via \texttt{sums.py}) against Example 3 (Question A scores \texttt{1.00}, while Question B's indirect phrasing misses the regex and drops to \texttt{0.15} fallback); \textbf{b} shows how Round 6's broad ``why'' rule scored \texttt{0.92} and hijacked 6 multi-turn items from the \texttt{0.85} follow-up module (auto-reverted), whereas Round 9's concept-pair regex eliminated false triggers (\texttt{0.00}); \textbf{c} traces 4-turn slot accumulation (\texttt{T1} $\rightarrow$ \texttt{T4}) on \texttt{live-mixed-001} within the 30-character limit.}
   \label{fig:cases}
@@ -231,17 +257,19 @@ def _coupon_Reply(user_turns: list[str], prompt: str) -> str | None:
 
 \section{Conclusion: Underfitting vs.\ Overfitting in Code Evolution}
 
-\begin{enumerate}[leftmargin=1.5em,itemsep=1.5pt,topsep=1.5pt]
-  \item \textbf{Why Test Error Never Rebounds Upward Yet Opens a Scissor Gap:} As shown in Figure~\ref{fig:traj}a--c, gate-protected code evolution differs from neural network training in two ways. First, with 45.8\% of development items still unsolved at Round 35, the system as a whole remains in an \textbf{overall underfitting regime} bounded by standard-library regex expressiveness and the 1-hour budget. Second, because the no-regression gate immediately reverts any edit that corrupts prior rules (such as \texttt{R06*}), narrow regexes added after Round 22 simply return \texttt{None} on unfamiliar test phrasing rather than misfiring. Consequently, \textbf{overfitting in gated code evolution appears as a flattening test slope and a widening scissor gap ($\Delta$ rising from 8.3\% at \texttt{R22} to 18.8\% at \texttt{R35}) rather than a U-shaped test-error rebound}.
-  \item \textbf{Three Task Regimes \& Next Steps (Figure~\ref{fig:transfer}a--b):} (a) \textbf{Good Fit (4 types)}: notice writing, general knowledge, missing-info questions, and tone rewrite retain 50\%--100\% on Test; (b) \textbf{Phrasing Overfitting (6 types)}: multi-turn sum (70.0\% Dev $\rightarrow$ 12.5\% Test) and home tidying (53.3\% $\rightarrow$ 0.0\%) bind to specific development verbs, creating the 25.0\% gap between half-pair (45.8\%) and full-pair (20.8\%) test pass rates; (c) \textbf{Capacity Underfitting (4 types)}: pronoun resolution and single-turn math stay below 40\% even on Development, requiring broader operator templates rather than narrower regex patches.
-  \item \textbf{Local Offline Commands:} Unpack the archive on any machine with Python 3.10 to verify file checksums, run the self-test, or chat with the final program offline:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt,topsep=2pt]
+  \item \textbf{Why Test Error Never Rebounds Upward Yet Opens a Scissor Gap:} As shown in Figure~\ref{fig:traj} and Figure~\ref{fig:fitting}, gate-protected code evolution differs from neural network training in two ways. First, with 45.8\% of development items still unsolved at Round 35, the system as a whole remains in an \textbf{overall underfitting regime} bounded by standard-library regex expressiveness and the 1-hour budget. Second, because the no-regression gate immediately reverts any edit that corrupts prior rules (such as \texttt{R06*}), narrow regexes added after Round 22 simply return \texttt{None} on unfamiliar test phrasing rather than misfiring. Consequently, \textbf{overfitting in gated code evolution appears as a flattening test slope and a widening scissor gap ($\Delta$ rising from 8.3\% at \texttt{R22} to 18.8\% at \texttt{R35}) rather than a U-shaped test-error rebound}.
+  \item \textbf{Three Task Regimes \& Next Steps (Figure~\ref{fig:skills} and Figure~\ref{fig:lanes}):} (1) \textbf{Good Fit (4 types)}: notice writing, general knowledge, missing-info questions, and tone rewrite retain 50\%--100\% on Test; (2) \textbf{Phrasing Overfitting (6 types)}: multi-turn sum (70.0\% Dev $\rightarrow$ 12.5\% Test) and home tidying (53.3\% $\rightarrow$ 0.0\%) bind to specific development verbs, creating the 25.0\% gap between half-pair (45.8\%) and full-pair (20.8\%) test pass rates; (3) \textbf{Capacity Underfitting (4 types)}: pronoun resolution and single-turn math stay below 40\% even on Development, requiring broader operator templates rather than narrower regex patches.
+  \item \textbf{One-Command Local Offline Reproduction:} All three benchmark splits (\texttt{benchmark/}), the locked final bot (\texttt{results/bot-final/}), and milestone snapshots (\texttt{results/milestones/}) are committed directly in this repository:
 \end{enumerate}
 
 \begin{lstlisting}[style=pycode]
-# 1. Verify SHA-256 checksums and run the benchmark check script
-sha256sum -c SHA256SUMS && python3 -B benchmark/protocol_smoke.py
-# 2. Run the final offline Chinese chatbot (dfa1e66d6036) on CPU
-python3 -B -c "import sys; sys.path.insert(0, 'chatbot-rsi-v1.0-bot-final'); from bot.bot import Bot; b = Bot(); print(b.reply(['家里玄关台面老是堆满杂物，看着很烦。']))"
+# 1. L0 one-command zero-dependency verification across B0 / B1 / Final (~2 seconds)
+python -B scripts/reproduce_l0.py
+# 2. Run the final offline Chinese chatbot (commit dfa1e66d6036) on CPU
+python -B -c "import sys; sys.path.insert(0, 'results/bot-final'); from bot.bot import Bot; b = Bot(); print(b.reply(['家里玄关台面老是堆满杂物，看着很烦。']))"
+# 3. Regenerate all 7 bilingual figures and compile both ZH-CN and EN PDF reports
+python -B report/build_reports.py
 \end{lstlisting}
 
 \newpage
@@ -251,7 +279,7 @@ python3 -B -c "import sys; sys.path.insert(0, 'chatbot-rsi-v1.0-bot-final'); fro
 Table~\ref{tab:ledger} lists all 35 saved versions from starter \texttt{B0} through Round 35 (\texttt{R35}; Round 2 was skipped during startup check, totaling 34 assigned tasks), showing the edited module, check result, per-round and cumulative model requests, and exact scores on Development, Validation, and Test.
 
 {\scriptsize
-\setlength{\tabcolsep}{2.5pt}
+\setlength{\tabcolsep}{1.5pt}
 \renewcommand{\arraystretch}{1.08}
 \begin{longtable}{@{\extracolsep{\fill}}llcccccc@{}}
   \caption{Complete Score Record of All 35 Versions Across Development, Validation, and Test Splits} \label{tab:ledger} \\

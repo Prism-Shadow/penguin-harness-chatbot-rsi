@@ -8,15 +8,17 @@ In a 1-hour unattended run on **PenguinHarness** (`34` coding tasks, `260` `deep
 - **Independent Validation (`n = 96`) & Held-Out Test (`n = 96`):** Passed **`31/96 (32.3%)`** on Validation (`65/149` keypoints) and **`34/96 (35.4%)`** on Test (**`70/146 (47.9%)`** keypoints, `11/24` partial multi-turn pairs, `5/24` strict pairs).
 - **Underfitting vs. Overfitting Diagnosis:** Viewed as a machine-learning error curve ($\text{Error} = 100\% - \text{Pass Rate}$), the zero-regression gate prevents any U-shaped test-error rebound while `45.8%` development error remains unsolved (**overall capacity underfitting**); however, after **Round 22 (`157` requests)**, the development–test scissor gap $\Delta$ widens from `8.3%` to **`18.8%`**, partitioning the 14 question types into **Good Fit (4 types)**, **Surface-Phrasing Overfitting (6 types)**, and **Capacity Underfitting (4 types)**.
 
-**Technical Reports (5 pages, PDF + LaTeX source):**
+**Technical Reports (6 pages, 7 presentation-grade figures, PDF + LaTeX source):**
 [**English Report (`Chatbot-RSI-v1.0-Report-EN.pdf`)**](report/Chatbot-RSI-v1.0-Report-EN.pdf) ·
 [**中文实验报告 (`Chatbot-RSI-v1.0-Report-ZH-CN.pdf`)**](report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf) ·
 [**LaTeX & Figure Scripts (`report/`)**](report/) ·
 [**Evolved Final Bot (`results/bot-final/`)**](results/bot-final/)
 
-![Pass-rate trajectory, ML error curve without U-turn rebound, and Round 22 scissor-gap inflection](report/figures/fig3_trajectory.svg)
+![Pass-rate and keypoint hit-rate trajectories across Development, Validation, and Test](report/figures/fig3_trajectory.svg)
 
-![Three fitting regimes across 14 question types, multi-turn half-pair drop, and per-lane net gains](report/figures/fig4_transfer.svg)
+![Classic ML error curve without U-turn rebound, Round 22 scissor-gap inflection, and early vs. late round gains](report/figures/fig4_fitting_regime.svg)
+
+![Three fitting regimes across all 14 question types split into three side-by-side panels](report/figures/fig5_skill_regimes.svg)
 
 ---
 
@@ -29,13 +31,13 @@ Every prompt below is formatted as a single copy-pasteable block with no line br
 **English (One-Shot Full Pipeline):**
 
 ```text
-Clone https://github.com/Prism-Shadow/penguin-harness-chatbot-rsi into the current workspace and run the complete Chatbot-RSI v1.0 workflow end to end: (1) run python3 -B controller/setup_repro_env.py, python3 -B controller/preflight_chain.py --out /tmp/rsi-preflight.json, and python3 -B benchmark/verify_corpus.py to verify the environment, the fake-chain gates, and all three benchmark splits (development, validation, test); (2) stage benchmark/validation*.json and benchmark/test*.json into the isolated evaluator directory (mode 0700) and remove them from the optimizer checkout so coding agents only see public development data, then register the six coding lanes (dialogue_state, answer_routing, followup, knowledge, reasoning, formatting) with penguin/configure.py --apply; (3) run the 34-round multi-agent RSI optimization loop from B0 (parallel=4, passes=4, requests=256, 8 requests per task) with pre-commit self-check and whole-bot zero-regression gating, then run one-shot validation selection and held-out test evaluation to produce summary.json, results.tsv, and the full 35-snapshot trajectory across Development, Validation, and Test; (4) analyze the learning trajectory and error curves (including the Round 22 scissor-gap inflection and the 14-skill Good Fit / Phrasing Overfitting / Capacity Underfitting breakdown), generate all five bilingual vector figures with report/make_figures.py, and compile both 5-page technical reports (report/Chatbot-RSI-v1.0-Report-EN.pdf and report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf) via report/build_reports.py.
+Clone https://github.com/Prism-Shadow/penguin-harness-chatbot-rsi into the current workspace and run the complete Chatbot-RSI v1.0 workflow end to end: (1) run python3 -B controller/setup_repro_env.py, python3 -B controller/preflight_chain.py --out /tmp/rsi-preflight.json, and python3 -B benchmark/verify_corpus.py to verify the environment, the fake-chain gates, and all three benchmark splits (development, validation, test); (2) stage benchmark/validation*.json and benchmark/test*.json into the isolated evaluator directory (mode 0700) and remove them from the optimizer checkout so coding agents only see public development data, then register the six coding lanes (dialogue_state, answer_routing, followup, knowledge, reasoning, formatting) with penguin/configure.py --apply; (3) run the 34-round multi-agent RSI optimization loop from B0 (parallel=4, passes=4, requests=256, 8 requests per task) with pre-commit self-check and whole-bot zero-regression gating, then run one-shot validation selection and held-out test evaluation to produce summary.json, results.tsv, and the full 35-snapshot trajectory across Development, Validation, and Test; (4) analyze the learning trajectory and error curves (including the Round 22 scissor-gap inflection and the 14-skill Good Fit / Phrasing Overfitting / Capacity Underfitting breakdown), generate all seven presentation-grade bilingual vector figures with report/make_figures.py, and compile both 6-page technical reports (report/Chatbot-RSI-v1.0-Report-EN.pdf and report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf) via report/build_reports.py.
 ```
 
 **中文（一句话启动从做实验到写报告全流程）：**
 
 ```text
-将 https://github.com/Prism-Shadow/penguin-harness-chatbot-rsi 克隆到当前工作区，端到端执行 Chatbot-RSI v1.0 完整实验与报告生成流程：（1）运行 python3 -B controller/setup_repro_env.py、python3 -B controller/preflight_chain.py --out /tmp/rsi-preflight.json 和 python3 -B benchmark/verify_corpus.py，完成环境、假数据全链路门禁及三套题库（开发集 240 题、验证集 96 题、测试集 96 题）指纹校验；（2）将 benchmark/validation*.json 与 benchmark/test*.json 移入独立评测账号的 0700 隔离目录并从开发工作区移除，调用 penguin/configure.py --apply 注册 6 个编码席位（dialogue_state、answer_routing、followup、knowledge、reasoning、formatting）；（3）从初始空壳 B0 启动 34 轮多 Agent 自动代码演进（4 路并发、4 轮调度、256 次模型请求预算、单任务 8 次请求上限，启用提交前自检与整机旧题零变错门禁），结束后在验证集上选出最终版本并在独立测试集上盲测一次，导出 summary.json、results.tsv 及全部 35 个版本在三套题库上的完整得分轨迹 trajectory_full.json；（4）基于实测数据完成误差曲线与拟合状态诊断（第 22 轮剪刀差拐点及 14 类题目的拟合良好/表面词过拟合/规则表达欠拟合三区划分），运行 python3 -B report/build_reports.py 生成 5 张中英双语矢量图表并编译中英文 5 页 PDF 实验报告（report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf 与 report/Chatbot-RSI-v1.0-Report-EN.pdf）。
+将 https://github.com/Prism-Shadow/penguin-harness-chatbot-rsi 克隆到当前工作区，端到端执行 Chatbot-RSI v1.0 完整实验与报告生成流程：（1）运行 python3 -B controller/setup_repro_env.py、python3 -B controller/preflight_chain.py --out /tmp/rsi-preflight.json 和 python3 -B benchmark/verify_corpus.py，完成环境、假数据全链路门禁及三套题库（开发集 240 题、验证集 96 题、测试集 96 题）指纹校验；（2）将 benchmark/validation*.json 与 benchmark/test*.json 移入独立评测账号的 0700 隔离目录并从开发工作区移除，调用 penguin/configure.py --apply 注册 6 个编码席位（dialogue_state、answer_routing、followup、knowledge、reasoning、formatting）；（3）从初始空壳 B0 启动 34 轮多 Agent 自动代码演进（4 路并发、4 轮调度、256 次模型请求预算、单任务 8 次请求上限，启用提交前自检与整机旧题零变错门禁），结束后在验证集上选出最终版本并在独立测试集上盲测一次，导出 summary.json、results.tsv 及全部 35 个版本在三套题库上的完整得分轨迹 trajectory_full.json；（4）基于实测数据完成误差曲线与拟合状态诊断（第 22 轮剪刀差拐点及 14 类题目的拟合良好/表面词过拟合/规则表达欠拟合三区划分），运行 python3 -B report/build_reports.py 生成全套 7 张低线密度、展示级中英双语矢量图表并编译中英文 6 页 PDF 实验报告（report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf 与 report/Chatbot-RSI-v1.0-Report-EN.pdf）。
 ```
 
 ---
@@ -62,10 +64,10 @@ Launch the unattended multi-agent RSI optimization run in penguin-harness-chatbo
 Using the frozen handoff.json from Step 2, run the isolated evaluator to score B1 and the shortlisted candidates on the 96 validation dialogues and 12 validation robustness probes, lock the winning Final commit, and run the one-shot test evaluation on the 96 held-out test dialogues and 12 test robustness probes. Then evaluate all 35 saved snapshots (B0 through R35) across Development, Validation, and Test to write results/summary.json, results/results.tsv, and report/trajectory_full.json, and verify all milestone numbers with python3 -B scripts/reproduce_l0.py.
 ```
 
-**Step 4 — Fitting Regime Analysis, Bilingual Figures & 5-Page Technical Reports:**
+**Step 4 — Fitting Regime Analysis, Bilingual Figures & 6-Page Technical Reports:**
 
 ```text
-Using results/summary.json and report/trajectory_full.json, analyze the learning trajectory from a machine-learning error-curve perspective (identifying why the zero-regression gate prevents a U-shaped test-error rebound, why the generalization scissor gap widens from 8.3% to 18.8% after Round 22 at 157 requests, and how the 14 skills partition into Good Fit, Surface-Phrasing Overfitting, and Capacity Underfitting). Run python3 -B report/build_reports.py to generate all five bilingual vector figures (report/figures/fig1..fig5 in PDF and SVG) and compile the 5-page English and Chinese technical reports (report/Chatbot-RSI-v1.0-Report-EN.pdf and report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf).
+Using results/summary.json and report/trajectory_full.json, analyze the learning trajectory from a machine-learning error-curve perspective (identifying why the zero-regression gate prevents a U-shaped test-error rebound, why the generalization scissor gap widens from 8.3% to 18.8% after Round 22 at 157 requests, and how the 14 skills partition into Good Fit, Surface-Phrasing Overfitting, and Capacity Underfitting). Run python3 -B report/build_reports.py to generate all seven presentation-grade bilingual vector figures (report/figures/fig1..fig7 in PDF and SVG) and compile the 6-page English and Chinese technical reports (report/Chatbot-RSI-v1.0-Report-EN.pdf and report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf).
 ```
 
 **中文分步提示词（Step 1 – Step 4）：**
@@ -85,9 +87,9 @@ Using results/summary.json and report/trajectory_full.json, analyze the learning
 基于冻结的 handoff.json 运行独立评测流程：先在 96 道验证题与 12 道验证鲁棒性探针上对比 B1 与候选快照并锁定最终版本 Final，再在 96 道独立测试题与 12 道测试探针上执行一次性盲测；随后对全部 35 个版本（B0 至 R35）在开发集、验证集和测试集上生成完整轨迹文件 report/trajectory_full.json，并运行 python3 -B scripts/reproduce_l0.py 校验所有里程碑得分。
 ```
 
-- **第 4 步（欠拟合/过拟合诊断、双语绘图与 5 页实验报告生成）：**
+- **第 4 步（欠拟合/过拟合诊断、双语绘图与 6 页展示级实验报告生成）：**
 ```text
-读取 results/summary.json 与 report/trajectory_full.json，从机器学习误差曲线视角完成拟合状态诊断（分析零变错门禁如何消除测试误差 U 型反弹、第 22 轮 157 次请求处剪刀差从 8.3% 扩至 18.8% 的拐点机制，以及 14 类题目向拟合良好区、表面词过拟合区、规则表达欠拟合区的分化），运行 python3 -B report/build_reports.py 生成全套 5 张双语矢量图（PDF/SVG）并编译中英文 5 页技术报告（report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf 与 report/Chatbot-RSI-v1.0-Report-EN.pdf）。
+读取 results/summary.json 与 report/trajectory_full.json，从机器学习误差曲线视角完成拟合状态诊断（分析零变错门禁如何消除测试误差 U 型反弹、第 22 轮 157 次请求处剪刀差从 8.3% 扩至 18.8% 的拐点机制，以及 14 类题目向拟合良好区、表面词过拟合区、规则表达欠拟合区的分化），运行 python3 -B report/build_reports.py 生成全套 7 张低线密度、展示级双语矢量图（fig1..fig7 的 PDF/SVG）并编译中英文 6 页技术报告（report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf 与 report/Chatbot-RSI-v1.0-Report-EN.pdf）。
 ```
 
 ---
@@ -127,7 +129,7 @@ Three reproduction levels, from instant CPU verification to full dataset regener
 
 | Level | What it reproduces | Command | Time | Cost |
 | :--- | :--- | :--- | :--- | :--- |
-| **`L0`** | Verify all 3 benchmark splits (`development`, `validation`, `test`), run the evolved `B0`, `B1`, and `Final` bots on CPU, verify exact match with `results/summary.json`, and regenerate all 5 bilingual report figures | `python3 -B scripts/reproduce_l0.py && python3 -B report/make_figures.py` | ~3 s on CPU | None |
+| **`L0`** | Verify all 3 benchmark splits (`development`, `validation`, `test`), run the evolved `B0`, `B1`, and `Final` bots on CPU, verify exact match with `results/summary.json`, and regenerate all 7 bilingual report figures | `python3 -B scripts/reproduce_l0.py && python3 -B report/make_figures.py` | ~3 s on CPU | None |
 | **`L1`** | Re-run the 34-round multi-agent RSI coding loop from `B0` and evaluate on Validation and Test | See [Reproduction Guide (`docs/reproduction-guide.md`)](docs/reproduction-guide.md) or paste the **One-Shot Prompt** above in PenguinHarness | ~1 hour | 260 `deepseek-flash` requests |
 | **`L2`** | Author, perturb, and blind-review the 3-split Chinese dialogue benchmark (`432` main items + `36` robustness probes + `45` 4-turn checks) | Scripts & audit logs in [`benchmark/authoring/`](benchmark/authoring/) | ~2 hours | Model API calls |
 
@@ -166,7 +168,7 @@ All raw benchmark splits, evolved chatbot code snapshots, round-by-round evaluat
 | [`results/bot-final/`](results/bot-final/) | Locked **Final** pure-Python offline Chinese chatbot (`dfa1e66d6036`, 26 files, 2,612 lines under `bot/`) |
 | [`results/milestones/`](results/milestones/) | Side-by-side source snapshots of `B0` (`76d4c2281eca`), `B1` (`607b54d45108`), and `Final` (`dfa1e66d6036`) |
 | [`results/`](results/) | Complete 34-round experiment ledger (`summary.json`, `summary.md`, `results.tsv`, `PLAN.md`, `dispatch.json`, `trajectory_full.json`), per-round JSON records (`rounds/round-01.json..round-35.json`), chronological Markdown reports (`reports/rounds/round-01.md..round-35.md`), and auto-evolved `agent-skills/` & `agent-memory/` |
-| [`report/`](report/) | 5-page bilingual technical reports ([`Chatbot-RSI-v1.0-Report-EN.pdf`](report/Chatbot-RSI-v1.0-Report-EN.pdf), [`Chatbot-RSI-v1.0-Report-ZH-CN.pdf`](report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf)), LaTeX sources (`.tex`), figure generator (`make_figures.py`), PDF builder (`build_reports.py`), and 5 bilingual vector figures (`report/figures/fig1..fig5` in `.pdf` and `.svg`) |
+| [`report/`](report/) | 6-page presentation-grade bilingual technical reports ([`Chatbot-RSI-v1.0-Report-EN.pdf`](report/Chatbot-RSI-v1.0-Report-EN.pdf), [`Chatbot-RSI-v1.0-Report-ZH-CN.pdf`](report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf)), LaTeX sources (`.tex`), figure generator (`make_figures.py`), PDF builder (`build_reports.py`), and 7 low-density bilingual vector figures (`report/figures/fig1..fig7` in `.pdf` and `.svg`) |
 | [`controller/`](controller/) | Multi-agent scheduler (`main.py`), WSL account-isolated launcher (`launch_wsl.py`), Bubblewrap sandbox worker (`worker.py`, `workflow.py`), pre-commit self-check (`self_check.py`), and zero-model fake-chain preflight (`preflight_chain.py`) |
 | [`penguin/`](penguin/) & [`prompts/`](prompts/) | PenguinHarness role registrations (`projects.json`, `configure.py`), native RSI skill (`skills/dialogue-autoresearch-rsi/SKILL.md`), and shared system prompt (`prompts/system.md`) |
 | [`scripts/reproduce_l0.py`](scripts/reproduce_l0.py) | One-command CPU verification of all benchmark splits and exact `B0 / B1 / Final` score reproduction |
