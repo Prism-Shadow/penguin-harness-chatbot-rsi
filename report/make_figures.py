@@ -127,191 +127,221 @@ def save_both(fig, stem: str, zh: bool):
 # Minimal connector lines: no orthogonal multi-segment branches or diagonal fan-lines.
 # ---------------------------------------------------------------------------
 def make_fig1_overview(zh: bool = False):
+    """Method block diagram: (a) multi-agent development loop; (b) evolved bot runtime."""
     set_font(zh)
-    fig = plt.figure(figsize=(12.8, 5.2), dpi=300)
+    fig = plt.figure(figsize=(12.8, 5.7), dpi=300)
 
-    ax_a = fig.add_axes([0.01, 0.50, 0.98, 0.48])
-    ax_a.set_xlim(0, 12.8)
-    ax_a.set_ylim(0, 3.0)
-    ax_a.axis("off")
+    # ======================= (a) Development loop =======================
+    ax = fig.add_axes([0.005, 0.53, 0.99, 0.46])
+    ax.set_xlim(0, 12.8)
+    ax.set_ylim(0, 3.3)
+    ax.axis("off")
 
-    ax_a.text(0.05, 2.88, "a", fontsize=12, fontweight="bold", color=INK_DARK, ha="left", va="top")
-    ax_a.text(0.32, 2.86,
-              "开发阶段的自动改代码闭环与封存题库隔离（左：34 轮开发迭代；右：代码锁定后盲测一次）" if zh
-              else "Development Loop & Unseen Split Isolation (Left: 34 coding rounds; Right: one-shot evaluation after lock)",
-              fontsize=9.2, fontweight="bold", color=INK_DARK, ha="left", va="top")
+    ax.text(0.05, 3.26, "a", fontsize=12, fontweight="bold", color=INK_DARK, ha="left", va="top")
+    ax.text(0.32, 3.24,
+            "多 Agent 自动改代码流程" if zh else "Multi-agent coding loop",
+            fontsize=9.4, fontweight="bold", color=INK_DARK, ha="left", va="top")
+    ax.text(12.74, 3.24,
+            "34 轮 · 260 次请求 · 32/34 轮保留" if zh else "34 rounds · 260 requests · 32/34 kept",
+            fontsize=7.6, color=INK_MUTED, ha="right", va="top")
 
-    dev_bg = mpatches.FancyBboxPatch((0.08, 0.14), 8.60, 2.42, boxstyle="round,pad=0.04,rounding_size=0.08",
-                                     facecolor=BG_PANEL, edgecolor=RULE_BORDER, lw=0.8)
-    ax_a.add_patch(dev_bg)
+    def card(x, y, w, h, title, lines, edge=SLATE_2, face=BG_PAPER, lw=0.9, tcol=SLATE_1):
+        ax.add_patch(mpatches.FancyBboxPatch((x, y), w, h,
+                     boxstyle="round,pad=0.015,rounding_size=0.05",
+                     facecolor=face, edgecolor=edge, lw=lw, zorder=2))
+        ax.text(x + 0.14, y + h - 0.13, title, fontsize=8.1, fontweight="bold",
+                color=tcol, ha="left", va="top", zorder=4)
+        for i, line in enumerate(lines):
+            ax.text(x + 0.14, y + h - 0.37 - i * 0.205, line, fontsize=6.8,
+                    color=INK_MID, ha="left", va="top", zorder=4)
 
-    def step_box(ax, x, y, w, h, step_num, title, sub, col=SLATE_1, bg=BG_PAPER, lw=0.9):
-        box = mpatches.FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.02,rounding_size=0.05",
-                                      facecolor=bg, edgecolor=col, lw=lw)
-        ax.add_patch(box)
-        circ = mpatches.Circle((x + 0.24, y + h - 0.24), 0.13, facecolor=col, edgecolor="none")
-        ax.add_patch(circ)
-        ax.text(x + 0.24, y + h - 0.24, step_num, fontsize=7.5, fontweight="bold", color="#FFFFFF", ha="center", va="center")
-        ax.text(x + 0.44, y + h - 0.24, title, fontsize=8.3, fontweight="bold", color=INK_DARK, ha="left", va="center")
-        ax.text(x + 0.16, y + 0.26, sub, fontsize=7.4, color=INK_MID, ha="left", va="center", linespacing=1.35)
+    def arrow(x1, y1, x2, y2, color=SLATE_1):
+        ax.annotate("", xy=(x2, y2), xytext=(x1, y1),
+                    arrowprops=dict(arrowstyle="-|>,head_width=0.13,head_length=0.19",
+                                    lw=1.0, color=color, shrinkA=0, shrinkB=0), zorder=1)
 
-    if zh:
-        step_box(ax_a, 0.26, 1.44, 2.38, 0.94, "1", "公开开发题查错", "运行 240 道开发题 + 45 个四轮测试\n按错题类型分派给对应模块", SLATE_1)
-        step_box(ax_a, 3.04, 1.44, 2.48, 0.94, "2", "6 个代码模块修改", "每轮并发修改各自目录代码\n34 轮累计调用大模型 260 次", SLATE_1)
-        step_box(ax_a, 5.92, 1.44, 2.52, 0.94, "3", "旧题零变错检查", "重跑全部 240 题：得分增加则保留\n哪怕 1 道旧题变错也立即撤回", SLATE_1)
-    else:
-        step_box(ax_a, 0.26, 1.44, 2.38, 0.94, "1", "Diagnose Dev Errors", "Run 240 dev items + 45 4-turn checks\nGroup failed items by module", SLATE_1)
-        step_box(ax_a, 3.04, 1.44, 2.48, 0.94, "2", "Edit 6 Code Modules", "Parallel edits in module folders\n34 rounds, 260 model requests", SLATE_1)
-        step_box(ax_a, 5.92, 1.44, 2.52, 0.94, "3", "No-Regression Check", "Re-run all 240 items: keep if gain > 0\nRevert immediately if any item breaks", SLATE_1)
+    # Step 1: public development data
+    card(0.12, 1.72, 2.10, 0.92,
+         "开发集（公开）" if zh else "Dev set (public)",
+         ["240 道对话 + 45 个四轮检查" if zh else "240 dialogues + 45 4-turn checks",
+          "从空壳 B0（0/240）开始" if zh else "Starts from stub B0 (0/240)"])
 
-    arr_style = dict(arrowstyle="-|>,head_width=0.15,head_length=0.22", lw=1.1, color=SLATE_1)
-    ax_a.annotate("", xy=(3.02, 1.91), xytext=(2.66, 1.91), arrowprops=arr_style)
-    ax_a.annotate("", xy=(5.90, 1.91), xytext=(5.54, 1.91), arrowprops=arr_style)
+    # Step 2: error dispatch
+    card(2.42, 1.72, 2.00, 0.92,
+         "错题分配" if zh else "Error routing",
+         ["按失败类型生成任务" if zh else "Group failures by type",
+          "只交给对应模块" if zh else "Only the owning module"])
 
-    # Bottom of Dev Zone: Kept progression bar vs single reverted round
-    track_bg = mpatches.FancyBboxPatch((0.26, 0.28), 5.32, 0.84, boxstyle="round,pad=0.01,rounding_size=0.04",
-                                       facecolor=BG_PAPER, edgecolor=RULE_BORDER, lw=0.75)
-    ax_a.add_patch(track_bg)
-    ax_a.text(0.40, 0.92,
-              "保留路径（32/34 轮通过，94.1%）：版本推进 B0 → R22 → R35" if zh
-              else "Kept Path (32/34 rounds, 94.1%): Advances Git HEAD (B0 → R22 → R35)",
-              fontsize=7.6, fontweight="bold", color=SLATE_1, ha="left", va="center")
+    # Step 3: six agents
+    ax.add_patch(mpatches.FancyBboxPatch((4.62, 1.52), 3.86, 1.14,
+                 boxstyle="round,pad=0.015,rounding_size=0.05",
+                 facecolor=BG_PANEL, edgecolor=RULE_BORDER, lw=0.85, zorder=1))
+    ax.text(4.76, 2.55,
+            "6 个编码 Agent（各改自己的模块目录）" if zh else "6 coding agents (each owns its module folder)",
+            fontsize=8.1, fontweight="bold", color=SLATE_1, ha="left", va="top", zorder=4)
+    ax.text(4.76, 2.39,
+            "4 个任务同时进行 · 每任务 8 次请求 · 每轮重跑全部开发题" if zh
+            else "4 tasks at once · 8 requests each · full dev rerun",
+            fontsize=6.5, color=INK_MID, ha="left", va="top", zorder=4)
 
-    milestones = [("B0", "0/240", SLATE_4, INK_MID),
-                  ("R04", "16/240", SLATE_3, INK_DARK),
-                  ("R13", "51/240", SLATE_2, "#FFFFFF"),
-                  ("R22", "80/240", SLATE_1, "#FFFFFF"),
+    lanes = (["状态提取", "默认接话", "追问承接", "常识问答", "算账推理", "格式拟稿"] if zh
+             else ["dialogue_state", "answer_routing", "followup", "knowledge", "reasoning", "formatting"])
+    for i, lane in enumerate(lanes):
+        cx = 4.76 + (i % 3) * 1.22
+        cy = 2.00 if i < 3 else 1.64
+        ax.add_patch(mpatches.FancyBboxPatch((cx, cy), 1.14, 0.28,
+                     boxstyle="round,pad=0.01,rounding_size=0.04",
+                     facecolor=BG_PAPER, edgecolor=SLATE_3, lw=0.7, zorder=3))
+        ax.text(cx + 0.57, cy + 0.14, lane, fontsize=7.4 if zh else 6.1,
+                color=INK_DARK, ha="center", va="center", zorder=4)
+
+    # Step 4: gate
+    card(8.68, 1.72, 1.50, 0.92,
+         "自检 + 防退步检查" if zh else "Checks before keeping",
+         ["重跑全部开发题" if zh else "Rerun every dev item",
+          "旧题变错即撤回" if zh else "Any old break reverts"])
+    ax.text(9.43, 1.84,
+            "保留 32 · 退回 1" if zh else "kept 32 · reverted 1",
+            fontsize=6.5, color=INK_MUTED, ha="center", va="center", zorder=4)
+
+    arrow(2.24, 2.18, 2.40, 2.18)
+    arrow(4.44, 2.18, 4.60, 2.18)
+    arrow(8.50, 2.18, 8.66, 2.18)
+
+    # Kept path with milestone scores
+    ax.add_patch(mpatches.FancyBboxPatch((0.12, 0.32), 10.06, 0.82,
+                 boxstyle="round,pad=0.015,rounding_size=0.05",
+                 facecolor=BG_PAPER, edgecolor=RULE_BORDER, lw=0.8, zorder=1))
+    ax.text(0.26, 1.04,
+            "版本推进：B0 → R35（开发集整题通过数）" if zh
+            else "Kept path B0 → R35 (dev dialogues passed)",
+            fontsize=7.3, fontweight="bold", color=SLATE_1, ha="left", va="top", zorder=4)
+    milestones = [("B0", "0/240", SLATE_4, INK_MID), ("R04", "16/240", SLATE_3, INK_DARK),
+                  ("R13", "51/240", SLATE_2, "#FFFFFF"), ("R22", "80/240", SLATE_1, "#FFFFFF"),
                   ("R35", "130/240", ACCENT_TEAL, "#FFFFFF")]
-    for idx, (m_lbl, m_sc, m_bg, m_fg) in enumerate(milestones):
-        mx = 0.40 + idx * 1.02
-        mr = mpatches.FancyBboxPatch((mx, 0.38), 0.88, 0.34, boxstyle="round,pad=0.01,rounding_size=0.03",
-                                     facecolor=m_bg, edgecolor="none")
-        ax_a.add_patch(mr)
-        ax_a.text(mx + 0.44, 0.55, f"{m_lbl} ({m_sc})", fontsize=6.8, fontweight="bold", color=m_fg, ha="center", va="center")
+    for i, (lbl, score, bg, fg) in enumerate(milestones):
+        mx = 0.30 + i * 1.96
+        ax.add_patch(mpatches.FancyBboxPatch((mx, 0.46), 1.80, 0.32,
+                     boxstyle="round,pad=0.01,rounding_size=0.04",
+                     facecolor=bg, edgecolor="none", zorder=3))
+        ax.text(mx + 0.90, 0.62, f"{lbl} ({score})", fontsize=6.9, fontweight="bold",
+                color=fg, ha="center", va="center", zorder=4)
 
-    rev_box = mpatches.FancyBboxPatch((5.92, 0.28), 2.52, 0.84, boxstyle="round,pad=0.01,rounding_size=0.04",
-                                      facecolor=BG_PAPER, edgecolor=SIGNAL_RED, lw=0.85)
-    ax_a.add_patch(rev_box)
-    ax_a.text(6.06, 0.92,
-              "退回记录（仅第 6 轮误伤 6 题）" if zh else "Reverted (Round 6 broke 6 items)",
-              fontsize=7.5, fontweight="bold", color=SIGNAL_RED, ha="left", va="center")
-    ax_a.text(6.06, 0.54,
-              "自动撤回并记录于 SKILL.md\n→ 第 9 轮修复（+5 题，0 变错）" if zh
-              else "Auto-reverted & logged in SKILL.md\n→ Fixed in Round 9 (+5 items, 0 broken)",
-              fontsize=7.0, color=INK_MID, ha="left", va="center", linespacing=1.3)
+    # Loop-back arrow: kept version starts next round
+    ax.plot([9.43, 9.43, 3.42, 3.42], [1.72, 1.42, 1.42, 1.70], color=SLATE_2, lw=0.9, zorder=1)
+    ax.annotate("", xy=(3.42, 1.71), xytext=(3.42, 1.48),
+                arrowprops=dict(arrowstyle="-|>,head_width=0.13,head_length=0.19",
+                                lw=0.9, color=SLATE_2, shrinkA=0, shrinkB=0), zorder=1)
+    ax.text(6.30, 1.45,
+            "通过的版本进入下一轮" if zh else "Kept version starts the next round",
+            fontsize=6.6, color=INK_MID, ha="center", va="center", zorder=5,
+            bbox=dict(boxstyle="round,pad=1.6", facecolor=BG_PAPER, edgecolor="none"))
 
-    # Right side of Panel a: Validation & Held-Out Test
-    if zh:
-        step_box(ax_a, 9.10, 1.44, 3.55, 0.94, "4", "验证集（96 题，开发后选版本）",
-                 "开发结束后解封运行一次，选出 R35 版本\n整题通过 31/96 (32.3%)｜要点 65/149 (43.6%)", SLATE_2)
-        step_box(ax_a, 9.10, 0.24, 3.55, 0.94, "5", "独立测试集（96 题，最终盲测）",
-                 "锁定 dfa1e66d6036 后在全新题目上盲测：\n整题通过 34/96 (35.4%)｜要点 70/146 (47.9%)", ACCENT_TEAL, bg=TEAL_PALE, lw=1.2)
-    else:
-        step_box(ax_a, 9.10, 1.44, 3.55, 0.94, "4", "Validation Set (96 Items, Pick Version)",
-                 "Run once after coding ends; selects R35\nPassed 31/96 (32.3%) | Keypoints 65/149 (43.6%)", SLATE_2)
-        step_box(ax_a, 9.10, 0.24, 3.55, 0.94, "5", "Test Set (96 Items, Final Blind Eval)",
-                 "Tested once after locking commit dfa1e66d6036:\nPassed 34/96 (35.4%) | Keypoints 70/146 (47.9%)", ACCENT_TEAL, bg=TEAL_PALE, lw=1.2)
+    # Sealed splits column
+    ax.add_patch(mpatches.Rectangle((10.40, 0.30), 2.33, 2.38, facecolor="none",
+                 edgecolor=RULE_BORDER, lw=0.8, ls=(0, (3, 3)), zorder=1))
+    ax.text(10.54, 2.56,
+            "开发期间封存" if zh else "Sealed while coding",
+            fontsize=8.1, fontweight="bold", color=SLATE_1, ha="left", va="top", zorder=4)
+    ax.text(10.54, 2.41,
+            "锁定后各运行一次" if zh else "Each runs once after lock",
+            fontsize=6.5, color=INK_MID, ha="left", va="top", zorder=4)
 
-    ax_a.annotate("", xy=(9.08, 1.91), xytext=(8.46, 1.91),
-                  arrowprops=dict(arrowstyle="-|>,head_width=0.15,head_length=0.22", lw=1.1, color=INK_DARK))
-    ax_a.annotate("", xy=(10.88, 1.20), xytext=(10.88, 1.42),
-                  arrowprops=dict(arrowstyle="-|>,head_width=0.15,head_length=0.22", lw=1.1, color=ACCENT_TEAL))
+    card(10.54, 1.54, 2.04, 0.72,
+         "验证集 96 题" if zh else "Validation 96",
+         ["开发后运行一次" if zh else "Run once after coding",
+          "用于选最终版本" if zh else "Selects final version"])
+    card(10.54, 0.56, 2.04, 0.72,
+         "测试集 96 题" if zh else "Test 96",
+         ["锁定后盲测一次" if zh else "One blind run after lock",
+          "整题 34/96 通过" if zh else "Passed 34/96"],
+         edge=ACCENT_TEAL, face=TEAL_PALE, lw=1.1, tcol=ACCENT_TEAL)
+    ax.annotate("", xy=(11.56, 1.30), xytext=(11.56, 1.52),
+                arrowprops=dict(arrowstyle="-|>,head_width=0.13,head_length=0.19",
+                                lw=1.0, color=ACCENT_TEAL, shrinkA=0, shrinkB=0), zorder=2)
+    ax.text(10.54, 0.43,
+            "Agent 无法读取" if zh else "Agents cannot read these",
+            fontsize=6.3, color=INK_MUTED, ha="left", va="top", zorder=4)
 
-    # ================= BOTTOM HALF: Panel b (Left) & Panel c (Right) =================
-    ax_b = fig.add_axes([0.01, 0.02, 0.42, 0.44])
-    ax_b.set_xlim(0, 5.4)
-    ax_b.set_ylim(0, 2.5)
-    ax_b.axis("off")
+    # ======================= (b) Evolved bot =======================
+    axb = fig.add_axes([0.005, 0.02, 0.99, 0.47])
+    axb.set_xlim(0, 12.8)
+    axb.set_ylim(0, 2.4)
+    axb.axis("off")
 
-    ax_b.text(0.05, 2.38, "b", fontsize=12, fontweight="bold", color=INK_DARK, ha="left", va="top")
-    ax_b.text(0.32, 2.36,
-              "运行第一步：只读用户发言（跳过模型自己的旧回复）" if zh
-              else "Runtime Step 1: Slice User Turns Only (history[0::2])",
-              fontsize=9.0, fontweight="bold", color=INK_DARK, ha="left", va="top")
+    axb.text(0.05, 2.34, "b", fontsize=12, fontweight="bold", color=INK_DARK, ha="left", va="top")
+    axb.text(0.32, 2.32,
+             "改进后的对话程序（纯标准库、离线运行）" if zh
+             else "Improved chatbot (standard library only, offline)",
+             fontsize=9.4, fontweight="bold", color=INK_DARK, ha="left", va="top")
+    axb.text(12.74, 2.32,
+             "26 个文件 · 2,612 行 · 无模型、无网络" if zh
+             else "26 files · 2,612 lines · no model, no network",
+             fontsize=7.6, color=INK_MUTED, ha="right", va="top")
 
-    turns = [("用户 1", True), ("程序 1", False), ("用户 2", True), ("程序 2", False), ("用户 3", True)] if zh else \
-            [("User 1", True), ("Bot 1", False), ("User 2", True), ("Bot 2", False), ("User 3", True)]
-    for i, (t_lbl, keep) in enumerate(turns):
-        tx = 0.15 + i * 1.02
-        ty = 1.66
-        rect = mpatches.FancyBboxPatch((tx, ty), 0.88, 0.34, boxstyle="round,pad=0.01,rounding_size=0.04",
-                                       facecolor=SLATE_1 if keep else BG_PANEL,
-                                       edgecolor=SLATE_1 if keep else RULE_BORDER, lw=0.85)
-        ax_b.add_patch(rect)
-        ax_b.text(tx + 0.44, ty + 0.17, t_lbl, fontsize=7.6, fontweight="bold" if keep else "normal",
-                  color="#FFFFFF" if keep else INK_MUTED, ha="center", va="center")
+    def bcard(x, y, w, h, title, lines, edge=SLATE_2, face=BG_PAPER, lw=0.9, tcol=SLATE_1):
+        axb.add_patch(mpatches.FancyBboxPatch((x, y), w, h,
+                      boxstyle="round,pad=0.015,rounding_size=0.05",
+                      facecolor=face, edgecolor=edge, lw=lw, zorder=2))
+        axb.text(x + 0.14, y + h - 0.13, title, fontsize=8.0, fontweight="bold",
+                 color=tcol, ha="left", va="top", zorder=4)
+        for i, line in enumerate(lines):
+            axb.text(x + 0.14, y + h - 0.39 - i * 0.21, line, fontsize=6.7,
+                     color=INK_MID, ha="left", va="top", zorder=4)
 
-    # Single clean vertical arrow from turn sequence to state dict card
-    ax_b.annotate("", xy=(2.60, 1.24), xytext=(2.60, 1.62),
-                  arrowprops=dict(arrowstyle="-|>,head_width=0.14,head_length=0.20", lw=1.0, color=SLATE_1))
+    bcard(0.12, 0.78, 1.72, 0.86,
+          "对话历史" if zh else "Dialogue history",
+          ["用户与程序交替发言" if zh else "Alternating user/bot turns",
+           "每轮追加一句" if zh else "Appended each round"])
 
-    state_card = mpatches.FancyBboxPatch((0.15, 0.14), 5.00, 1.06, boxstyle="round,pad=0.02,rounding_size=0.05",
-                                         facecolor=BG_PANEL, edgecolor=SLATE_2, lw=0.85)
-    ax_b.add_patch(state_card)
-    if zh:
-        ax_b.text(0.30, 1.00, "bot/memory.py 提取共享字典（避免程序自己的旧回复污染状态）：", fontsize=7.6, fontweight="bold", color=SLATE_1, ha="left", va="center")
-        ax_b.text(0.30, 0.72, "• 数字与规则：金额 [128元, 32元]、满减门槛 (满150减30)、时间段、人数", fontsize=7.3, color=INK_DARK, ha="left", va="center")
-        ax_b.text(0.30, 0.48, "• 限制条件：否定要求（如「不能打孔」「不吃香菜」）、字数上限（如 30 字内）", fontsize=7.3, color=INK_DARK, ha="left", va="center")
-        ax_b.text(0.30, 0.26, "• 最新改动：若用户最后一句改了预算或人数，自动覆盖前面的旧数值", fontsize=7.3, color=INK_MID, ha="left", va="center")
-    else:
-        ax_b.text(0.30, 1.00, "bot/memory.py builds shared state dict (prevents self-pollution):", fontsize=7.6, fontweight="bold", color=SLATE_1, ha="left", va="center")
-        ax_b.text(0.30, 0.72, "• Numbers & rules: amounts [128, 32], thresholds (spend 150 save 30), time, headcount", fontsize=7.3, color=INK_DARK, ha="left", va="center")
-        ax_b.text(0.30, 0.48, "• Constraints: negative rules ('no wall drilling', 'no cilantro'), word limits", fontsize=7.3, color=INK_DARK, ha="left", va="center")
-        ax_b.text(0.30, 0.26, "• Latest revision: new numbers in the final user turn override earlier turns", fontsize=7.3, color=INK_MID, ha="left", va="center")
+    bcard(2.06, 0.78, 2.56, 0.86,
+          "1 状态提取 bot/memory.py" if zh else "1 State extraction (memory.py)",
+          ["只读用户发言，跳过旧回复" if zh else "User turns only, skip old replies",
+           "金额、门槛、限制、最新改动" if zh else "Amounts, limits, latest revisions"])
 
-    # Panel c (Bottom-Right): 5-Tier Priority Score Bar Chart
-    ax_c = fig.add_axes([0.56, 0.08, 0.42, 0.34])
-    ax_c.text(-0.28, 1.14, "c", transform=ax_c.transAxes, fontsize=12, fontweight="bold", color=INK_DARK, ha="left", va="top")
-    ax_c.text(-0.22, 1.13,
-              "运行第二步：各模块并行打分，按 5 档优先级选最高分输出" if zh
-              else "Runtime Step 2: Parallel Module Scoring Across 5 Priority Tiers",
-              transform=ax_c.transAxes, fontsize=9.0, fontweight="bold", color=INK_DARK, ha="left", va="top")
+    axb.add_patch(mpatches.FancyBboxPatch((4.90, 0.62), 5.20, 1.16,
+                  boxstyle="round,pad=0.015,rounding_size=0.05",
+                  facecolor=BG_PANEL, edgecolor=RULE_BORDER, lw=0.85, zorder=1))
+    axb.text(5.04, 1.68,
+             "2 五个回答模块并行打分" if zh else "2 Five answer modules score in parallel",
+             fontsize=8.0, fontweight="bold", color=SLATE_1, ha="left", va="top", zorder=4)
+    axb.text(5.04, 1.51,
+             "各返回（分数, 回复）或空；最高分胜出" if zh
+             else "Each returns (score, reply) or None; highest score wins",
+             fontsize=6.5, color=INK_MID, ha="left", va="top", zorder=4)
 
-    tiers_y = np.arange(5)
-    scores = [1.00, 0.85, 0.65, 0.53, 0.15]
-    bar_cols = [ACCENT_TEAL, SLATE_1, SLATE_2, SLATE_3, SLATE_4]
-    if zh:
-        tier_names = ["第 1 档：精确规则匹配", "第 2 档：承接上文追问", "第 3 档：写通知 / 说明限制", "第 4 档：收纳建议 / 日程", "第 5 档：保底自然接话"]
-        tier_descs = [
-            "1.00 分｜算账、追问缺失条件、格式转换、常识直接命中",
-            "0.85 分｜接上前面问过的预算、人数或刚修改的要求",
-            "0.65 分｜写请假条/通知，或礼貌说明无法替人做体力活",
-            "0.53 分｜给居家整理建议、检查日程表时间冲突",
-            "0.15 分｜未命中特定规则时顺着话题接一句（0% 拒答率）",
-        ]
-    else:
-        tier_names = ["Tier 1: Exact Rule Match", "Tier 2: Multi-Turn Follow-Up", "Tier 3: Notice / Limit Reply", "Tier 4: Tidying / Schedule", "Tier 5: Gentle Fallback"]
-        tier_descs = [
-            "1.00 | Math, missing-info question, format, or factual QA",
-            "0.85 | Follows up on prior budget, headcount, or revision",
-            "0.65 | Drafts a notice/leave note or states physical limits",
-            "0.53 | Home organization tips & schedule conflict checks",
-            "0.15 | Natural fallback when no specific rule matches",
-        ]
+    mods = (["格式拟稿", "算账推理", "追问承接", "常识问答", "默认接话"] if zh
+            else ["formatting", "reasoning", "followup", "knowledge", "answer_routing"])
+    for i, mod in enumerate(mods):
+        mx = 5.04 + i * 1.00
+        axb.add_patch(mpatches.FancyBboxPatch((mx, 1.02), 0.92, 0.30,
+                      boxstyle="round,pad=0.01,rounding_size=0.04",
+                      facecolor=BG_PAPER, edgecolor=SLATE_3, lw=0.7, zorder=3))
+        axb.text(mx + 0.46, 1.17, mod, fontsize=7.1 if zh else 5.9,
+                 color=INK_DARK, ha="center", va="center", zorder=4)
 
-    ax_c.barh(tiers_y, [1.0]*5, height=0.54, color=BG_PANEL, edgecolor="none", zorder=1)
-    ax_c.barh(tiers_y, scores, height=0.54, color=bar_cols, edgecolor="none", zorder=2)
+    bcard(10.38, 0.78, 2.34, 0.86,
+          "3 主入口 bot/bot.py" if zh else "3 Entry bot/bot.py",
+          ["取最高分作为回复" if zh else "Highest score becomes the reply",
+           "无命中则 0.15 分保底" if zh else "0.15 fallback if none"])
 
-    for yi, (sc, desc) in enumerate(zip(scores, tier_descs)):
-        ax_c.text(0.02, yi, desc, fontsize=7.1, fontweight="bold" if yi == 0 else "normal",
-                  color="#FFFFFF" if yi in (0, 1) else INK_DARK, ha="left", va="center", zorder=4)
+    def barrow(x1, y1, x2, y2):
+        axb.annotate("", xy=(x2, y2), xytext=(x1, y1),
+                     arrowprops=dict(arrowstyle="-|>,head_width=0.13,head_length=0.19",
+                                     lw=1.0, color=SLATE_1, shrinkA=0, shrinkB=0), zorder=1)
 
-    ax_c.set_yticks(tiers_y)
-    ax_c.set_yticklabels(tier_names, fontsize=7.8, fontweight="bold", color=INK_DARK)
-    ax_c.invert_yaxis()
-    ax_c.set_xlim(0, 1.05)
-    ax_c.set_xticks([0.0, 0.15, 0.50, 0.65, 0.85, 1.00])
-    ax_c.set_xlabel("模块输出优先级分数（主程序选择最高分返回）" if zh else "Priority Score (bot/bot.py returns highest-scoring candidate)",
-                    fontsize=7.8, color=INK_MID)
-    clean_axes(ax_c, grid_axis="none")
+    barrow(1.86, 1.21, 2.04, 1.21)
+    barrow(4.64, 1.21, 4.88, 1.21)
+    barrow(10.12, 1.21, 10.36, 1.21)
+
+    axb.text(0.12, 0.36,
+             "运行时只执行导出的 Python 代码：不调用模型、不联网、不加载权重。" if zh
+             else "Runtime executes exported Python only: no model call, no network, no weights.",
+             fontsize=7.1, color=INK_MID, ha="left", va="center", zorder=4)
 
     save_both(fig, "fig1_overview", zh)
 
 
-# ---------------------------------------------------------------------------
-# Figure 2: True-Scale Split Proportions & 14-Skill Breakdown (a)
-#           + Paired A/B Decision Tree & Anti-Guessing Payoff Matrix (b)
-# ---------------------------------------------------------------------------
 def make_fig2_dataset(zh: bool = False):
     set_font(zh)
     fig = plt.figure(figsize=(12.8, 4.7), dpi=300)
@@ -342,7 +372,7 @@ def make_fig2_dataset(zh: bool = False):
         ax_a.text(mc / 2, i, f"{mc}", fontsize=7.5, fontweight="bold", color="#FFFFFF", ha="center", va="center")
         ax_a.text(mc + oc / 2, i, f"{oc}", fontsize=7.5, fontweight="bold", color="#FFFFFF", ha="center", va="center")
         ax_a.text(mc + oc + ec / 2, i, f"{ec}", fontsize=7.3, fontweight="bold", color=INK_DARK, ha="center", va="center")
-        lbl_end = f"共 {tot} 题 ({kps} 要点)" if zh else f"{tot} items ({kps} KPs)"
+        lbl_end = f"共 {tot} 题（{kps} 个得分点）" if zh else f"{tot} items ({kps} scoring points)"
         ax_a.text(tot + 5, i, lbl_end, fontsize=7.5, fontweight="bold", color=INK_DARK, ha="left", va="center")
 
     ax_a.set_yticks(splits_y)
@@ -397,8 +427,8 @@ def make_fig2_dataset(zh: bool = False):
 
     ax_b.text(0.02, 4.28, "b", fontsize=12, fontweight="bold", color=INK_DARK, ha="left", va="top")
     ax_b.text(0.28, 4.26,
-              "同题正反两问与防蒙混判分矩阵" if zh
-              else "Paired Opposite Questions (A / B) & Anti-Guessing Payoff Matrix",
+              "同一场景的正反两问与判分方式" if zh
+              else "Paired Opposite Questions and How They Are Scored",
               fontsize=9.0, fontweight="bold", color=INK_DARK, ha="left", va="top")
 
     stem_box = mpatches.FancyBboxPatch((0.05, 2.55), 2.15, 1.25, boxstyle="round,pad=0.02,rounding_size=0.05",
@@ -426,9 +456,9 @@ def make_fig2_dataset(zh: bool = False):
 
     if zh:
         ax_b.text(2.78, 3.77, "正问（凑够满减）：「再加 32 元猫砂，实付？」", fontsize=7.5, fontweight="bold", color=SLATE_1, ha="left", va="center")
-        ax_b.text(2.78, 3.45, "[必含要点] 130元   ｜   [禁用冲突词] 160元、未达", fontsize=7.1, color=INK_MID, ha="left", va="center")
+        ax_b.text(2.78, 3.45, "必须答出 130 元   ｜   不能出现 160 元、未达", fontsize=7.1, color=INK_MID, ha="left", va="center")
         ax_b.text(2.78, 2.87, "反问（未达满减）：「再加 18 元逗猫棒，实付？」", fontsize=7.5, fontweight="bold", color=ACCENT_TEAL, ha="left", va="center")
-        ax_b.text(2.78, 2.55, "[必含要点] 146元   ｜   [禁用冲突词] 116元、满减后", fontsize=7.1, color=INK_MID, ha="left", va="center")
+        ax_b.text(2.78, 2.55, "必须答出 146 元   ｜   不能出现 116 元、满减后", fontsize=7.1, color=INK_MID, ha="left", va="center")
     else:
         ax_b.text(2.78, 3.77, "Question A (Meets 150): 'Add 32 RMB litter; net pay?'", fontsize=7.5, fontweight="bold", color=SLATE_1, ha="left", va="center")
         ax_b.text(2.78, 3.45, "[Must hit] 130 RMB   |   [Forbidden] 160 RMB, short", fontsize=7.1, color=INK_MID, ha="left", va="center")
@@ -436,7 +466,7 @@ def make_fig2_dataset(zh: bool = False):
         ax_b.text(2.78, 2.55, "[Must hit] 146 RMB   |   [Forbidden] 116 RMB, after discount", fontsize=7.1, color=INK_MID, ha="left", va="center")
 
     ax_b.text(0.05, 2.04,
-              "三种作答方式在同题两问下的判分结果对比：" if zh else "How Three Answering Strategies Score Under Paired A/B Grading:",
+              "三种答法在同一组正反两问上的得分：" if zh else "How Three Answering Strategies Score on One Question Pair:",
               fontsize=7.8, fontweight="bold", color=INK_DARK, ha="left", va="center")
 
     mx_cols = [0.05, 2.35, 3.55, 4.75, 6.10]
@@ -492,14 +522,14 @@ def make_fig3_trajectory(zh: bool = False):
 
     ax1.text(-0.12, 1.12, "a", transform=ax1.transAxes, fontsize=12, fontweight="bold", color=INK_DARK, ha="left", va="top")
     ax1.text(-0.06, 1.11,
-             "整题通过率演进曲线（开发集 / 验证集 / 独立测试集）" if zh
-             else "Dialogue Pass-Rate Trajectory (Development / Validation / Test)",
+             "整题通过率曲线（开发集 / 验证集 / 测试集）" if zh
+             else "Dialogue Pass Rate (Development / Validation / Test)",
              transform=ax1.transAxes, fontsize=9.2, fontweight="bold", color=INK_DARK, ha="left", va="top")
 
     ax2.text(-0.12, 1.12, "b", transform=ax2.transAxes, fontsize=12, fontweight="bold", color=INK_DARK, ha="left", va="top")
     ax2.text(-0.06, 1.11,
-             "得分要点命中率演进曲线（开发集 / 验证集 / 独立测试集）" if zh
-             else "Keypoint Hit-Rate Trajectory (Development / Validation / Test)",
+             "得分点命中率曲线（开发集 / 验证集 / 测试集）" if zh
+             else "Scoring-Point Hit Rate (Development / Validation / Test)",
              transform=ax2.transAxes, fontsize=9.2, fontweight="bold", color=INK_DARK, ha="left", va="top")
 
     reqs     = np.array([r["cum_requests"] for r in TRAJ])
@@ -514,7 +544,7 @@ def make_fig3_trajectory(zh: bool = False):
     # ---- Panel a: ONLY 3 solid lines (Dev Pass, Test Pass, Val Pass) ----
     ax1.axvspan(157, 260, color=RED_PALE, alpha=0.35, zorder=0)
     ax1.axvline(157, color=RULE_BORDER, lw=0.9, ls="--", zorder=1)
-    ax1.text(155, 58.5, "R22 (157次请求)\n同步期 → 剪刀差期" if zh else "R22 (157 reqs)\nCo-fit → Scissor gap",
+    ax1.text(155, 58.5, "R22（157 次请求）\n之后差距扩大" if zh else "R22 (157 reqs)\ngap widens after",
              fontsize=6.8, fontweight="bold", color=INK_MID, ha="right", va="top")
 
     ax1.plot(reqs, dev_pass, color=SLATE_1,     lw=2.2, marker="o", markersize=3.0, markevery=4, zorder=4)
@@ -531,7 +561,7 @@ def make_fig3_trajectory(zh: bool = False):
 
     r06_req, r06_y = TRAJ[5]["cum_requests"], dev_pass[5]
     ax1.scatter([r06_req], [r06_y], color=SIGNAL_RED, s=46, marker="x", lw=1.8, zorder=7)
-    ax1.annotate("R06*：误伤旧题被撤回" if zh else "R06*: Reverted (0 drop)",
+    ax1.annotate("R06*：改错 1 道旧题被撤回" if zh else "R06*: Reverted (1 broken)",
                  xy=(r06_req, r06_y), xytext=(r06_req + 18, 2.5),
                  fontsize=7.0, color=SIGNAL_RED, fontweight="bold",
                  arrowprops=dict(arrowstyle="->", color=SIGNAL_RED, lw=0.85))
@@ -559,7 +589,7 @@ def make_fig3_trajectory(zh: bool = False):
     # ---- Panel b: ONLY 3 solid lines (Dev Keypoints, Test Keypoints, Val Keypoints) ----
     ax2.axvspan(157, 260, color=RED_PALE, alpha=0.35, zorder=0)
     ax2.axvline(157, color=RULE_BORDER, lw=0.9, ls="--", zorder=1)
-    ax2.text(155, 64.5, "R22 (157次请求)\n要点差距 0.8% → 12.2%" if zh else "R22 (157 reqs)\nKP gap 0.8% → 12.2%",
+    ax2.text(155, 64.5, "R22（157 次请求）\n得分点差距 0.8% → 12.2%" if zh else "R22 (157 reqs)\nscore-point gap 0.8% → 12.2%",
              fontsize=6.8, fontweight="bold", color=INK_MID, ha="right", va="top")
 
     ax2.plot(reqs, dev_kp, color=SLATE_1,     lw=2.2, marker="o", markersize=3.0, markevery=4, zorder=4)
@@ -567,11 +597,11 @@ def make_fig3_trajectory(zh: bool = False):
     ax2.plot(reqs, val_kp, color=SLATE_3,     lw=1.7, marker="s", markersize=2.6, markevery=4, zorder=3)
 
     if zh:
-        ax2.text(end_x, dev_kp[-1], "开发要点 60.1%\n(233/388)", fontsize=7.3, fontweight="bold", color=SLATE_1, va="center")
-        ax2.text(end_x, tst_kp[-1] + 2.2, "测试要点 47.9%\n(70/146)", fontsize=7.3, fontweight="bold", color=ACCENT_TEAL, va="center")
-        ax2.text(end_x, val_kp[-1] - 2.6, "验证要点 43.6%\n(65/149)", fontsize=7.1, color=INK_MID, va="center")
+        ax2.text(end_x, dev_kp[-1], "开发得分点 60.1%\n(233/388)", fontsize=7.3, fontweight="bold", color=SLATE_1, va="center")
+        ax2.text(end_x, tst_kp[-1] + 2.2, "测试得分点 47.9%\n(70/146)", fontsize=7.3, fontweight="bold", color=ACCENT_TEAL, va="center")
+        ax2.text(end_x, val_kp[-1] - 2.6, "验证得分点 43.6%\n(65/149)", fontsize=7.1, color=INK_MID, va="center")
     else:
-        ax2.text(end_x, dev_kp[-1], "Dev KPs 60.1%\n(233/388)", fontsize=7.3, fontweight="bold", color=SLATE_1, va="center")
+        ax2.text(end_x, dev_kp[-1], "Dev points 60.1%\n(233/388)", fontsize=7.3, fontweight="bold", color=SLATE_1, va="center")
         ax2.text(end_x, tst_kp[-1] + 2.2, "Test KPs 47.9%\n(70/146)", fontsize=7.3, fontweight="bold", color=ACCENT_TEAL, va="center")
         ax2.text(end_x, val_kp[-1] - 2.6, "Val KPs 43.6%\n(65/149)", fontsize=7.1, color=INK_MID, va="center")
 
@@ -580,7 +610,7 @@ def make_fig3_trajectory(zh: bool = False):
     ax2.set_xticks([0, 50, 100, 157, 200, 260])
     ax2.set_xticklabels(["0\n(B0)", "50\n(R08)", "100\n(R14)", "157\n(R22)", "200\n(R28)", "260\n(R35)"], fontsize=7.5)
     ax2.set_xlabel("累计调用大模型请求次数（对应轮次）" if zh else "Cumulative Model Requests (with round)", fontsize=8.0, color=INK_DARK)
-    ax2.set_ylabel("得分要点命中率 (%)" if zh else "Keypoint Hit Rate (%)", fontsize=8.2, color=INK_DARK)
+    ax2.set_ylabel("得分点命中率 (%)" if zh else "Keypoint Hit Rate (%)", fontsize=8.2, color=INK_DARK)
     clean_axes(ax2, grid_axis="y")
     ax2.spines["bottom"].set_bounds(0, 260)
     ax2.spines["left"].set_bounds(0, 65)
@@ -604,20 +634,20 @@ def make_fig4_fitting_regime(zh: bool = False):
 
     ax1.text(-0.18, 1.12, "a", transform=ax1.transAxes, fontsize=12, fontweight="bold", color=INK_DARK, ha="left", va="top")
     ax1.text(-0.10, 1.11,
-             "经典误差曲线（训练误差 vs 测试误差）" if zh
-             else "Classic ML Error Curve (Dev vs. Test Error)",
+             "误差曲线：开发集与测试集" if zh
+             else "Error: Development vs. Test",
              transform=ax1.transAxes, fontsize=8.8, fontweight="bold", color=INK_DARK, ha="left", va="top")
 
     ax2.text(-0.18, 1.12, "b", transform=ax2.transAxes, fontsize=12, fontweight="bold", color=INK_DARK, ha="left", va="top")
     ax2.text(-0.10, 1.11,
-             "泛化剪刀差曲线（Δ = 开发集 − 测试集）" if zh
-             else "Generalization Scissor Gap (Δ = Dev − Test)",
+             "开发集与测试集的通过率差距（Δ）" if zh
+             else "Development − Test Pass-Rate Gap (Δ)",
              transform=ax2.transAxes, fontsize=8.8, fontweight="bold", color=INK_DARK, ha="left", va="top")
 
     ax3.text(-0.34, 1.12, "c", transform=ax3.transAxes, fontsize=12, fontweight="bold", color=INK_DARK, ha="left", va="top")
     ax3.text(-0.25, 1.11,
-             "同步泛化轮次 vs 后期仅开发集上涨轮次" if zh
-             else "Co-Generalizing vs. Late Dev-Only Rounds",
+             "两边同时提高 vs 只有开发集提高" if zh
+             else "Both Improve vs. Dev-Only",
              transform=ax3.transAxes, fontsize=8.8, fontweight="bold", color=INK_DARK, ha="left", va="top")
 
     reqs     = np.array([r["cum_requests"] for r in TRAJ])
@@ -633,11 +663,11 @@ def make_fig4_fitting_regime(zh: bool = False):
     ax1.plot(reqs, dev_err, color=SLATE_1,     lw=2.1, label="开发集错误率 (45.8%)" if zh else "Dev Error (45.8%)", zorder=3)
 
     if zh:
-        ax1.text(130, 88, "零变错门禁消除\n测试误差 U 型反弹", fontsize=7.0, fontweight="bold", color=ACCENT_TEAL, ha="center", va="center")
-        ax1.text(130, 26, "整体仍处欠拟合区：\n开发集余 45.8% 错题", fontsize=7.0, fontweight="bold", color=SLATE_1, ha="center", va="center")
+        ax1.text(130, 88, "旧题不变错检查\n阻止误差反弹", fontsize=7.0, fontweight="bold", color=ACCENT_TEAL, ha="center", va="center")
+        ax1.text(130, 26, "整体仍是欠拟合：\n开发集还有 45.8% 错题", fontsize=7.0, fontweight="bold", color=SLATE_1, ha="center", va="center")
     else:
-        ax1.text(130, 88, "Zero-regression gate\nblocks U-turn rebound", fontsize=7.0, fontweight="bold", color=ACCENT_TEAL, ha="center", va="center")
-        ax1.text(130, 26, "Overall underfitting:\n45.8% Dev error left", fontsize=7.0, fontweight="bold", color=SLATE_1, ha="center", va="center")
+        ax1.text(130, 88, "No-regression check\nblocks any rebound", fontsize=7.0, fontweight="bold", color=ACCENT_TEAL, ha="center", va="center")
+        ax1.text(130, 26, "Still underfit overall:\n45.8% dev error left", fontsize=7.0, fontweight="bold", color=SLATE_1, ha="center", va="center")
 
     ax1.set_xlim(0, 268)
     ax1.set_ylim(0, 105)
@@ -656,13 +686,13 @@ def make_fig4_fitting_regime(zh: bool = False):
 
     ax2.scatter([157, 260], [gap_arr[21], gap_arr[-1]], color=SIGNAL_RED, s=40, zorder=5)
     if zh:
-        ax2.text(78, 13.5, "前两阶段（第 1–22 轮）\n同步泛化期\n差距稳定 ≤ 8.3%", fontsize=7.0, fontweight="bold", color=SLATE_1, ha="center", va="center")
-        ax2.text(202, 22.4, "第三阶段（第 22–35 轮）\n窄正则局部过拟合\n剪刀差扩至 18.8%", fontsize=7.0, fontweight="bold", color=SIGNAL_RED, ha="center", va="center")
+        ax2.text(78, 13.5, "前 22 轮\n两边一起提高\n差距 ≤ 8.3%", fontsize=7.0, fontweight="bold", color=SLATE_1, ha="center", va="center")
+        ax2.text(202, 22.4, "第 22–35 轮\n只认练习题说法\n差距扩大到 18.8%", fontsize=7.0, fontweight="bold", color=SIGNAL_RED, ha="center", va="center")
         ax2.text(157, gap_arr[21] - 1.5, "8.3%", fontsize=7.3, fontweight="bold", color=SLATE_1, ha="center", va="top")
         ax2.text(260, gap_arr[-1] - 1.5, "18.8%", fontsize=7.5, fontweight="bold", color=SIGNAL_RED, ha="center", va="top")
     else:
-        ax2.text(78, 13.5, "Phases I–II (B0–R22)\nCo-Fitting Regime\nGap stays <= 8.3%", fontsize=7.0, fontweight="bold", color=SLATE_1, ha="center", va="center")
-        ax2.text(202, 22.4, "Phase III (R22–R35)\nPhrasing Overfitting\nGap widens to 18.8%", fontsize=7.0, fontweight="bold", color=SIGNAL_RED, ha="center", va="center")
+        ax2.text(78, 13.5, "Rounds 1–22\nboth improve\ngap <= 8.3%", fontsize=7.0, fontweight="bold", color=SLATE_1, ha="center", va="center")
+        ax2.text(202, 22.4, "Rounds 22–35\npractice-only wording\ngap widens to 18.8%", fontsize=7.0, fontweight="bold", color=SIGNAL_RED, ha="center", va="center")
         ax2.text(157, gap_arr[21] - 1.5, "8.3%", fontsize=7.3, fontweight="bold", color=SLATE_1, ha="center", va="top")
         ax2.text(260, gap_arr[-1] - 1.5, "18.8%", fontsize=7.5, fontweight="bold", color=SIGNAL_RED, ha="center", va="top")
 
@@ -671,7 +701,7 @@ def make_fig4_fitting_regime(zh: bool = False):
     ax2.set_xticks([0, 85, 157, 260])
     ax2.set_xticklabels(["0\n(B0)", "85\n(R13)", "157\n(R22)", "260\n(R35)"], fontsize=7.3)
     ax2.set_xlabel("累计大模型请求次数" if zh else "Cumulative Model Requests", fontsize=7.8, color=INK_DARK)
-    ax2.set_ylabel("开发集与测试集差距 Δ (%)" if zh else "Dev − Test Scissor Gap Δ (%)", fontsize=7.8, color=INK_DARK)
+    ax2.set_ylabel("开发集与测试集通过率差距 (%)" if zh else "Dev − Test Pass-Rate Gap (%)", fontsize=7.8, color=INK_DARK)
     clean_axes(ax2, grid_axis="y")
 
     # ---- Panel c: Early Co-Generalizing vs. Late Dev-Only Rounds ----
@@ -753,9 +783,9 @@ def make_fig5_skill_regimes(zh: bool = False):
             ("指出问题不明", 33.3,   0.0),
         ]
         titles = [
-            ("a", "1. 拟合良好区（4 类，双高 ≥ 50%）", ACCENT_TEAL),
-            ("b", "2. 表面词过拟合区（6 类，测试骤降）", SIGNAL_RED),
-            ("c", "3. 规则表达欠拟合区（4 类，双低 ≤ 40%）", SLATE_1),
+            ("a", "1. 新题也稳定（4 类，两边 ≥ 50%）", ACCENT_TEAL),
+            ("b", "2. 只认练习题的说法（6 类，新题骤降）", SIGNAL_RED),
+            ("c", "3. 规则不够用（4 类，两边 ≤ 40%）", SLATE_1),
         ]
     else:
         good_data = [
@@ -779,9 +809,9 @@ def make_fig5_skill_regimes(zh: bool = False):
             ("Spot Ambiguity", 33.3,   0.0),
         ]
         titles = [
-            ("a", "1. Good Fit (4 Types; Both ≥ 50%)", ACCENT_TEAL),
-            ("b", "2. Phrasing Overfitting (6 Types; Drop)", SIGNAL_RED),
-            ("c", "3. Capacity Underfitting (4 Types; ≤ 40%)", SLATE_1),
+            ("a", "1. Stable on New Questions (4 Types; Both ≥ 50%)", ACCENT_TEAL),
+            ("b", "2. Practice-Only Wording (6 Types; Test Drops)", SIGNAL_RED),
+            ("c", "3. Rules Not Enough (4 Types; Both ≤ 40%)", SLATE_1),
         ]
 
     for ax, (plet, ptitle, pcol), data in zip((ax_a, ax_b, ax_c), titles, (good_data, overfit_data, underfit_data)):
@@ -796,7 +826,7 @@ def make_fig5_skill_regimes(zh: bool = False):
         h = 0.34
         ax.barh(y - h/2, devs, height=h, color=SLATE_2, label="开发集" if zh else "Development")
         ax.barh(y + h/2, tsts, height=h, color=ACCENT_TEAL if plet != "b" else SIGNAL_RED,
-                label="独立测试集" if zh else "Held-Out Test")
+                label="测试集" if zh else "Test")
 
         for yi, (dv, tv) in enumerate(zip(devs, tsts)):
             ax.text(dv + 1.8, yi - h/2, f"{dv:.1f}%", fontsize=6.8, color=INK_MID, va="center")
@@ -828,8 +858,8 @@ def make_fig6_pair_and_lanes(zh: bool = False):
 
     ax_a.text(-0.15, 1.14, "a", transform=ax_a.transAxes, fontsize=12, fontweight="bold", color=INK_DARK, ha="left", va="top")
     ax_a.text(-0.09, 1.13,
-              "多轮同题「至少对一问」与「两问全对」通过率对比" if zh
-              else "Multi-Turn Half-Pair vs. Full-Pair Pass Rate Across Splits",
+              "多轮同题：至少答对一问与两问全对" if zh
+              else "Multi-Turn Pairs: At Least One Side vs Both",
               transform=ax_a.transAxes, fontsize=9.0, fontweight="bold", color=INK_DARK, ha="left", va="top")
 
     x_splits = np.arange(3)
@@ -837,8 +867,8 @@ def make_fig6_pair_and_lanes(zh: bool = False):
     strict_rates  = [29/60*100, 4/24*100,  5/24*100]  # 48.3%, 16.7%, 20.8%
 
     w_bar = 0.28
-    ax_a.bar(x_splits - w_bar/2, partial_rates, width=w_bar, color=SLATE_3, label="至少对一问（正问或反问）" if zh else ">=1 Side Passed (A or B)")
-    ax_a.bar(x_splits + w_bar/2, strict_rates,  width=w_bar, color=ACCENT_TEAL, label="两问全对（正反两问）" if zh else "Both A & B Passed")
+    ax_a.bar(x_splits - w_bar/2, partial_rates, width=w_bar, color=SLATE_3, label="至少答对一问" if zh else "At least one side")
+    ax_a.bar(x_splits + w_bar/2, strict_rates,  width=w_bar, color=ACCENT_TEAL, label="两问全对" if zh else "Both sides")
 
     for xi, (pr, sr) in enumerate(zip(partial_rates, strict_rates)):
         ax_a.text(xi - w_bar/2, pr + 1.5, f"{pr:.1f}%", fontsize=7.5, color=INK_MID, ha="center", va="bottom")
@@ -846,23 +876,23 @@ def make_fig6_pair_and_lanes(zh: bool = False):
 
     ax_a.annotate("", xy=(2 + w_bar/2, 27.5), xytext=(2 + w_bar/2, 45.8),
                   arrowprops=dict(arrowstyle="->", color=SIGNAL_RED, lw=1.0))
-    ax_a.text(2 + w_bar/2 + 0.06, 36.5, "−25.0%\n单边漏判" if zh else "−25.0%\n1-side miss",
+    ax_a.text(2 + w_bar/2 + 0.06, 36.5, "−25.0%\n有一面没答对" if zh else "−25.0%\none side missed",
               fontsize=7.2, fontweight="bold", color=SIGNAL_RED, ha="left", va="center")
 
     ax_a.set_xticks(x_splits)
-    ax_a.set_xticklabels(["开发集 (60 对)", "验证集 (24 对)", "独立测试集 (24 对)"] if zh
-                         else ["Development (60 pairs)", "Validation (24 pairs)", "Held-Out Test (24 pairs)"],
+    ax_a.set_xticklabels(["开发集 (60 对)", "验证集 (24 对)", "测试集 (24 对)"] if zh
+                         else ["Development (60 pairs)", "Validation (24 pairs)", "Test (24 pairs)"],
                          fontsize=8.0, fontweight="bold", color=INK_DARK)
     ax_a.set_ylim(0, 66)
-    ax_a.set_ylabel("占多轮配对组数比例 (%)" if zh else "Share of Multi-Turn Pairs (%)", fontsize=8.0, color=INK_DARK)
+    ax_a.set_ylabel("占多轮题组数比例 (%)" if zh else "Share of Multi-Turn Pairs (%)", fontsize=8.0, color=INK_DARK)
     clean_axes(ax_a, grid_axis="y")
     ax_a.legend(loc="upper right", frameon=False, fontsize=7.4)
 
     # Panel b: 6 Code Modules Net Contribution
     ax_b.text(-0.22, 1.14, "b", transform=ax_b.transAxes, fontsize=12, fontweight="bold", color=INK_DARK, ha="left", va="top")
     ax_b.text(-0.15, 1.13,
-              "6 个代码模块累计净增开发题数与通过轮次（共 +130 题）" if zh
-              else "Net Development Dialogues Added & Accepted Rounds by Module (+130 Total)",
+              "6 个模块带来的新增开发集通过题数（共 +130 题）" if zh
+              else "Dev Dialogues Added by Module (+130 Total)",
               transform=ax_b.transAxes, fontsize=9.0, fontweight="bold", color=INK_DARK, ha="left", va="top")
 
     if zh:
@@ -871,7 +901,7 @@ def make_fig6_pair_and_lanes(zh: bool = False):
     else:
         mod_names = ["followup", "formatting", "reasoning", "answer_routing", "dialogue_state", "knowledge"]
     mod_gains = [30, 28, 24, 22, 18, 8]
-    mod_kept  = ["7/7 轮通过", "7/7 轮通过", "6/6 轮通过", "6/6 轮通过", "4/4 轮通过", "2/4 轮通过（第6轮退回）"] if zh \
+    mod_kept  = ["7/7 轮保留", "7/7 轮保留", "6/6 轮保留", "6/6 轮保留", "4/4 轮保留", "2/4 轮保留（第6轮退回）"] if zh \
                 else ["7/7 kept", "7/7 kept", "6/6 kept", "6/6 kept", "4/4 kept", "2/4 kept (R06 reverted)"]
 
     my = np.arange(len(mod_names))
@@ -879,7 +909,7 @@ def make_fig6_pair_and_lanes(zh: bool = False):
     ax_b.barh(my, mod_gains, height=0.54, color=bar_c, alpha=0.90)
 
     for yi, (mg, mk) in enumerate(zip(mod_gains, mod_kept)):
-        ax_b.text(mg + 0.8, yi, f"+{mg} 题｜{mk}" if zh else f"+{mg} items | {mk}",
+        ax_b.text(mg + 0.8, yi, f"+{mg} 题 · {mk}" if zh else f"+{mg} items | {mk}",
                   fontsize=7.3, color=SIGNAL_RED if yi == 5 else INK_DARK,
                   fontweight="bold" if yi == 5 else "normal", va="center")
 
@@ -887,7 +917,7 @@ def make_fig6_pair_and_lanes(zh: bool = False):
     ax_b.set_yticklabels(mod_names, fontsize=7.6, fontweight="bold", color=INK_DARK)
     ax_b.invert_yaxis()
     ax_b.set_xlim(0, 46)
-    ax_b.set_xlabel("累计净增开发集通过题数" if zh else "Cumulative Net Dev Dialogues Added", fontsize=8.0, color=INK_DARK)
+    ax_b.set_xlabel("累计新增开发集通过题数" if zh else "Cumulative Dev Dialogues Added", fontsize=8.0, color=INK_DARK)
     clean_axes(ax_b, grid_axis="x")
 
     save_both(fig, "fig6_pair_and_lanes", zh)
@@ -904,7 +934,7 @@ def make_fig7_cases(zh: bool = False):
     ax_a = fig.add_axes([0.15, 0.54, 0.33, 0.36])
     ax_a.text(-0.42, 1.18, "a", transform=ax_a.transAxes, fontsize=12, fontweight="bold", color=INK_DARK, ha="left", va="top")
     ax_a.text(-0.34, 1.17,
-              "同题两问打分对比：例 1 两问全对 vs 例 3 反问漏触发" if zh
+              "同题两问的模块打分：例 1 两问全对，例 3 反问没被认出" if zh
               else "Paired Score Comparison: Example 1 (Full Pass) vs. Example 3 (B Misses)",
               transform=ax_a.transAxes, fontsize=8.8, fontweight="bold", color=INK_DARK, ha="left", va="top")
 
@@ -912,20 +942,20 @@ def make_fig7_cases(zh: bool = False):
     case_scores = [1.00, 1.00, 1.00, 0.15]
     case_cols   = [ACCENT_TEAL, ACCENT_TEAL, SLATE_1, SIGNAL_RED]
     if zh:
-        case_labels = ["例1-正问（满减凑够）", "例1-反问（未达满减）", "例3-正问（拼车给全条件）", "例3-反问（漏给路桥费）"]
+        case_labels = ["例1-借收音麦（105室）", "例1-借三脚架（203室）", "例3-正问（已确认高速）", "例3-反问（路线未确认）"]
         case_notes  = [
-            "1.00 分｜sums.py 算得「实付130元」 [答对]",
-            "1.00 分｜sums.py 算得「一共146元」 [答对]",
-            "1.00 分｜算得「走高速每人22元」 [答对]",
-            "0.15 分｜未命中追问词，跌落保底接话 [失分]",
+            "1.00 分｜105 室、押金 120 元 [答对]",
+            "1.00 分｜203 室、押金 50 元 [答对]",
+            "1.00 分｜答：走机场高速每人 22 元 [答对]",
+            "0.15 分｜没有追问路线，改用保底接话 [失分]",
         ]
     else:
-        case_labels = ["Ex 1 - Question A (Meets 150)", "Ex 1 - Question B (Below 150)", "Ex 3 - Question A (All facts)", "Ex 3 - Question B (Missing toll)"]
+        case_labels = ["Ex1 - Radio mic (Room 105)", "Ex1 - Tripod (Room 203)", "Ex3 - A (highway confirmed)", "Ex3 - B (route unclear)"]
         case_notes  = [
-            "1.00 | sums.py → 'Net pay 130 RMB' [Pass]",
-            "1.00 | sums.py → 'Total 146 RMB' [Pass]",
-            "1.00 | followup → '22 RMB/person' [Pass]",
-            "0.15 | Missed regex → fallback reply [Fail]",
+            "1.00 | Room 105, deposit 120 RMB [Pass]",
+            "1.00 | Room 203, deposit 50 RMB [Pass]",
+            "1.00 | answers 22 RMB/person via highway [Pass]",
+            "0.15 | No route question, fallback [Fail]",
         ]
 
     ax_a.barh(y_cases, [1.0]*4, height=0.52, color=BG_PANEL, edgecolor="none")
@@ -941,39 +971,41 @@ def make_fig7_cases(zh: bool = False):
     ax_a.invert_yaxis()
     ax_a.set_xlim(0, 1.05)
     ax_a.set_xticks([0.0, 0.15, 0.50, 0.85, 1.00])
-    ax_a.set_xlabel("命中模块优先级得分" if zh else "Triggered Module Priority Score", fontsize=7.6, color=INK_MID)
+    ax_a.set_xlabel("触发模块的分数" if zh else "Score of the Triggered Module", fontsize=7.6, color=INK_MID)
     clean_axes(ax_a, grid_axis="none")
 
     # Panel b (Top-Right): Round 6 Priority Hijack vs Round 9 Fix
     ax_b = fig.add_axes([0.62, 0.54, 0.36, 0.36])
     ax_b.text(-0.22, 1.18, "b", transform=ax_b.transAxes, fontsize=12, fontweight="bold", color=INK_DARK, ha="left", va="top")
     ax_b.text(-0.15, 1.17,
-              "例 4：第 6 轮高分误抢旧题被退回 vs 第 9 轮修复对比" if zh
-              else "Example 4: Round 6 Priority Hijack (Reverted) vs. Round 9 Fix",
+              "第 6 轮改错 1 道旧题被撤回，第 9 轮修改保留" if zh
+              else "Round 6: One Broken Item Reverted; Round 9 Edit Kept",
               transform=ax_b.transAxes, fontsize=8.8, fontweight="bold", color=INK_DARK, ha="left", va="top")
 
     x_grp = np.arange(2)
-    followup_sc = [0.85, 0.85]
-    know_sc     = [0.92, 0.00]
+    newly = [5, 5]
+    broken = [1, 0]
 
     wb = 0.28
-    ax_b.bar(x_grp - wb/2, followup_sc, width=wb, color=SLATE_1, label="原本正确的多轮模块 (0.85分)" if zh else "Correct Multi-Turn Module (0.85)")
-    ax_b.bar(x_grp + wb/2, know_sc,     width=wb, color=SIGNAL_RED, label="常识模块在多轮题上的打分" if zh else "Knowledge Score on Multi-Turn Item")
+    ax_b.bar(x_grp - wb/2, newly, width=wb, color=ACCENT_TEAL)
+    ax_b.bar(x_grp + wb/2, broken, width=wb, color=SIGNAL_RED)
 
-    ax_b.text(0 - wb/2, 0.87, "0.85", fontsize=7.2, fontweight="bold", color=SLATE_1, ha="center", va="bottom")
-    ax_b.text(0 + wb/2, 0.94, "0.92 (误抢答!)" if zh else "0.92 (Hijacks!)", fontsize=7.2, fontweight="bold", color=SIGNAL_RED, ha="center", va="bottom")
-    ax_b.text(1 - wb/2, 0.87, "0.85 (正常胜出)" if zh else "0.85 (Wins cleanly)", fontsize=7.2, fontweight="bold", color=ACCENT_TEAL, ha="center", va="bottom")
-    ax_b.text(1 + wb/2 + 0.02, 0.04, "0.00\n(不乱触发)" if zh else "0.00\n(No false trigger)",
-              fontsize=6.8, color=INK_MID, ha="center", va="bottom", linespacing=1.15)
+    ax_b.text(0 - wb/2, 2.5, "新答对" if zh else "newly correct", fontsize=6.2, color="#FFFFFF", ha="center", va="center")
+    ax_b.text(1 - wb/2, 2.5, "新答对" if zh else "newly correct", fontsize=6.2, color="#FFFFFF", ha="center", va="center")
+    ax_b.text(0 + wb/2, 0.5, "改错" if zh else "broken", fontsize=6.2, color="#FFFFFF", ha="center", va="center")
+
+    for xi, v in zip(x_grp - wb/2, newly):
+        ax_b.text(xi, v + 0.15, f"{v}", fontsize=7.4, fontweight="bold", color=ACCENT_TEAL, ha="center", va="bottom")
+    ax_b.text(0 + wb/2, 1.15, "1", fontsize=7.4, fontweight="bold", color=SIGNAL_RED, ha="center", va="bottom")
+    ax_b.text(1 + wb/2, 0.10, "0", fontsize=7.4, fontweight="bold", color=INK_MUTED, ha="center", va="bottom")
 
     ax_b.set_xticks(x_grp)
-    ax_b.set_xticklabels(["第 6 轮（宽泛匹配「为什么」）\n误伤 6 道多轮题 → 自动撤回", "第 9 轮（改用成对概念正则）\n0 道旧题变错 → 净增 +5 题"] if zh
-                         else ["Round 6 (Broad 'why' trigger)\nBroke 6 items → Auto-reverted", "Round 9 (Concept-pair regex)\n0 broken → +5 passed items"],
-                         fontsize=7.3, fontweight="bold", color=INK_DARK)
-    ax_b.set_ylim(0, 1.15)
-    ax_b.set_ylabel("模块竞争得分" if zh else "Competing Priority Score", fontsize=7.6, color=INK_MID)
+    ax_b.set_xticklabels(["第 6 轮（常识抢答 1 道旧题）\n新答对 5，改错 1 → 撤回", "第 9 轮（个人建议类让位）\n新答对 5，改错 0 → 保留"] if zh
+                         else ["Round 6 (knowledge takes over)\n5 new, 1 broken → reverted", "Round 9 (yields on personal advice)\n5 new, 0 broken → kept"],
+                         fontsize=7.2, fontweight="bold", color=INK_DARK)
+    ax_b.set_ylim(0, 6.2)
+    ax_b.set_ylabel("题数" if zh else "Items", fontsize=7.6, color=INK_MID)
     clean_axes(ax_b, grid_axis="y")
-    ax_b.legend(loc="upper right", frameon=False, fontsize=6.9)
 
     # Panel c (Bottom Full Width): 4-Turn Context Accumulation Timeline
     ax_c = fig.add_axes([0.01, 0.02, 0.98, 0.39])
@@ -983,31 +1015,31 @@ def make_fig7_cases(zh: bool = False):
 
     ax_c.text(0.05, 2.12, "c", fontsize=12, fontweight="bold", color=INK_DARK, ha="left", va="top")
     ax_c.text(0.32, 2.10,
-              "例 2：连续四轮居家收纳对话的上下文槽位累积与受控回复时间轴（45/45 全部通过）" if zh
-              else "Example 2: 4-Turn Closed-Loop Conversation (live-mixed-001) Context Accumulation Timeline (45/45 Passed)",
+              "例 2：连续四轮对话（电影、音乐与反问，4/4 通过）" if zh
+              else "Example 2: Four-turn dialogue on films and music (4/4 passed)",
               fontsize=8.8, fontweight="bold", color=INK_DARK, ha="left", va="top")
 
     if zh:
         turns_data = [
-            ("第 1 轮", "用户：「玄关台面老是堆满杂物，看着很烦。」", "记住条件：[场景=玄关台面杂物]",
-             "程序回复 (25字)：\n「先留常用钥匙，其他杂物收进抽屉或盒子里。」", SLATE_3),
-            ("第 2 轮", "用户：「主要是两双常穿的鞋和钥匙没地方放。」", "累积条件：[场景=玄关] + [两双鞋、钥匙]",
-             "程序回复 (25字)：\n「常穿的鞋放门口窄鞋架，钥匙挂墙上或放托盘。」", SLATE_2),
-            ("第 3 轮", "用户：「预算两百以内，还不能打孔，怎么布置？」", "累积条件：[鞋+钥匙] + [≤200元] + [禁打孔]",
-             "程序回复 (27字)：\n「用免打孔粘钩挂钥匙，配百元内双层窄鞋架就行。」", SLATE_1),
-            ("第 4 轮", "用户：「想放个超薄鞋柜，怎么跟房东商量？」", "累积条件：[超薄鞋柜] + [继承：免打孔不伤墙]",
-             "程序回复 (29字)：\n「跟房东说自费买个免打孔超薄鞋柜，退租带走不伤墙。」", ACCENT_TEAL),
+            ("第 1 轮", "用户：「你看过《白夜》吗」", "本轮要点：承认看不了，反问剧情",
+             "程序回复：\n「我没法真看剧，不过《白夜》听着挺有故事感，讲啥的呀？」", SLATE_3),
+            ("第 2 轮", "用户：「你看过什么电影」", "本轮要点：转到电影类型",
+             "程序回复：\n「我没法看电影，不过悬疑、科幻都能聊，你爱看哪类？」", SLATE_2),
+            ("第 3 轮", "用户：「你听过什么音乐」", "本轮要点：转到音乐类型",
+             "程序回复：\n「我没法真听歌，不过流行和纯音乐都能聊，你在听哪首？」", SLATE_1),
+            ("第 4 轮", "用户：「《夜之向日葵》」", "本轮要点：接住歌名，反问类型",
+             "程序回复：\n「《夜之向日葵》这名字好温暖好听，是纯音乐还是歌呀？」", ACCENT_TEAL),
         ]
     else:
         turns_data = [
-            ("Turn 1 (T1)", "User: 'Entryway table is always cluttered.'", "Slots: [Topic = Entryway clutter]",
-             "Bot Reply (25 chars):\n'Keep daily keys out; put other clutter in a drawer.'", SLATE_3),
-            ("Turn 2 (T2)", "User: 'Mostly 2 pairs of daily shoes and keys.'", "Slots: [Entryway] + [2 shoes, keys]",
-             "Bot Reply (25 chars):\n'Put daily shoes on a narrow rack; hang keys on a tray.'", SLATE_2),
-            ("Turn 3 (T3)", "User: 'Under 200 RMB and no drilling—how to arrange?'", "Slots: [Shoes+Keys] + [<=200 RMB] + [No drill]",
-             "Bot Reply (27 chars):\n'Use no-drill adhesive hooks + sub-100 RMB 2-tier rack.'", SLATE_1),
-            ("Turn 4 (T4)", "User: 'Want a slim cabinet; how to ask the landlord?'", "Slots: [Slim cabinet] + [Inherits: No wall damage]",
-             "Bot Reply (29 chars):\n'Offer to buy a no-drill slim cabinet and take it when moving.'", ACCENT_TEAL),
+            ("Turn 1", "User: 'Have you seen White Night?'", "Point: admit limits, ask about plot",
+             "Bot:\n'I can't watch shows; what is White Night about?'", SLATE_3),
+            ("Turn 2", "User: 'What films have you seen?'", "Point: move to film genres",
+             "Bot:\n'I can't watch films, but mystery or sci-fi?'", SLATE_2),
+            ("Turn 3", "User: 'What music have you heard?'", "Point: move to music genres",
+             "Bot:\n'I can't listen, but pop or instrumental? What's on?'", SLATE_1),
+            ("Turn 4", "User: 'Sunflower of the Night.'", "Point: pick up the title, ask the genre",
+             "Bot:\n'Sounds warm. Instrumental or a song?'", ACCENT_TEAL),
         ]
 
     for idx, (t_hdr, u_txt, slot_txt, b_txt, t_col) in enumerate(turns_data):
@@ -1021,12 +1053,12 @@ def make_fig7_cases(zh: bool = False):
                                           facecolor=t_col, edgecolor="none")
         ax_c.add_patch(hdr_bar)
         ax_c.text(tx + 0.12, 1.66, t_hdr, fontsize=7.6, fontweight="bold", color="#FFFFFF", ha="left", va="center")
-        ax_c.text(tx + tw - 0.10, 1.66, f"槽位 ×{idx+1}" if zh else f"{idx+1} slots", fontsize=6.9, color="#FFFFFF", ha="right", va="center")
+        ax_c.text(tx + tw - 0.10, 1.66, "通过" if zh else "pass", fontsize=6.9, color="#FFFFFF", ha="right", va="center")
         ax_c.text(tx + 0.10, 1.27, u_txt, fontsize=6.85, color=INK_DARK, ha="left", va="center")
         slot_rect = mpatches.Rectangle((tx + 0.08, 0.80), tw - 0.16, 0.30, facecolor=BG_PAPER, edgecolor=RULE_BORDER, lw=0.6)
         ax_c.add_patch(slot_rect)
         ax_c.text(tx + 0.14, 0.95, slot_txt, fontsize=6.65, fontweight="bold", color=t_col if idx > 0 else INK_MID, ha="left", va="center")
-        ax_c.text(tx + 0.10, 0.43, b_txt, fontsize=6.7, color=INK_DARK, ha="left", va="center", linespacing=1.32)
+        ax_c.text(tx + 0.10, 0.43, b_txt, fontsize=6.7 if zh else 6.3, color=INK_DARK, ha="left", va="center", linespacing=1.32)
 
         if idx < 3:
             ax_c.annotate("", xy=(tx + tw + 0.18, 0.95), xytext=(tx + tw + 0.02, 0.95),
