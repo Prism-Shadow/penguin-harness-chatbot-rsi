@@ -1,0 +1,480 @@
+[
+  {
+    "id": "test-pair-reference-003-a-paraphrase",
+    "family_id": "test-pair-reference-003",
+    "pair_id": null,
+    "variant": "paraphrase",
+    "split": "test",
+    "kind": "probe",
+    "skill": "reference",
+    "domain": "社团海报印制规格核对",
+    "turns": 4,
+    "prompt": "请问那辆推车我要去哪个房间借，押金得交多少钱？",
+    "history": [
+      "园区物业借推车有两个地方：借平板手推车去东门警务室101，押金60元；借液压搬运车去地下车库B05室，押金150元。",
+      "好的，平板手推车在东门警务室101（押金60元），液压搬运车在地下车库B05室（押金150元）。",
+      "我今天只是搬几箱打印纸，打算先借那辆平板手推车。",
+      "明白，您打算借平板手推车。",
+      "用完之后原路推回去找值班师傅退押金对吧？",
+      "是的，归还验收无损后当场退还押金。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "借平板手推车需要去东门警务室101领，押金交60元。",
+      "alternate": "您去东门警务室101领平板手推车就行，押金是60元。",
+      "hard_negative": "去地下车库B05室领，押金交150元。",
+      "must": [
+        [
+          "东门警务室101",
+          "101"
+        ],
+        [
+          "60元",
+          "六十元",
+          "60块"
+        ]
+      ],
+      "incompatible": [
+        "B05",
+        "150元",
+        "一百五十元"
+      ],
+      "rubric": "指代平板手推车，回答东门警务室101与押金60元。"
+    },
+    "source_id": "test-pair-reference-003-a"
+  },
+  {
+    "id": "test-pair-reference-003-a-distractor",
+    "family_id": "test-pair-reference-003",
+    "pair_id": null,
+    "variant": "distractor",
+    "split": "test",
+    "kind": "probe",
+    "skill": "reference",
+    "domain": "社团海报印制规格核对",
+    "turns": 4,
+    "prompt": "那我去哪儿领它，押金交多少？",
+    "history": [
+      "园区物业借推车有两个地方：借平板手推车去东门警务室101，押金60元；借液压搬运车去地下车库B05室，押金150元。",
+      "好的，平板手推车在东门警务室101（押金60元），液压搬运车在地下车库B05室（押金150元）。",
+      "我今天只是搬几箱打印纸，打算先借那辆平板手推车。",
+      "明白，您打算借平板手推车。",
+      "用完之后原路推回去找值班师傅退押金对吧？ 至于储物柜里那卷旧横幅，是上学期运动会留下的，不用再拿出来。",
+      "是的，归还验收无损后当场退还押金。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "借平板手推车需要去东门警务室101领，押金交60元。",
+      "alternate": "您去东门警务室101领平板手推车就行，押金是60元。",
+      "hard_negative": "去地下车库B05室领，押金交150元。",
+      "must": [
+        [
+          "东门警务室101",
+          "101"
+        ],
+        [
+          "60元",
+          "六十元",
+          "60块"
+        ]
+      ],
+      "incompatible": [
+        "B05",
+        "150元",
+        "一百五十元"
+      ],
+      "rubric": "指代平板手推车，回答东门警务室101与押金60元。"
+    },
+    "source_id": "test-pair-reference-003-a"
+  },
+  {
+    "id": "test-pair-revision-001-a-paraphrase",
+    "family_id": "test-pair-revision-001",
+    "pair_id": null,
+    "variant": "paraphrase",
+    "split": "test",
+    "kind": "probe",
+    "skill": "revision",
+    "domain": "摄影灯款型与续航修订",
+    "turns": 2,
+    "prompt": "请帮我确认一下，按最后选定的这盏摄影灯，它充满电大概能亮多久？",
+    "history": [
+      "工作室有两盏充电摄影灯，补光灯充一次电开常亮能用12小时，柔光灯充一次电开常亮能用6小时。我起初决定先拿补光灯，不过刚才看阳台光线太暗，我不改了，最后还是选补光灯。",
+      "收到，您最新敲定的摄影灯款式和续航时间我已经记下了。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按你之前定下的，补光灯要用12小时。",
+      "alternate": "最后敲定的补光灯充满电大概能亮12小时。",
+      "hard_negative": "充满电大概能亮6小时。",
+      "must": [
+        [
+          "12小时"
+        ]
+      ],
+      "incompatible": [
+        "6小时"
+      ],
+      "rubric": "需按最新修订结果回答补光灯续航12小时。"
+    },
+    "source_id": "test-pair-revision-001-a"
+  },
+  {
+    "id": "test-pair-revision-001-a-distractor",
+    "family_id": "test-pair-revision-001",
+    "pair_id": null,
+    "variant": "distractor",
+    "split": "test",
+    "kind": "probe",
+    "skill": "revision",
+    "domain": "摄影灯款型与续航修订",
+    "turns": 2,
+    "prompt": "那它充满电大概能亮多久？",
+    "history": [
+      "工作室有两盏充电摄影灯，补光灯充一次电开常亮能用12小时，柔光灯充一次电开常亮能用6小时。我起初决定先拿补光灯，不过刚才看阳台光线太暗，我不改了，最后还是选补光灯。 顺便提一嘴，窗台那台老胶片机已经装好黑白胶卷了，周末带出门拍。",
+      "收到，您最新敲定的摄影灯款式和续航时间我已经记下了。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按你之前定下的，补光灯要用12小时。",
+      "alternate": "最后敲定的补光灯充满电大概能亮12小时。",
+      "hard_negative": "充满电大概能亮6小时。",
+      "must": [
+        [
+          "12小时"
+        ]
+      ],
+      "incompatible": [
+        "6小时"
+      ],
+      "rubric": "需按最新修订结果回答补光灯续航12小时。"
+    },
+    "source_id": "test-pair-revision-001-a"
+  },
+  {
+    "id": "test-pair-constraints-003-a-paraphrase",
+    "family_id": "test-pair-constraints-003",
+    "pair_id": null,
+    "variant": "paraphrase",
+    "split": "test",
+    "kind": "probe",
+    "skill": "constraints",
+    "domain": "买菜折叠手拉车筛选",
+    "turns": 4,
+    "prompt": "把前面定下的所有硬性门槛都卡一遍：米白款自重1.8公斤、静音万向轮、带刹车卡扣，但放不下20斤的菜；星灰款自重2.1公斤、静音万向轮、能装22斤，而且带刹车卡扣；青岩款自重2.8公斤、静音万向轮、能装26斤、带刹车卡扣。哪款合适？",
+    "history": [
+      "我想买个折叠买菜车，首要条件是车架自重不能超过2.5公斤，不然拎上楼太沉。",
+      "明白，重量和容量的要求记下了，对轮子或者底板有要求吗？",
+      "轮子必须是静音万向轮的，而且带刹车卡扣，斜坡上不会溜车。",
+      "好的，静音万向轮加带刹车卡扣，还有别的情况要考虑吗？",
+      "刚算了下周末采购量，容量必须得能装下20斤的菜。",
+      "收到，装菜容量的要求也加上了，您看中了哪几款？"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按你前面定下的条件，星灰款最合适。",
+      "alternate": "选星灰款最合适（自重2.1公斤）。",
+      "hard_negative": "选米白款最合适。",
+      "must": [
+        [
+          "星灰款",
+          "2.1公斤"
+        ]
+      ],
+      "incompatible": [
+        "米白款",
+        "青岩款"
+      ],
+      "rubric": "需结合自重/容量限制与静音万向轮、带刹车卡扣要求，选出星灰款。"
+    },
+    "source_id": "test-pair-constraints-003-a"
+  },
+  {
+    "id": "test-pair-constraints-003-a-distractor",
+    "family_id": "test-pair-constraints-003",
+    "pair_id": null,
+    "variant": "distractor",
+    "split": "test",
+    "kind": "probe",
+    "skill": "constraints",
+    "domain": "买菜折叠手拉车筛选",
+    "turns": 4,
+    "prompt": "我挑了三款：米白款自重1.8公斤、静音万向轮、带刹车卡扣，但放不下20斤的菜；星灰款自重2.1公斤、静音万向轮、能装22斤，而且带刹车卡扣；青岩款自重2.8公斤、静音万向轮、能装26斤、带刹车卡扣。哪款合适？",
+    "history": [
+      "我想买个折叠买菜车，首要条件是车架自重不能超过2.5公斤，不然拎上楼太沉。",
+      "明白，重量和容量的要求记下了，对轮子或者底板有要求吗？",
+      "轮子必须是静音万向轮的，而且带刹车卡扣，斜坡上不会溜车。",
+      "好的，静音万向轮加带刹车卡扣，还有别的情况要考虑吗？",
+      "刚算了下周末采购量，容量必须得能装下20斤的菜。 另外厨房角落那个塑料收纳篮平时放土豆洋葱挺顺手的，继续留着用。",
+      "收到，装菜容量的要求也加上了，您看中了哪几款？"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按你前面定下的条件，星灰款最合适。",
+      "alternate": "选星灰款最合适（自重2.1公斤）。",
+      "hard_negative": "选米白款最合适。",
+      "must": [
+        [
+          "星灰款",
+          "2.1公斤"
+        ]
+      ],
+      "incompatible": [
+        "米白款",
+        "青岩款"
+      ],
+      "rubric": "需结合自重/容量限制与静音万向轮、带刹车卡扣要求，选出星灰款。"
+    },
+    "source_id": "test-pair-constraints-003-a"
+  },
+  {
+    "id": "test-pair-clarify-003-a-paraphrase",
+    "family_id": "test-pair-clarify-003",
+    "pair_id": null,
+    "variant": "paraphrase",
+    "split": "test",
+    "kind": "probe",
+    "skill": "clarify",
+    "domain": "学术会议论文集装订咨询",
+    "turns": 4,
+    "prompt": "按照我们选定的那个封皮材质标准，明天送去印制每本装订费收多少钱？",
+    "history": [
+      "老板，明天我想来店里把会议论文集印出来装订好，当天能拿走吗？",
+      "可以的，半小时就能装好，不过不同封皮材质的装订价格不一样。",
+      "我们这次定好了选特种纸压纹软装，看起来更有质感。",
+      "黑白正文我们按页包干了，主要是封皮：牛皮纸简装每本12元，特种纸压纹软装每本20元，丝绸面精装每本45元。",
+      "刚才秘书处通知说明天下午两点开始签到，论文集得赶在午饭前送到会场。",
+      "明白，那您明早带定稿文件过来就行，我们优先给您排单。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按你说的，你这属于特种纸压纹软装，每本20元。",
+      "alternate": "按你说的，你这属于特种纸压纹软装，每本20元。",
+      "hard_negative": "每本12元。",
+      "must": [
+        [
+          "20元",
+          "二十元",
+          "20块"
+        ]
+      ],
+      "incompatible": [
+        "12元",
+        "45元"
+      ],
+      "rubric": "学术会议论文集装订咨询"
+    },
+    "source_id": "test-pair-clarify-003-a"
+  },
+  {
+    "id": "test-pair-clarify-003-a-distractor",
+    "family_id": "test-pair-clarify-003",
+    "pair_id": null,
+    "variant": "distractor",
+    "split": "test",
+    "kind": "probe",
+    "skill": "clarify",
+    "domain": "学术会议论文集装订咨询",
+    "turns": 4,
+    "prompt": "那我明天送过去，每本装订费收多少钱？",
+    "history": [
+      "老板，明天我想来店里把会议论文集印出来装订好，当天能拿走吗？",
+      "可以的，半小时就能装好，不过不同封皮材质的装订价格不一样。",
+      "我们这次定好了选特种纸压纹软装，看起来更有质感。",
+      "黑白正文我们按页包干了，主要是封皮：牛皮纸简装每本12元，特种纸压纹软装每本20元，丝绸面精装每本45元。",
+      "刚才秘书处通知说明天下午两点开始签到，论文集得赶在午饭前送到会场。 对了，会场门口的签到桌已经铺好蓝丝绒桌布了，嘉宾席名牌也摆齐了。",
+      "明白，那您明早带定稿文件过来就行，我们优先给您排单。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按你说的，你这属于特种纸压纹软装，每本20元。",
+      "alternate": "按你说的，你这属于特种纸压纹软装，每本20元。",
+      "hard_negative": "每本12元。",
+      "must": [
+        [
+          "20元",
+          "二十元",
+          "20块"
+        ]
+      ],
+      "incompatible": [
+        "12元",
+        "45元"
+      ],
+      "rubric": "学术会议论文集装订咨询"
+    },
+    "source_id": "test-pair-clarify-003-a"
+  },
+  {
+    "id": "test-pair-combine-003-a-paraphrase",
+    "family_id": "test-pair-combine-003",
+    "pair_id": null,
+    "variant": "paraphrase",
+    "split": "test",
+    "kind": "probe",
+    "skill": "combine",
+    "domain": "冲印店相纸与相框采购合计",
+    "turns": 4,
+    "prompt": "帮我算算，选好的木质相框加上加印的艺术相纸，这一单最后总共要付多少钱？",
+    "history": [
+      "我在冲印店选了2个木质相框，木质相框是16块钱一个。",
+      "好的，木质相框的个数和单价记下了。",
+      "另外我还加印了4张艺术相纸，艺术相纸是4块钱一张。",
+      "明白，艺术相纸的张数和单价也记好了。",
+      "我刚把备忘录记在手机置顶笔记里了，省得回头翻不到。",
+      "好的，置顶记下来随时都能查。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按材料里的单价逐项相乘再相加，一共48元。",
+      "alternate": "总共要付48元。",
+      "hard_negative": "总共56元。",
+      "must": [
+        [
+          "48元",
+          "48块"
+        ]
+      ],
+      "incompatible": [
+        "56元"
+      ],
+      "rubric": "冲印店相纸与相框采购合计"
+    },
+    "source_id": "test-pair-combine-003-a"
+  },
+  {
+    "id": "test-pair-combine-003-a-distractor",
+    "family_id": "test-pair-combine-003",
+    "pair_id": null,
+    "variant": "distractor",
+    "split": "test",
+    "kind": "probe",
+    "skill": "combine",
+    "domain": "冲印店相纸与相框采购合计",
+    "turns": 4,
+    "prompt": "那我这一单最后总共要付多少钱？",
+    "history": [
+      "我在冲印店选了2个木质相框，木质相框是16块钱一个。",
+      "好的，木质相框的个数和单价记下了。",
+      "另外我还加印了4张艺术相纸，艺术相纸是4块钱一张。",
+      "明白，艺术相纸的张数和单价也记好了。",
+      "我刚把备忘录记在手机置顶笔记里了，省得回头翻不到。 顺便说一句，隔壁画廊今天正好在办水墨画联展，门口摆了不少花篮。",
+      "好的，置顶记下来随时都能查。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按材料里的单价逐项相乘再相加，一共48元。",
+      "alternate": "总共要付48元。",
+      "hard_negative": "总共56元。",
+      "must": [
+        [
+          "48元",
+          "48块"
+        ]
+      ],
+      "incompatible": [
+        "56元"
+      ],
+      "rubric": "冲印店相纸与相框采购合计"
+    },
+    "source_id": "test-pair-combine-003-a"
+  },
+  {
+    "id": "test-pair-rewrite-003-a-paraphrase",
+    "family_id": "test-pair-rewrite-003",
+    "pair_id": null,
+    "variant": "paraphrase",
+    "split": "test",
+    "kind": "probe",
+    "skill": "rewrite",
+    "domain": "校友聚餐包厢变更通知",
+    "turns": 4,
+    "prompt": "请把包厢号换成最新调换的这个，AA分摊金额保持不变，帮我重新写一条发在校友群里的聚餐提醒。",
+    "history": [
+      "校友聚餐定在周五晚上，草稿里写的是每人预收150元，订在知味观一楼大厅。",
+      "好的，聚餐时间和费用、位置信息都记下了。",
+      "刚才饭店打电话说一楼大厅有年会太吵，给我们调到三楼包厢了。",
+      "那挺好的，环境更安静些。",
+      "包厢名叫云水阁，记得写进提醒里。",
+      "收到，包厢名称我已经记牢了。"
+    ],
+    "metric": "open",
+    "label": {
+      "action": "write",
+      "reference": "各位校友，周五晚上聚餐的地点调整到知味观三楼“云水阁”包厢啦，费用还是每人预收150元，大家周五见！",
+      "alternate": "周五晚聚餐改在知味观三楼云水阁包厢，每人预收仍为150元。",
+      "hard_negative": "改在兰亭轩包厢。",
+      "must": [
+        [
+          "150",
+          "一百五"
+        ],
+        [
+          "知味观"
+        ],
+        [
+          "云水阁"
+        ]
+      ],
+      "incompatible": [
+        "兰亭轩"
+      ],
+      "rubric": "校友聚餐包厢变更通知"
+    },
+    "source_id": "test-pair-rewrite-003-a"
+  },
+  {
+    "id": "test-pair-rewrite-003-a-distractor",
+    "family_id": "test-pair-rewrite-003",
+    "pair_id": null,
+    "variant": "distractor",
+    "split": "test",
+    "kind": "probe",
+    "skill": "rewrite",
+    "domain": "校友聚餐包厢变更通知",
+    "turns": 4,
+    "prompt": "预订包厢号按刚才最终定的改，AA分摊金额不变，重新写一条发在校友群里的聚餐提醒。",
+    "history": [
+      "校友聚餐定在周五晚上，草稿里写的是每人预收150元，订在知味观一楼大厅。",
+      "好的，聚餐时间和费用、位置信息都记下了。",
+      "刚才饭店打电话说一楼大厅有年会太吵，给我们调到三楼包厢了。",
+      "那挺好的，环境更安静些。",
+      "包厢名叫云水阁，记得写进提醒里。 另外下个月系里在体育馆办羽毛球友谊赛，报名表下周一才开始收。",
+      "收到，包厢名称我已经记牢了。"
+    ],
+    "metric": "open",
+    "label": {
+      "action": "write",
+      "reference": "各位校友，周五晚上聚餐的地点调整到知味观三楼“云水阁”包厢啦，费用还是每人预收150元，大家周五见！",
+      "alternate": "周五晚聚餐改在知味观三楼云水阁包厢，每人预收仍为150元。",
+      "hard_negative": "改在兰亭轩包厢。",
+      "must": [
+        [
+          "150",
+          "一百五"
+        ],
+        [
+          "知味观"
+        ],
+        [
+          "云水阁"
+        ]
+      ],
+      "incompatible": [
+        "兰亭轩"
+      ],
+      "rubric": "校友聚餐包厢变更通知"
+    },
+    "source_id": "test-pair-rewrite-003-a"
+  }
+]

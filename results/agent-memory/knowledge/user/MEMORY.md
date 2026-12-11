@@ -1,0 +1,1 @@
+- [Autoresearch RSI State](rsi-state.md) — Knowledge questions kept 2/4 rounds (single/knowledge=10/15; detail_missing=5); last R33=invalid

@@ -1,0 +1,307 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[UTF8]{ctex}
+\usepackage[margin=1.72cm,top=1.70cm,bottom=1.70cm]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{hyperref}
+
+% ---------------------------------------------------------------------------
+% 6:3:1 (60% - 30% - 10%) OKLCH + W3C WCAG 2.1 Visual Hierarchy
+% ---------------------------------------------------------------------------
+\definecolor{InkDark}{HTML}{1B212C}
+\definecolor{InkMid}{HTML}{4E5664}
+\definecolor{InkMuted}{HTML}{6E7683}
+\definecolor{SurfacePanel}{HTML}{F5F7FA}
+\definecolor{RuleGrid}{HTML}{DFE4EC}
+\definecolor{RuleBorder}{HTML}{BEC6D2}
+\definecolor{Slate1}{HTML}{234975}
+\definecolor{Slate2}{HTML}{4B749F}
+\definecolor{AccentTeal}{HTML}{0B7A6E}
+\definecolor{SignalRed}{HTML}{B83B2E}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=Slate1,
+  urlcolor=AccentTeal,
+  citecolor=Slate1,
+  pdftitle={Chatbot-RSI v1.0 Technical Report: Automated Multi-Agent Development of a Pure Python Standard-Library Chinese Chatbot},
+  pdfauthor={Chatbot-RSI Research Team}
+}
+
+\pagestyle{fancy}
+\setlength{\headheight}{20pt}
+\fancyhf{}
+\fancyhead[L]{\small\color{InkMid}Chatbot-RSI Technical Report}
+\fancyfoot[C]{\small\color{InkMid}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{RuleBorder}\leaders\hrule height \headrulewidth\hfill}}
+
+\titleformat{\section}
+  {\large\bfseries\color{Slate1}}
+  {\thesection}{0.6em}{\color{InkDark}}
+  [\vspace{2pt}{\color{RuleBorder}\titlerule[0.5pt]}]
+\titlespacing*{\section}{0pt}{0.95ex plus 0.2ex minus .1ex}{0.50ex plus .1ex}
+
+\captionsetup{
+  font={footnotesize,color=InkMid},
+  labelfont={bf,color=InkDark},
+  skip=3.0pt
+}
+\renewcommand{\figurename}{Figure}
+\renewcommand{\tablename}{Table}
+\renewcommand{\lstlistingname}{Listing}
+
+\lstdefinestyle{pycode}{
+  language=Python,
+  basicstyle=\ttfamily\scriptsize\color{InkDark},
+  keywordstyle=\bfseries\color{Slate1},
+  commentstyle=\color{AccentTeal},
+  stringstyle=\color{SignalRed},
+  backgroundcolor=\color{SurfacePanel},
+  frame=single,
+  rulecolor=\color{RuleBorder},
+  framesep=3.5pt,
+  breaklines=true,
+  columns=fullflexible,
+  showstringspaces=false
+}
+
+\begin{document}
+\sloppy
+\linespread{1.04}\selectfont
+\color{InkDark}
+
+\begin{center}
+  {\Large\bfseries\color{InkDark}
+    Chatbot-RSI: Automated Multi-Agent Development of a\\[3pt]
+    Pure Python Standard-Library Offline Chinese Chatbot}
+\end{center}
+
+\vspace{1pt}
+\noindent{\color{Slate1}\rule{\textwidth}{0.75pt}}\\[3pt]
+{\small\noindent\textbf{\color{Slate1}Abstract}\quad
+This report tests a development method: language models write code only during development, and the exported program runs offline using only the Python 3.10 standard library. In one hour, six coding agents made 34 rounds of edits and 260 model requests, turning a 0-score starter stub (B0) into a 26-file, 2,612-line chatbot. The bot passes 130/240 development dialogues (54.2\%) and all 45 four-turn checks. On splits sealed during development, it passes 31/96 validation and 34/96 test dialogues (35.4\%), hitting 70/146 test scoring points (47.9\%). Test error falls steadily with no late rebound, but after Round 22 the gap between development and test pass rates grows from 8.3\% to 18.8\%. The bot still fails 45.8\% of its own development items, so it remains underfit overall; six of the 14 question types also begin to rely on the exact wording seen in practice.\par}
+\vspace{1pt}
+\noindent{\color{RuleBorder}\rule{\textwidth}{0.5pt}}
+\vspace{1pt}
+
+\section{Motivation}
+
+Running a Chinese chatbot on an offline laptop, an intranet, or a low-end device is awkward: a large model needs memory and compute, and its wording is hard to control; hand-written rules quickly conflict once a conversation spans several turns and the user changes a budget or a limit.
+
+This experiment separates development from use. Models write code during development; at runtime the exported Python program calls no model and uses no network. How far can such a program get in one hour, and is it learning general rules or memorizing practice questions? Weak general rules show up as failure on practice items too (underfitting); memorized practice wording shows up as high practice scores and low scores on new questions (overfitting).
+
+\section{Method}
+
+The system has two stages (Figure~\ref{fig:overview}).
+
+During development, six coding agents each own one module folder. Each round, failed development items are grouped by type and sent to the matching agent. After an edit, the agent runs a self-check, and the whole bot is re-run on all 240 development dialogues and 45 four-turn checks. If any previously passed item breaks, the edit is reverted; otherwise it is kept. The 34 rounds used 260 model requests and kept 32 edits.
+
+At runtime, the program first reads only the user's turns and builds a small state record: amounts, thresholds, limits, and the latest change. Five answer modules then propose a reply with a score, and the entry point returns the highest-scoring reply. The program uses only the standard library: no model weights, no network.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig1_overview.pdf}
+  \caption{\textbf{Multi-agent coding loop (a) and the improved chatbot (b).}
+  a: six agents edit their own modules; self-check and no-regression check decide keep or revert; 34 rounds, 260 requests. b: runtime reads user turns into a state record, five answer modules score replies, and the highest score wins.}
+  \label{fig:overview}
+\end{figure}
+
+\section{Experimental Data}
+
+The development split has 240 items, and validation and test have 96 each, with the same mix of question types (Figure~\ref{fig:dataset}, Table~\ref{tab:dataset}). Development is public during coding; validation and test are sealed. Validation selects the final version; test is run once, blind. Scoring adds up preset points for each item. Each pair uses one scenario but asks the opposite question; memorizing one side, or writing both numbers into one reply, scores zero.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig2_dataset.pdf}
+  \caption{\textbf{Sizes and question types of the three splits (a), and how one scenario is scored in both directions (b).}}
+  \label{fig:dataset}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{Items, scoring points, and use of the three splits}
+  \label{tab:dataset}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.10}
+  \begin{tabularx}{\textwidth}{l c c c X}
+    \toprule
+    \textbf{Split} & \textbf{Items} & \textbf{Scoring points} & \textbf{Extra checks} & \textbf{Use and item mix} \\
+    \midrule
+    Development & 240 & 388 & 45 four-turn checks & Open during coding: 120 multi-turn (60 pairs), 75 fixed-answer, 45 everyday \\
+    Validation & 96 & 149 & 12 noise probes & Run after coding to pick the final version: 48 multi-turn (24 pairs), 30 fixed-answer, 18 everyday \\
+    \textbf{\color{AccentTeal}Test} & \textbf{\color{AccentTeal}96} & \textbf{\color{AccentTeal}146} & 12 noise probes & One blind run after lock: same mix \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Results}
+
+Development passes rise from 0 to 130/240 (54.2\%), and test passes from 0 to 34/96 (35.4\%); test scoring-point coverage reaches 47.9\% (Figure~\ref{fig:traj}).
+
+As error, test error falls from 100\% to 64.6\% with no rebound, while development error remains 45.8\% (Figure~\ref{fig:fitting}a). Through Round 22 (157 requests), the development--test pass-rate gap stays below 8.3\%; afterwards it widens to 18.8\% (Figure~\ref{fig:fitting}b).
+
+Of the 14 question types, four stay stable on new questions, six work only with the wording used in practice, and four remain weak even on development items (Figure~\ref{fig:skills}). Among multi-turn pairs, 45.8\% pass at least one side and 20.8\% pass both (Figure~\ref{fig:lanes}a); the six modules together add 130 passed development items (Figure~\ref{fig:lanes}b).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig3_trajectory.pdf}
+  \caption{\textbf{Dialogue pass rate (a) and scoring-point hit rate (b) on the three splits.}}
+  \label{fig:traj}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig4_fitting_regime.pdf}
+  \caption{\textbf{Error rates (a), the development--test pass-rate gap (b), and dialogues added per round (c).}}
+  \label{fig:fitting}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig5_skill_regimes.pdf}
+  \caption{\textbf{Three behaviours across 14 question types: stable on new questions (a), practice-only wording (b), and rules not enough (c).}}
+  \label{fig:skills}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig6_pair_and_lanes.pdf}
+  \caption{\textbf{Multi-turn pairs passing at least one side or both (a), and development items added by each of the six modules (b).}}
+  \label{fig:lanes}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{Scores and pass-rate gaps of key versions on the three splits}
+  \label{tab:metrics}
+  \scriptsize
+  \setlength{\tabcolsep}{1.5pt}
+  \renewcommand{\arraystretch}{1.12}
+  \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccccc@{}}
+    \toprule
+    \textbf{Metric (passed/total)} & \textbf{Dev B0} & \textbf{Dev R22} & \textbf{Dev Final} & \textbf{Val Final} & \textbf{Test R22} & \textbf{\color{AccentTeal}Test Final} \\
+    \midrule
+    Dialogues passed (error) & 0/240 (100\% err) & 80/240 (33.3\%) & 130/240 (54.2\%) & 31/96 (32.3\%) & 24/96 (25.0\%) & \textbf{\color{AccentTeal}34/96 (35.4\%)} \\
+    Scoring points hit & 0/388 (0.0\%) & 144/388 (37.1\%) & 233/388 (60.1\%) & 65/149 (43.6\%) & 53/146 (36.3\%) & \textbf{\color{AccentTeal}70/146 (47.9\%)} \\
+    Dev--test pass-rate gap & 0.0\% & \textbf{8.3\%} & \textbf{\color{SignalRed}18.8\%} & 21.9\% (val gap) & 8.3\% & \textbf{\color{SignalRed}18.8\% (points 12.2\%)} \\
+    Multi-turn, at least one side & 0/60 (0.0\%) & 19/60 (31.7\%) & 31/60 (51.7\%) & 9/24 (37.5\%) & 7/24 (29.2\%) & 11/24 (45.8\%) \\
+    Multi-turn, both sides & 0/60 (0.0\%) & 17/60 (28.3\%) & 29/60 (48.3\%) & 4/24 (16.7\%) & 3/24 (12.5\%) & 5/24 (20.8\%) \\
+    Fixed-answer / everyday & 0/75 / 0/45 & 25/75 / 19/45 & 40/75 / 30/45 & 11/30 / 7/18 & 8/30 / 6/18 & 10/30 / 8/18 \\
+    Four-turn checks / unanswered & 0/45 / 100\% & 45/45 / 0.0\% & 45/45 / 0.0\% & — / 0.0\% & — / 0.0\% & — / 0.0\% \\
+    \bottomrule
+  \end{tabular*}
+\end{table}
+
+\section{Case Analysis}
+
+Figure~\ref{fig:cases} shows three cases. In Example 1 both variants ask ``where do I pick it up and how much is the deposit?''; the bot answers the radio mic (Room 105, 120 RMB) and the tripod (Room 203, 50 RMB) correctly, scoring 1.00 each. In Example 3, variant A has confirmed the highway route and the bot answers ``22 RMB per person''; variant B leaves the route unconfirmed, the bot does not ask, and gets the 0.15 fallback. In Round 6, the knowledge module took over a scheduling question and replied ``a week has seven days''; that old item went from pass to fail. The round got five new items right but broke one, so the edit was reverted. In Round 9, the knowledge module stepped back on personal advice, got five new items right, broke none, and was kept. Example 2 is a public four-turn checkpoint: it moves from White Night to films and music, then picks up Sunflower of the Night; the bot does not pretend to have watched or listened, but states its limits and asks back, and all four turns pass. Listing~\ref{lst:sums} is a single-turn clarification rule written by the agents.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig7_cases.pdf}
+  \caption{\textbf{Module scores for a paired question (a), the Round 6 wrong answer and revert (b), and a four-turn dialogue (c).}}
+  \label{fig:cases}
+\end{figure}
+
+\noindent\begin{minipage}{\textwidth}
+\begin{lstlisting}[style=pycode,caption={Single-turn clarification function written automatically, from \texttt{bot/lanes/followup/clarify.py}},label={lst:sums}]
+def _single_turn(last):
+    """空泛代办：只问想买什么并给出可协助范围，具体委托不在此抢答。"""
+    if len(last) > 16 or re.search(r"\d", last):
+        return None
+    if not re.search(r"帮我|帮忙|替我|给我", last):
+        return None
+    if not re.search(r"购物|采购|买东西|买点东西|置办|囤货|安排一下|整理一下|规划一下", last):
+        return None
+    return (1.0, "你想买什么呀？说说想买的东西或预算，我帮你列清单、算算账。")
+\end{lstlisting}
+\end{minipage}
+
+\section{Conclusion}
+
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt,topsep=2pt]
+  \item \textbf{Data construction:} the three splits share one structure; multi-turn items appear as opposite pairs on one scenario; memorizing one side or writing both answers scores zero; validation and test stay sealed during coding.
+  \item \textbf{Training and test curves:} development 54.2\%, test 35.4\%; test error falls without a rebound while development error stays at 45.8\%; after Round 22 the gap widens from 8.3\% to 18.8\%.
+  \item \textbf{Case analysis:} module scoring, the Round 6 revert, and a four-turn dialogue show what the module split and the check each contribute.
+\end{enumerate}
+
+\appendix
+\section{Reproduction}
+
+The repository contains all three splits (\texttt{benchmark/}), the final program (\texttt{results/bot-final/}), and snapshots of 35 versions (\texttt{results/milestones/}). On Python 3.10, this command verifies all three splits and recomputes the B0, B1, and Final scores:
+
+\begin{lstlisting}[style=pycode]
+python -B scripts/reproduce_l0.py
+\end{lstlisting}
+
+\section{Complete Score Record of 35 Versions}
+
+Table~\ref{tab:ledger} lists every version from the starter \texttt{B0} through Round 35 (\texttt{R35}; Round 2 was skipped during the startup check, leaving 34 editing rounds): the module edited, the check result, per-round and cumulative model requests, and the measured scores on all three splits.
+
+{\scriptsize
+\setlength{\tabcolsep}{1.5pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{longtable}{@{\extracolsep{\fill}}llcccccc@{}}
+  \caption{Complete score record of all 35 versions on Development, Validation, and Test} \label{tab:ledger} \\
+  \toprule
+  \textbf{Round} & \textbf{Module} & \textbf{Check} & \textbf{Reqs (cum.)} & \textbf{Dev passed (points)} & \textbf{4-turn} & \textbf{Val passed (points)} & \textbf{\color{AccentTeal}Test passed (points)} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{Round} & \textbf{Module} & \textbf{Check} & \textbf{Reqs (cum.)} & \textbf{Dev passed (points)} & \textbf{4-turn} & \textbf{Val passed (points)} & \textbf{\color{AccentTeal}Test passed (points)} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+    \texttt{B0} & \texttt{baseline} & Starter & 0 (0) & 0/240 (0/388) & 0/45 & 0/96 (0/149) & 0/96 (0/146) \\
+    \texttt{R01} & \texttt{formatting} & Kept & 8 (8) & 1/240 (1/388) & 0/45 & 1/96 (1/149) & 1/96 (1/146) \\
+    \texttt{R03} & \texttt{dialogue\_state} & Kept & 5 (13) & 5/240 (5/388) & 0/45 & 2/96 (2/149) & 1/96 (1/146) \\
+    \texttt{R04} & \texttt{answer\_routing} & Kept & 8 (21) & 16/240 (35/388) & 45/45 & 4/96 (13/149) & 4/96 (12/146) \\
+    \texttt{R05} & \texttt{followup} & Kept & 8 (29) & 20/240 (40/388) & 45/45 & 5/96 (14/149) & 4/96 (12/146) \\
+    {\color{SignalRed}\texttt{R06*}} & {\color{SignalRed}\texttt{knowledge}} & {\color{SignalRed}Reverted} & 4 (33) & 20/240 (40/388) & 45/45 & 5/96 (14/149) & 4/96 (12/146) \\
+    \texttt{R07} & \texttt{reasoning} & Kept & 8 (41) & 23/240 (43/388) & 45/45 & 7/96 (16/149) & 5/96 (13/146) \\
+    \texttt{R08} & \texttt{formatting} & Kept & 4 (45) & 27/240 (55/388) & 45/45 & 9/96 (22/149) & 7/96 (19/146) \\
+    \texttt{R09} & \texttt{knowledge} & Kept & 8 (53) & 32/240 (60/388) & 45/45 & 10/96 (23/149) & 8/96 (20/146) \\
+    \texttt{R10} & \texttt{followup} & Kept & 8 (61) & 34/240 (65/388) & 45/45 & 10/96 (23/149) & 8/96 (20/146) \\
+    \texttt{R11} & \texttt{reasoning} & Kept & 8 (69) & 38/240 (72/388) & 45/45 & 11/96 (24/149) & 8/96 (20/146) \\
+    \texttt{R12} & \texttt{formatting} & Kept & 8 (77) & 43/240 (77/388) & 45/45 & 12/96 (25/149) & 9/96 (21/146) \\
+    \texttt{R13} & \texttt{answer\_routing} & Kept & 8 (85) & 51/240 (101/388) & 45/45 & 17/96 (42/149) & 14/96 (37/146) \\
+    \texttt{R14} & \texttt{dialogue\_state} & Kept & 8 (93) & 55/240 (107/388) & 45/45 & 19/96 (44/149) & 15/96 (38/146) \\
+    \texttt{R15} & \texttt{followup} & Kept & 8 (101) & 57/240 (112/388) & 45/45 & 19/96 (44/149) & 15/96 (38/146) \\
+    \texttt{R16} & \texttt{reasoning} & Kept & 8 (109) & 61/240 (116/388) & 45/45 & 19/96 (44/149) & 15/96 (38/146) \\
+    \texttt{R17} & \texttt{formatting} & Kept & 8 (117) & 63/240 (122/388) & 45/45 & 21/96 (50/149) & 17/96 (44/146) \\
+    \texttt{R18} & \texttt{answer\_routing} & Kept & 8 (125) & 67/240 (131/388) & 45/45 & 22/96 (54/149) & 18/96 (47/146) \\
+    \texttt{R19} & \texttt{followup} & Kept & 8 (133) & 71/240 (135/388) & 45/45 & 22/96 (54/149) & 20/96 (49/146) \\
+    \texttt{R20} & \texttt{reasoning} & Kept & 8 (141) & 72/240 (136/388) & 45/45 & 22/96 (54/149) & 21/96 (50/146) \\
+    \texttt{R21} & \texttt{formatting} & Kept & 8 (149) & 76/240 (140/388) & 45/45 & 22/96 (54/149) & 21/96 (50/146) \\
+    \textbf{\color{Slate1}\texttt{R22}} & \textbf{\color{Slate1}\texttt{knowledge}} & \textbf{\color{Slate1}Kept (inflection)} & \textbf{\color{Slate1}8 (157)} & \textbf{\color{Slate1}80/240 (144/388)} & \textbf{\color{Slate1}45/45} & \textbf{\color{Slate1}25/96 (57/149)} & \textbf{\color{AccentTeal}24/96 (53/146)} \\
+    \texttt{R23} & \texttt{answer\_routing} & Kept & 8 (165) & 84/240 (152/388) & 45/45 & 26/96 (59/149) & 24/96 (53/146) \\
+    \texttt{R24} & \texttt{dialogue\_state} & Kept & 8 (173) & 88/240 (161/388) & 45/45 & 27/96 (61/149) & 25/96 (56/146) \\
+    \texttt{R25} & \texttt{followup} & Kept & 8 (181) & 90/240 (163/388) & 45/45 & 27/96 (61/149) & 25/96 (56/146) \\
+    \texttt{R26} & \texttt{reasoning} & Kept & 8 (189) & 94/240 (168/388) & 45/45 & 28/96 (62/149) & 26/96 (57/146) \\
+    \texttt{R27} & \texttt{formatting} & Kept & 8 (197) & 100/240 (186/388) & 45/45 & 28/96 (62/149) & 26/96 (57/146) \\
+    \texttt{R28} & \texttt{answer\_routing} & Kept & 8 (205) & 105/240 (200/388) & 45/45 & 28/96 (62/149) & 28/96 (64/146) \\
+    \texttt{R29} & \texttt{followup} & Kept & 8 (213) & 108/240 (205/388) & 45/45 & 28/96 (62/149) & 28/96 (64/146) \\
+    \texttt{R30} & \texttt{reasoning} & Kept & 7 (220) & 114/240 (211/388) & 45/45 & 28/96 (62/149) & 29/96 (65/146) \\
+    \texttt{R31} & \texttt{formatting} & Kept & 8 (228) & 118/240 (215/388) & 45/45 & 29/96 (63/149) & 30/96 (66/146) \\
+    \texttt{R32} & \texttt{answer\_routing} & Kept & 8 (236) & 122/240 (224/388) & 45/45 & 29/96 (63/149) & 30/96 (66/146) \\
+    {\color{InkMuted}\texttt{R33*}} & {\color{InkMuted}\texttt{knowledge}} & {\color{InkMuted}Uncommitted} & 8 (244) & 122/240 (224/388) & 45/45 & 29/96 (63/149) & 30/96 (66/146) \\
+    \texttt{R34} & \texttt{dialogue\_state} & Kept & 8 (252) & 124/240 (226/388) & 45/45 & 29/96 (63/149) & 30/96 (66/146) \\
+    \textbf{\texttt{R35}} & \textbf{\texttt{followup}} & \textbf{Kept} & \textbf{8 (260)} & \textbf{130/240 (233/388)} & \textbf{45/45} & \textbf{31/96 (65/149)} & \textbf{\color{AccentTeal}34/96 (70/146)} \\
+\end{longtable}
+}
+
+\end{document}

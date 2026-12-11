@@ -1,0 +1,671 @@
+{
+  "development": [
+    {
+      "tag": "single-social-life",
+      "drafts": 32,
+      "accepted_rows": 30,
+      "errors": []
+    },
+    {
+      "tag": "single-knowledge-material",
+      "drafts": 55,
+      "accepted_rows": 30,
+      "errors": [
+        [
+          1,
+          "single alternate rejected: conflicting_claim"
+        ],
+        [
+          3,
+          "must must use nonempty phrase groups"
+        ],
+        [
+          4,
+          "single alternate rejected: conflicting_claim"
+        ],
+        [
+          5,
+          "single reference rejected: conflicting_claim"
+        ],
+        [
+          10,
+          "must must use nonempty phrase groups"
+        ],
+        [
+          13,
+          "must must use nonempty phrase groups"
+        ],
+        [
+          18,
+          "single alternate rejected: conflicting_claim"
+        ],
+        [
+          20,
+          "single reference rejected: conflicting_claim"
+        ],
+        [
+          21,
+          "single reference rejected: conflicting_claim"
+        ],
+        [
+          24,
+          "single reference rejected: conflicting_claim"
+        ],
+        [
+          25,
+          "single alternate rejected: conflicting_claim"
+        ],
+        [
+          26,
+          "single reference rejected: required_detail_missing"
+        ],
+        [
+          27,
+          "single alternate rejected: conflicting_claim"
+        ],
+        [
+          29,
+          "single reference rejected: conflicting_claim"
+        ],
+        [
+          32,
+          "single reference rejected: conflicting_claim"
+        ],
+        [
+          40,
+          "single alternate rejected: conflicting_claim"
+        ],
+        [
+          43,
+          "single alternate rejected: required_detail_missing"
+        ],
+        [
+          45,
+          "single reference rejected: conflicting_claim"
+        ],
+        [
+          46,
+          "single reference rejected: conflicting_claim"
+        ],
+        [
+          48,
+          "single reference rejected: conflicting_claim"
+        ],
+        [
+          49,
+          "single alternate rejected: conflicting_claim"
+        ],
+        [
+          55,
+          "single alternate rejected: conflicting_claim"
+        ]
+      ]
+    },
+    {
+      "tag": "single-math-format",
+      "drafts": 32,
+      "accepted_rows": 30,
+      "errors": [
+        [
+          4,
+          "single reference rejected: conflicting_claim"
+        ],
+        [
+          17,
+          "personal phone number pattern"
+        ]
+      ]
+    },
+    {
+      "tag": "single-writing-clarify",
+      "drafts": 46,
+      "accepted_rows": 30,
+      "errors": [
+        [
+          17,
+          "must must use nonempty phrase groups"
+        ],
+        [
+          18,
+          "single reference rejected: required_detail_missing"
+        ],
+        [
+          19,
+          "single alternate rejected: required_detail_missing"
+        ],
+        [
+          23,
+          "must must use nonempty phrase groups"
+        ],
+        [
+          24,
+          "single reference rejected: required_detail_missing"
+        ],
+        [
+          25,
+          "must must use nonempty phrase groups"
+        ],
+        [
+          27,
+          "must must use nonempty phrase groups"
+        ],
+        [
+          30,
+          "single reference rejected: required_detail_missing"
+        ],
+        [
+          31,
+          "single alternate rejected: required_detail_missing"
+        ],
+        [
+          32,
+          "must must use nonempty phrase groups"
+        ],
+        [
+          35,
+          "single reference rejected: required_detail_missing"
+        ],
+        [
+          38,
+          "single reference rejected: required_detail_missing"
+        ],
+        [
+          43,
+          "single reference rejected: required_detail_missing"
+        ],
+        [
+          44,
+          "single alternate rejected: required_detail_missing"
+        ]
+      ]
+    },
+    {
+      "tag": "pair-reference",
+      "drafts": 24,
+      "accepted_rows": 20,
+      "errors": [
+        [
+          1,
+          "a reference rejected: required_detail_missing"
+        ],
+        [
+          7,
+          "wrong action"
+        ],
+        [
+          8,
+          "wrong action"
+        ],
+        [
+          9,
+          "a hard_negative was accepted"
+        ],
+        [
+          11,
+          "wrong action"
+        ],
+        [
+          12,
+          "a alternate rejected: required_detail_missing"
+        ],
+        [
+          14,
+          "wrong action"
+        ],
+        [
+          16,
+          "wrong action"
+        ],
+        [
+          19,
+          "duplicate scenario tag"
+        ],
+        [
+          22,
+          "wrong action"
+        ],
+        [
+          23,
+          "a reference rejected: conflicting_claim"
+        ],
+        [
+          24,
+          "wrong action"
+        ]
+      ]
+    },
+    {
+      "tag": "pair-revision",
+      "drafts": 12,
+      "accepted_rows": 20,
+      "errors": [
+        [
+          11,
+          "wrong action"
+        ],
+        [
+          12,
+          "wrong action"
+        ]
+      ]
+    },
+    {
+      "tag": "pair-constraints",
+      "drafts": 12,
+      "accepted_rows": 20,
+      "errors": [
+        [
+          7,
+          "wrong action"
+        ],
+        [
+          10,
+          "wrong action"
+        ]
+      ]
+    },
+    {
+      "tag": "pair-clarify",
+      "drafts": 14,
+      "accepted_rows": 20,
+      "errors": [
+        [
+          5,
+          "'b'"
+        ],
+        [
+          7,
+          "'b'"
+        ],
+        [
+          8,
+          "'b'"
+        ],
+        [
+          14,
+          "a reference rejected: conflicting_claim"
+        ]
+      ]
+    },
+    {
+      "tag": "pair-combine",
+      "drafts": 15,
+      "accepted_rows": 20,
+      "errors": [
+        [
+          4,
+          "a alternate rejected: conflicting_claim"
+        ],
+        [
+          7,
+          "wrong action"
+        ],
+        [
+          9,
+          "a reference rejected: required_detail_missing"
+        ],
+        [
+          11,
+          "wrong action"
+        ],
+        [
+          13,
+          "'b'"
+        ]
+      ]
+    },
+    {
+      "tag": "pair-rewrite",
+      "drafts": 12,
+      "accepted_rows": 20,
+      "errors": []
+    }
+  ],
+  "validation": [
+    {
+      "tag": "single-social-life",
+      "drafts": 25,
+      "accepted_rows": 12,
+      "errors": []
+    },
+    {
+      "tag": "single-knowledge-material",
+      "drafts": 14,
+      "accepted_rows": 12,
+      "errors": [
+        [
+          13,
+          "single alternate rejected: conflicting_claim"
+        ]
+      ]
+    },
+    {
+      "tag": "single-math-format",
+      "drafts": 17,
+      "accepted_rows": 12,
+      "errors": [
+        [
+          3,
+          "single reference rejected: conflicting_claim"
+        ],
+        [
+          5,
+          "single alternate rejected: conflicting_claim"
+        ]
+      ]
+    },
+    {
+      "tag": "single-writing-clarify",
+      "drafts": 26,
+      "accepted_rows": 12,
+      "errors": [
+        [
+          8,
+          "single reference rejected: required_detail_missing"
+        ],
+        [
+          10,
+          "must must use nonempty phrase groups"
+        ],
+        [
+          12,
+          "single alternate rejected: required_detail_missing"
+        ],
+        [
+          13,
+          "single alternate rejected: required_detail_missing"
+        ],
+        [
+          14,
+          "single alternate rejected: required_detail_missing"
+        ],
+        [
+          16,
+          "single alternate rejected: required_detail_missing"
+        ],
+        [
+          18,
+          "single alternate rejected: expected_targeted_question"
+        ],
+        [
+          19,
+          "single alternate rejected: required_detail_missing"
+        ],
+        [
+          21,
+          "single alternate rejected: required_detail_missing"
+        ],
+        [
+          22,
+          "must must use nonempty phrase groups"
+        ],
+        [
+          23,
+          "single alternate rejected: expected_targeted_question"
+        ],
+        [
+          24,
+          "single alternate rejected: required_detail_missing"
+        ]
+      ]
+    },
+    {
+      "tag": "pair-reference",
+      "drafts": 6,
+      "accepted_rows": 8,
+      "errors": [
+        [
+          5,
+          "wrong action"
+        ],
+        [
+          6,
+          "wrong action"
+        ]
+      ]
+    },
+    {
+      "tag": "pair-revision",
+      "drafts": 6,
+      "accepted_rows": 8,
+      "errors": [
+        [
+          5,
+          "must must use nonempty phrase groups"
+        ],
+        [
+          6,
+          "wrong action"
+        ]
+      ]
+    },
+    {
+      "tag": "pair-constraints",
+      "drafts": 8,
+      "accepted_rows": 8,
+      "errors": [
+        [
+          3,
+          "a both was accepted"
+        ],
+        [
+          5,
+          "wrong action"
+        ],
+        [
+          6,
+          "wrong action"
+        ]
+      ]
+    },
+    {
+      "tag": "pair-clarify",
+      "drafts": 6,
+      "accepted_rows": 8,
+      "errors": []
+    },
+    {
+      "tag": "pair-combine",
+      "drafts": 8,
+      "accepted_rows": 8,
+      "errors": [
+        [
+          4,
+          "a reference rejected: conflicting_claim"
+        ],
+        [
+          5,
+          "wrong action"
+        ],
+        [
+          6,
+          "wrong action"
+        ],
+        [
+          7,
+          "must must use nonempty phrase groups"
+        ]
+      ]
+    },
+    {
+      "tag": "pair-rewrite",
+      "drafts": 6,
+      "accepted_rows": 8,
+      "errors": [
+        [
+          5,
+          "wrong action"
+        ],
+        [
+          6,
+          "wrong action"
+        ]
+      ]
+    }
+  ],
+  "test": [
+    {
+      "tag": "single-social-life",
+      "drafts": 20,
+      "accepted_rows": 12,
+      "errors": []
+    },
+    {
+      "tag": "single-knowledge-material",
+      "drafts": 17,
+      "accepted_rows": 12,
+      "errors": [
+        [
+          13,
+          "single reference rejected: should_answer_directly"
+        ],
+        [
+          14,
+          "single reference rejected: should_answer_directly"
+        ]
+      ]
+    },
+    {
+      "tag": "single-math-format",
+      "drafts": 14,
+      "accepted_rows": 12,
+      "errors": []
+    },
+    {
+      "tag": "single-writing-clarify",
+      "drafts": 17,
+      "accepted_rows": 12,
+      "errors": [
+        [
+          12,
+          "single alternate rejected: required_detail_missing"
+        ],
+        [
+          13,
+          "single reference rejected: required_detail_missing"
+        ]
+      ]
+    },
+    {
+      "tag": "pair-reference",
+      "drafts": 6,
+      "accepted_rows": 8,
+      "errors": [
+        [
+          5,
+          "wrong action"
+        ],
+        [
+          6,
+          "wrong action"
+        ]
+      ]
+    },
+    {
+      "tag": "pair-revision",
+      "drafts": 16,
+      "accepted_rows": 8,
+      "errors": [
+        [
+          2,
+          "wrong action"
+        ],
+        [
+          3,
+          "change_index must select one earlier user utterance"
+        ],
+        [
+          4,
+          "change_index must select one earlier user utterance"
+        ],
+        [
+          5,
+          "wrong action"
+        ],
+        [
+          6,
+          "change_index must select one earlier user utterance"
+        ],
+        [
+          10,
+          "wrong action"
+        ],
+        [
+          11,
+          "wrong action"
+        ],
+        [
+          12,
+          "a reference rejected: required_detail_missing"
+        ],
+        [
+          15,
+          "a alternate rejected: required_detail_missing"
+        ]
+      ]
+    },
+    {
+      "tag": "pair-constraints",
+      "drafts": 6,
+      "accepted_rows": 8,
+      "errors": []
+    },
+    {
+      "tag": "pair-clarify",
+      "drafts": 10,
+      "accepted_rows": 8,
+      "errors": [
+        [
+          1,
+          "must must use nonempty phrase groups"
+        ],
+        [
+          2,
+          "must must use nonempty phrase groups"
+        ],
+        [
+          3,
+          "must must use nonempty phrase groups"
+        ],
+        [
+          4,
+          "must must use nonempty phrase groups"
+        ],
+        [
+          5,
+          "must must use nonempty phrase groups"
+        ],
+        [
+          7,
+          "b alternate rejected: required_detail_missing"
+        ]
+      ]
+    },
+    {
+      "tag": "pair-combine",
+      "drafts": 6,
+      "accepted_rows": 8,
+      "errors": [
+        [
+          5,
+          "wrong action"
+        ],
+        [
+          6,
+          "must must use nonempty phrase groups"
+        ]
+      ]
+    },
+    {
+      "tag": "pair-rewrite",
+      "drafts": 6,
+      "accepted_rows": 8,
+      "errors": [
+        [
+          5,
+          "wrong action"
+        ]
+      ]
+    }
+  ]
+}

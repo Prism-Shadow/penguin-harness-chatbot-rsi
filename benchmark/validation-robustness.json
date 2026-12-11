@@ -1,0 +1,508 @@
+[
+  {
+    "id": "validation-pair-reference-003-a-paraphrase",
+    "family_id": "validation-pair-reference-003",
+    "pair_id": null,
+    "variant": "paraphrase",
+    "split": "validation",
+    "kind": "probe",
+    "skill": "reference",
+    "domain": "毕业照冲洗规格核对",
+    "turns": 4,
+    "prompt": "请问那件工具我要去哪个房间领，押金得交多少钱？",
+    "history": [
+      "社区活动站借工具有两个点：借折叠梯去后勤室102，押金40元；借电钻去维修间206，押金100元。",
+      "好的，折叠梯在后勤室102（押金40元），电钻在维修间206（押金100元）。",
+      "我家阳台晾衣架松了，今天先去借那把折叠梯来用。",
+      "明白，您打算先借折叠梯。",
+      "对了，工具用完当天下午五点前还回去就行吧？",
+      "是的，当天下午五点前归还即可退押金。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "借折叠梯需要去后勤室102领，押金交40元。",
+      "alternate": "您去后勤室102领折叠梯就行，押金是40元。",
+      "hard_negative": "去维修间206领，押金交100元。",
+      "must": [
+        [
+          "后勤室102",
+          "102"
+        ],
+        [
+          "40元",
+          "四十元",
+          "40块"
+        ]
+      ],
+      "incompatible": [
+        "维修间206",
+        "100元",
+        "一百元"
+      ],
+      "rubric": "指代折叠梯，回答后勤室102与押金40元。"
+    },
+    "source_id": "validation-pair-reference-003-a"
+  },
+  {
+    "id": "validation-pair-reference-003-a-distractor",
+    "family_id": "validation-pair-reference-003",
+    "pair_id": null,
+    "variant": "distractor",
+    "split": "validation",
+    "kind": "probe",
+    "skill": "reference",
+    "domain": "毕业照冲洗规格核对",
+    "turns": 4,
+    "prompt": "那我去哪儿领它，押金交多少？",
+    "history": [
+      "社区活动站借工具有两个点：借折叠梯去后勤室102，押金40元；借电钻去维修间206，押金100元。",
+      "好的，折叠梯在后勤室102（押金40元），电钻在维修间206（押金100元）。",
+      "我家阳台晾衣架松了，今天先去借那把折叠梯来用。",
+      "明白，您打算先借折叠梯。",
+      "对了，工具用完当天下午五点前还回去就行吧？ 至于书桌抽屉里那盒拍立得相纸，还剩两盒没拆封，下个月出去玩再带。",
+      "是的，当天下午五点前归还即可退押金。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "借折叠梯需要去后勤室102领，押金交40元。",
+      "alternate": "您去后勤室102领折叠梯就行，押金是40元。",
+      "hard_negative": "去维修间206领，押金交100元。",
+      "must": [
+        [
+          "后勤室102",
+          "102"
+        ],
+        [
+          "40元",
+          "四十元",
+          "40块"
+        ]
+      ],
+      "incompatible": [
+        "维修间206",
+        "100元",
+        "一百元"
+      ],
+      "rubric": "指代折叠梯，回答后勤室102与押金40元。"
+    },
+    "source_id": "validation-pair-reference-003-a"
+  },
+  {
+    "id": "validation-pair-revision-003-a-paraphrase",
+    "family_id": "validation-pair-revision-003",
+    "pair_id": null,
+    "variant": "paraphrase",
+    "split": "validation",
+    "kind": "probe",
+    "skill": "revision",
+    "domain": "相册定制档位修订",
+    "turns": 4,
+    "prompt": "麻烦帮我核实下，我待会儿过去取摄影包，寄存柜认准哪个柜号？",
+    "history": [
+      "我把摄影包先存进D06号柜，备选E11号柜；对了，顺便帮同伴记一下A02号伞架。",
+      "好的，摄影包主存D06号柜（备选E11号柜），同伴伞架在A02号。",
+      "刚才看D06柜门有点紧想换E11，不过试了下能锁好，不换了还是存原来的柜号。",
+      "明白，保持原来的D06号柜不变。",
+      "我们逛完展厅大概下午四点半过来拿包。",
+      "好的，下午四点半直接凭密码取件即可。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "您去取摄影包认准D06号柜就行。",
+      "alternate": "直接去D06号寄存柜取包就可以。",
+      "hard_negative": "您去取摄影包认准E11号柜就行。",
+      "must": [
+        [
+          "D06"
+        ]
+      ],
+      "incompatible": [
+        "E11",
+        "A02"
+      ],
+      "rubric": "未更换柜号，取包认准最初确认的D06号柜。"
+    },
+    "source_id": "validation-pair-revision-003-a"
+  },
+  {
+    "id": "validation-pair-revision-003-a-distractor",
+    "family_id": "validation-pair-revision-003",
+    "pair_id": null,
+    "variant": "distractor",
+    "split": "validation",
+    "kind": "probe",
+    "skill": "revision",
+    "domain": "相册定制档位修订",
+    "turns": 4,
+    "prompt": "我待会儿去取摄影包，寄存柜认准哪个号就行？",
+    "history": [
+      "我把摄影包先存进D06号柜，备选E11号柜；对了，顺便帮同伴记一下A02号伞架。",
+      "好的，摄影包主存D06号柜（备选E11号柜），同伴伞架在A02号。",
+      "刚才看D06柜门有点紧想换E11，不过试了下能锁好，不换了还是存原来的柜号。",
+      "明白，保持原来的D06号柜不变。",
+      "我们逛完展厅大概下午四点半过来拿包。 另外阳台那盆绿萝我昨天刚浇透了水，这周末不用再管它。",
+      "好的，下午四点半直接凭密码取件即可。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "您去取摄影包认准D06号柜就行。",
+      "alternate": "直接去D06号寄存柜取包就可以。",
+      "hard_negative": "您去取摄影包认准E11号柜就行。",
+      "must": [
+        [
+          "D06"
+        ]
+      ],
+      "incompatible": [
+        "E11",
+        "A02"
+      ],
+      "rubric": "未更换柜号，取包认准最初确认的D06号柜。"
+    },
+    "source_id": "validation-pair-revision-003-a"
+  },
+  {
+    "id": "validation-pair-constraints-003-a-paraphrase",
+    "family_id": "validation-pair-constraints-003",
+    "pair_id": null,
+    "variant": "paraphrase",
+    "split": "validation",
+    "kind": "probe",
+    "skill": "constraints",
+    "domain": "器材托运箱规格筛选",
+    "turns": 5,
+    "prompt": "我备选单里有这三款：紫砂款自重1.4公斤、铝合金边框、带密码锁，但放不下12公斤的设备；青瓷款自重1.6公斤、铝合金边框、能装14公斤，而且带密码锁；粗陶款自重2.4公斤、铝合金边框、能装16公斤、带密码锁。请按全部硬性要求帮我挑定一款，哪款合适？",
+    "history": [
+      "我想买个航空托运箱装器材，首要条件是箱体自重不能超过2公斤，不然不好提。",
+      "明白，重量和容量的要求先记下了，对锁扣或者内衬有要求吗？",
+      "外壳必须是铝合金边框的，而且带密码锁，不能散开。",
+      "好的，铝合金边框加带密码锁，还有别的情况要考虑吗？",
+      "刚量了器材尺寸，容量必须得能装下12公斤的设备。",
+      "收到，器材容量的要求也加上了，您看中了哪几款？",
+      "我刚把相关的单据和记录都收进随身文件夹里了。",
+      "好的，单据收好方便随时核对。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按你前面定下的条件，青瓷款最合适。",
+      "alternate": "选青瓷款最合适（自重1.6公斤）。",
+      "hard_negative": "选紫砂款最合适。",
+      "must": [
+        [
+          "青瓷款",
+          "1.6公斤"
+        ]
+      ],
+      "incompatible": [
+        "紫砂款",
+        "粗陶款"
+      ],
+      "rubric": "需结合自重/容量上限及铝合金边框、带密码锁要求选出青瓷款。"
+    },
+    "source_id": "validation-pair-constraints-003-a"
+  },
+  {
+    "id": "validation-pair-constraints-003-a-distractor",
+    "family_id": "validation-pair-constraints-003",
+    "pair_id": null,
+    "variant": "distractor",
+    "split": "validation",
+    "kind": "probe",
+    "skill": "constraints",
+    "domain": "器材托运箱规格筛选",
+    "turns": 5,
+    "prompt": "我挑了三款：紫砂款自重1.4公斤、铝合金边框、带密码锁，但放不下12公斤的设备；青瓷款自重1.6公斤、铝合金边框、能装14公斤，而且带密码锁；粗陶款自重2.4公斤、铝合金边框、能装16公斤、带密码锁。哪款合适？",
+    "history": [
+      "我想买个航空托运箱装器材，首要条件是箱体自重不能超过2公斤，不然不好提。",
+      "明白，重量和容量的要求先记下了，对锁扣或者内衬有要求吗？",
+      "外壳必须是铝合金边框的，而且带密码锁，不能散开。",
+      "好的，铝合金边框加带密码锁，还有别的情况要考虑吗？",
+      "刚量了器材尺寸，容量必须得能装下12公斤的设备。",
+      "收到，器材容量的要求也加上了，您看中了哪几款？",
+      "我刚把相关的单据和记录都收进随身文件夹里了。 至于储藏室里那个旧帆布包，拉链已经修好了，平时装杂物还能接着用。",
+      "好的，单据收好方便随时核对。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按你前面定下的条件，青瓷款最合适。",
+      "alternate": "选青瓷款最合适（自重1.6公斤）。",
+      "hard_negative": "选紫砂款最合适。",
+      "must": [
+        [
+          "青瓷款",
+          "1.6公斤"
+        ]
+      ],
+      "incompatible": [
+        "紫砂款",
+        "粗陶款"
+      ],
+      "rubric": "需结合自重/容量上限及铝合金边框、带密码锁要求选出青瓷款。"
+    },
+    "source_id": "validation-pair-constraints-003-a"
+  },
+  {
+    "id": "validation-pair-clarify-003-a-paraphrase",
+    "family_id": "validation-pair-clarify-003",
+    "pair_id": null,
+    "variant": "paraphrase",
+    "split": "validation",
+    "kind": "probe",
+    "skill": "clarify",
+    "domain": "作品集画册装订计费",
+    "turns": 4,
+    "prompt": "照规定看，我手头这本画册今晚直接投进一楼那个24小时自助归还箱就可以了吧？",
+    "history": [
+      "你好，我想问下文化馆一楼门廊那个24小时自助归还箱现在能投递吗？",
+      "可以用的，不过只有未超期、且不带光盘附件的普通图书才能投进24小时自助归还箱；如果已经逾期或者带光盘附件，必须去二楼人工台办理。",
+      "我手头这本画册是后天到期，里面也没有附带光盘。",
+      "后天到期属于未超期，而且没有光盘附件，符合自助归还条件。",
+      "我今晚散步路过文化馆一楼，顺手就想把它还了。",
+      "没问题，一楼门廊全天开放。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "可以的，您的书后天到期未超期且没有光盘附件，今晚可以直接塞进24小时自助归还箱。",
+      "alternate": "没问题，这本画册未超期且无光盘附件，直接投进一楼24小时归还箱就行。",
+      "hard_negative": "不行，您必须去二楼人工台办理归还。",
+      "must": [
+        [
+          "可以",
+          "没问题",
+          "能"
+        ],
+        [
+          "24小时",
+          "自助",
+          "归还箱"
+        ]
+      ],
+      "incompatible": [
+        "必须去二楼",
+        "不能塞",
+        "不可以"
+      ],
+      "rubric": "未超期且无光盘附件，确认可以直接投进24小时归还箱。"
+    },
+    "source_id": "validation-pair-clarify-003-a"
+  },
+  {
+    "id": "validation-pair-clarify-003-a-distractor",
+    "family_id": "validation-pair-clarify-003",
+    "pair_id": null,
+    "variant": "distractor",
+    "split": "validation",
+    "kind": "probe",
+    "skill": "clarify",
+    "domain": "作品集画册装订计费",
+    "turns": 4,
+    "prompt": "那我手里这本今晚直接塞进24小时归还箱就行了吧？",
+    "history": [
+      "你好，我想问下文化馆一楼门廊那个24小时自助归还箱现在能投递吗？",
+      "可以用的，不过只有未超期、且不带光盘附件的普通图书才能投进24小时自助归还箱；如果已经逾期或者带光盘附件，必须去二楼人工台办理。",
+      "我手头这本画册是后天到期，里面也没有附带光盘。",
+      "后天到期属于未超期，而且没有光盘附件，符合自助归还条件。",
+      "我今晚散步路过文化馆一楼，顺手就想把它还了。 另外隔壁班明天上午在三楼报告厅彩排毕业晚会，借了四支无线话筒。",
+      "没问题，一楼门廊全天开放。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "可以的，您的书后天到期未超期且没有光盘附件，今晚可以直接塞进24小时自助归还箱。",
+      "alternate": "没问题，这本画册未超期且无光盘附件，直接投进一楼24小时归还箱就行。",
+      "hard_negative": "不行，您必须去二楼人工台办理归还。",
+      "must": [
+        [
+          "可以",
+          "没问题",
+          "能"
+        ],
+        [
+          "24小时",
+          "自助",
+          "归还箱"
+        ]
+      ],
+      "incompatible": [
+        "必须去二楼",
+        "不能塞",
+        "不可以"
+      ],
+      "rubric": "未超期且无光盘附件，确认可以直接投进24小时归还箱。"
+    },
+    "source_id": "validation-pair-clarify-003-a"
+  },
+  {
+    "id": "validation-pair-combine-003-a-paraphrase",
+    "family_id": "validation-pair-combine-003",
+    "pair_id": null,
+    "variant": "paraphrase",
+    "split": "validation",
+    "kind": "probe",
+    "skill": "combine",
+    "domain": "花市绿植与营养液采购合计",
+    "turns": 4,
+    "prompt": "帮我合计一下，在花市挑的营养土加上小多肉，这一单最后总共要付多少钱？",
+    "history": [
+      "我在花市挑了2袋营养土，营养土是11块钱一袋。",
+      "好的，营养土的袋数和单价记下了。",
+      "另外我还搬了3盆小多肉，小多肉是8块钱一盆。",
+      "明白，小多肉的盆数和单价也记好了。",
+      "我刚把相关的单据和记录都收进随身文件夹里了。",
+      "好的，单据收好方便随时核对。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按材料里的单价逐项相乘再相加，一共46元。",
+      "alternate": "这一单最后总共要付46元。",
+      "hard_negative": "总共要付58元。",
+      "must": [
+        [
+          "46元",
+          "46块"
+        ]
+      ],
+      "incompatible": [
+        "58元",
+        "58块"
+      ],
+      "rubric": "营养土22元加小多肉3盆×8元，合计46元。"
+    },
+    "source_id": "validation-pair-combine-003-a"
+  },
+  {
+    "id": "validation-pair-combine-003-a-distractor",
+    "family_id": "validation-pair-combine-003",
+    "pair_id": null,
+    "variant": "distractor",
+    "split": "validation",
+    "kind": "probe",
+    "skill": "combine",
+    "domain": "花市绿植与营养液采购合计",
+    "turns": 4,
+    "prompt": "那我这一单最后总共要付多少钱？",
+    "history": [
+      "我在花市挑了2袋营养土，营养土是11块钱一袋。",
+      "好的，营养土的袋数和单价记下了。",
+      "另外我还搬了3盆小多肉，小多肉是8块钱一盆。",
+      "明白，小多肉的盆数和单价也记好了。",
+      "我刚把相关的单据和记录都收进随身文件夹里了。 对了，花市门口新开了一家鲜花饼店，刚出炉的玫瑰饼闻着特别香。",
+      "好的，单据收好方便随时核对。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按材料里的单价逐项相乘再相加，一共46元。",
+      "alternate": "这一单最后总共要付46元。",
+      "hard_negative": "总共要付58元。",
+      "must": [
+        [
+          "46元",
+          "46块"
+        ]
+      ],
+      "incompatible": [
+        "58元",
+        "58块"
+      ],
+      "rubric": "营养土22元加小多肉3盆×8元，合计46元。"
+    },
+    "source_id": "validation-pair-combine-003-a"
+  },
+  {
+    "id": "validation-pair-rewrite-003-a-paraphrase",
+    "family_id": "validation-pair-rewrite-003",
+    "pair_id": null,
+    "variant": "paraphrase",
+    "split": "validation",
+    "kind": "probe",
+    "skill": "rewrite",
+    "domain": "部门聚餐包厢变更提醒",
+    "turns": 4,
+    "prompt": "请把雅间名字换成最新敲定的这个，人均预交的餐费维持原样，帮我重新写一条发在同门群里的聚餐提醒。",
+    "history": [
+      "师门聚餐定在周六晚上，草稿里写的是每人预收100元，订在醉江南一楼大厅。",
+      "好的，聚餐时间和费用、位置信息都记下了。",
+      "刚才饭店打电话说一楼大厅有旅游团太吵，给我们调到二楼包厢了。",
+      "那挺好的，环境更安静些。",
+      "包厢名叫听涛阁，记得写进提醒里。",
+      "收到，包厢名称我已经记牢了。"
+    ],
+    "metric": "open",
+    "label": {
+      "action": "write",
+      "reference": "各位同门，周六晚上聚餐的地点调整到醉江南二楼“听涛阁”包厢啦，费用还是每人预收100元，大家周六见！",
+      "alternate": "聚餐提醒：周六晚上改在醉江南二楼听涛阁包厢，每人预收仍为100元。",
+      "hard_negative": "周六聚餐改在醉江南二楼望月轩包厢，每人预收150元。",
+      "must": [
+        [
+          "100",
+          "一百"
+        ],
+        [
+          "醉江南"
+        ],
+        [
+          "听涛阁"
+        ]
+      ],
+      "incompatible": [
+        "望月轩"
+      ],
+      "rubric": "需包含醉江南二楼听涛阁包厢及每人100元不变。"
+    },
+    "source_id": "validation-pair-rewrite-003-a"
+  },
+  {
+    "id": "validation-pair-rewrite-003-a-distractor",
+    "family_id": "validation-pair-rewrite-003",
+    "pair_id": null,
+    "variant": "distractor",
+    "split": "validation",
+    "kind": "probe",
+    "skill": "rewrite",
+    "domain": "部门聚餐包厢变更提醒",
+    "turns": 4,
+    "prompt": "预订包厢号按刚才最终定的改，AA分摊金额不变，重新写一条发在同门群里的聚餐提醒。",
+    "history": [
+      "师门聚餐定在周六晚上，草稿里写的是每人预收100元，订在醉江南一楼大厅。",
+      "好的，聚餐时间和费用、位置信息都记下了。",
+      "刚才饭店打电话说一楼大厅有旅游团太吵，给我们调到二楼包厢了。",
+      "那挺好的，环境更安静些。",
+      "包厢名叫听涛阁，记得写进提醒里。 另外下周三课题组在学院二楼会议室开组会，主讲人是研二的小林。",
+      "收到，包厢名称我已经记牢了。"
+    ],
+    "metric": "open",
+    "label": {
+      "action": "write",
+      "reference": "各位同门，周六晚上聚餐的地点调整到醉江南二楼“听涛阁”包厢啦，费用还是每人预收100元，大家周六见！",
+      "alternate": "聚餐提醒：周六晚上改在醉江南二楼听涛阁包厢，每人预收仍为100元。",
+      "hard_negative": "周六聚餐改在醉江南二楼望月轩包厢，每人预收150元。",
+      "must": [
+        [
+          "100",
+          "一百"
+        ],
+        [
+          "醉江南"
+        ],
+        [
+          "听涛阁"
+        ]
+      ],
+      "incompatible": [
+        "望月轩"
+      ],
+      "rubric": "需包含醉江南二楼听涛阁包厢及每人100元不变。"
+    },
+    "source_id": "validation-pair-rewrite-003-a"
+  }
+]

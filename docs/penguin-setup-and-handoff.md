@@ -37,6 +37,4 @@ The default manually created conversation uses a review role and `deny-all` appr
 1. Freeze data, labels, scoring and fingerprints. In parallel, verify workspace writes, denied reads across accounts, candidate handoff and active-task interruption with fake materials.
 2. Give developers only their current work order: workspace, parent, role, allowed files, public failures, expected change, possible regressions and request limit. Do not ask them to act as the evaluator or advance the global schedule.
 3. Count actual service request events. A CLI wait timeout may leave a task running. The controller must interrupt, poll for `idle` and reconcile usage before considering the session stopped.
-4. After optimization ends, send frozen candidates to independent validation. Lock the final version before testing. Neither hidden questions nor scores feed the development loop.
-
-The [initial review](argon-initialization-review.md) and [fake-data record](fake-data-preflight.md) describe early checks, not a current runtime health certificate. Repeat launch preflight against the revision and environment you will actually use.
+4. After optimization ends, send frozen candidates to independent validation. Lock the final version before testing. Neither hidden questions nor scores feed the development loop. Always repeat launch preflight against the revision and environment you will actually use.

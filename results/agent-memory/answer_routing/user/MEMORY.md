@@ -1,0 +1,1 @@
+- [Autoresearch RSI State](rsi-state.md) — Reply composition and fallback kept 6/6 rounds (single/social=9/15, single/life=8/15, single/writing=13/15; detail_missing=15); last R32=accepted

@@ -1,6 +1,10 @@
 # Reproduce the development workflow
 
-The public checkout can reproduce B0, B1, agent commits, public scoring and local round history. Independent validation and testing additionally require the sealed files held by the evaluator. Do not substitute development questions and call them hidden tests.
+All three benchmark splits (`development.json`, `validation.json`, `test.json`, and their `-robustness.json` probes), the evolved chatbot milestones (`results/milestones/B0`, `B1`, `results/bot-final`), the 35-snapshot score ledger (`results/`), and the bilingual report sources (`report/`) are included directly in this repository.
+
+- **Level 0 (`L0`, seconds on CPU, zero cost):** Run `python3 -B scripts/reproduce_l0.py` to verify all three benchmark splits and recompute the exact `B0`, `B1`, and `Final` scores on Development, Validation, and Test, or `python3 -B report/make_figures.py` to regenerate all five bilingual report figures.
+- **Level 1 (`L1`, ~1 hour, 260 `deepseek-flash` requests):** Re-run the 34-round multi-agent RSI coding loop and independent evaluation from `B0` using the steps below. During a live `L1` run, copy `benchmark/validation*.json` and `benchmark/test*.json` into the evaluator account's `0700` directory (`$EVALUATOR_SEALED_DIR`) and remove them from the optimizer's source checkout (`$OPT_SOURCE`) so coding agents cannot read validation or test items during optimization.
+- **Level 2 (`L2`, corpus authoring & blind review):** Scripts and audit records for generating and auditing the three benchmark splits live under `benchmark/authoring/`.
 
 ## 1. Environment and accounts
 

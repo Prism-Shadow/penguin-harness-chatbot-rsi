@@ -1,0 +1,1 @@
+- [Autoresearch RSI State](rsi-state.md) — Conversation state kept 4/4 rounds (pair/revision=10/20, pair/constraints=8/20, pair/reference=6/20, pair/combine=14/20; fact_error=1, detail_missing=45); last R34=accepted

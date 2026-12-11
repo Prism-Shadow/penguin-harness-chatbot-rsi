@@ -41,8 +41,12 @@ def main():
         result = {name:verify(name,source/(name+".json"),source/(name+"-robustness.json"),
                               manifest["decks"][name]) for name in ("validation","test")}
     else:
-        result = {"development":verify("development",HERE/"development.json",HERE/"development-robustness.json",
-                                        manifest["decks"]["development"])}
+        splits = ["development"]
+        for name in ("validation", "test"):
+            if (HERE / f"{name}.json").is_file() and (HERE / f"{name}-robustness.json").is_file():
+                splits.append(name)
+        result = {name:verify(name,HERE/(name+".json"),HERE/(name+"-robustness.json"),
+                              manifest["decks"][name]) for name in splits}
     print(json.dumps(result,ensure_ascii=False))
 
 

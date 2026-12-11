@@ -1,0 +1,1 @@
+- [Autoresearch RSI State](rsi-state.md) — Formatting and revision kept 7/7 rounds (single/format=14/15, pair/rewrite=12/20; fact_error=1, detail_missing=8); last R31=accepted

@@ -1,0 +1,1 @@
+- [Autoresearch RSI State](rsi-state.md) — Clarification and follow-ups kept 7/7 rounds (single/clarify=5/15, pair/clarify=10/20, pair/reference=6/20, pair/revision=10/20, pair/constraints=8/20; fact_error=1, detail_missing=48, action_mismatch=11); last R35=accepted

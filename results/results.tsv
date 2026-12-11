@@ -1,0 +1,36 @@
+round	lane	commit	status	dev_rank	total_passed	keypoints	requests	seconds	hypothesis
+0	baseline	76d4c2281eca	baseline	0/0/0	0	0	0	0.0	Initial fallback B0
+1	formatting	607b54d45108	keep	0/1/0	1	1	8	130.23	formatting: implement order-preserving list deduplication and custom delimiter joining | Change: Add bot/formatting.py u
+3	dialogue_state	198d3414d723	keep	2/1/0	5	5	5	95.06	dialogue_state: implement multi-turn meter difference aggregation and shared bill splitting | Change: Add bot/memory.py 
+4	answer_routing	ae90371074fa	keep	5/1/5	16	35	8	256.44	answer_routing: implement empathy, notice drafting, and five-tier confidence routing | Change: Add bot/answer_routing.py
+5	followup	4e57fedff4cd	keep	7/1/5	20	40	8	193.59	followup: consolidate self-checked multi-turn clarification candidate | Change: Update bot/lanes/followup/clarify.py and
+6	knowledge	f92dca775e1d	discard	7/6/4	24	44	4	86.6	knowledge: answer stable factual and idiom-normalization questions via concept-slot matching | Change: Add bot/knowledge
+7	reasoning	75eeea4a7875	keep	7/4/5	23	43	8	191.33	reasoning: consolidate self-checked arithmetic and material candidate | Change: Update bot/lanes/reasoning/math.py and c
+8	formatting	d8a3133933a2	keep	9/4/5	27	55	4	105.04	formatting: rewrite multi-turn item transfer and sharing posts after revisions | Change: Add bot/lanes/formatting/rewrit
+9	knowledge	6ba71b92b3c6	keep	9/9/5	32	60	8	138.22	knowledge: answer stable factual and lexical usage questions with concept-slot guards | Change: Update bot/knowledge.py 
+10	followup	0d00ee851da8	keep	10/9/5	34	65	8	93.8	followup: add multi-turn option reference resolution plugin | Change: Add bot/lanes/followup/reference.py guarded by len
+11	reasoning	e11b1711ed94	keep	10/13/5	38	72	8	195.47	reasoning: consolidate self-checked material extraction and math candidate | Change: Update bot/lanes/reasoning/material
+12	formatting	125eb6f26964	keep	10/18/5	43	77	8	208.34	formatting: consolidate self-checked single-turn formatting candidate | Change: Update bot/lanes/formatting/format.py an
+13	answer_routing	bda758abbe77	keep	10/18/13	51	101	8	114.24	answer_routing: consolidate self-checked notice and message drafting candidate | Change: Update bot/answer_routing.py an
+14	dialogue_state	81eef4ec6df0	keep	12/18/13	55	107	8	155.1	dialogue_state: add multi-turn constraint filtering over parallel candidates | Change: Add bot/lanes/dialogue_state/cons
+15	followup	fe26fae1c519	keep	12/20/13	57	112	8	105.34	followup: add single-turn missing-parameter clarification plugin | Change: Add bot/lanes/followup/single_clarify.py guar
+16	reasoning	df41e33ab67f	keep	14/20/13	61	116	8	125.31	reasoning: add multi-turn unit-conversion and itemized total calculation plugin | Change: Add bot/lanes/reasoning/combin
+17	formatting	cb9256d7b0d3	keep	15/20/13	63	122	8	90.65	formatting: consolidate self-checked multi-turn notice revision candidate | Change: Update bot/lanes/formatting/notice.p
+18	answer_routing	439066a2674b	keep	15/20/17	67	131	8	315.87	answer_routing: consolidate self-checked everyday conversation and empathy candidate | Change: Update bot/answer_routing
+19	followup	bbe26e58a55c	keep	17/20/17	71	135	8	103.26	followup: add multi-turn numerical and attribute constraint solver | Change: Add bot/lanes/followup/constraints.py guard
+20	reasoning	9ab9c7602c90	keep	17/21/17	72	136	8	289.89	reasoning: consolidate self-checked multi-step arithmetic candidate | Change: Update bot/lanes/reasoning/math.py and con
+21	formatting	68c5a2f3fbbe	keep	17/25/17	76	140	8	82.49	formatting: consolidate self-checked field rearrangement and marker filtering candidate | Change: Update bot/lanes/forma
+22	knowledge	0eeca9fc1431	keep	17/29/17	80	144	8	65.98	knowledge: consolidate self-checked factual question-answering candidate | Change: Update bot/knowledge.py and consolida
+23	answer_routing	326877cebe55	keep	17/29/21	84	152	8	101.7	answer_routing: add de-lexicalized practical household advice rules at tier 0.60 | Change: Update bot/answer_routing.py 
+24	dialogue_state	2c9c1cd5b69a	keep	19/29/21	88	161	8	221.45	dialogue_state: consolidate self-checked multi-turn aggregation and reference candidate | Change: Update bot/lanes/dialo
+25	followup	046e7f00c476	keep	20/29/21	90	163	8	105.77	followup: add multi-turn primary/backup plan revision and withdrawal plugin | Change: Add bot/lanes/followup/answer.py g
+26	reasoning	b504c27c8415	keep	20/33/21	94	168	8	178.45	reasoning: consolidate self-checked clause-level material reading candidate | Change: Update bot/lanes/reasoning/clauses
+27	formatting	5cc31968af60	keep	23/33/21	100	186	8	145.09	formatting: add multi-turn checklist and family itinerary revision plugin | Change: Add bot/lanes/formatting/drafting.py
+28	answer_routing	5f7bd9218816	keep	23/33/26	105	200	8	305.96	answer_routing: consolidate self-checked social chat and concise reply candidate | Change: Update bot/answer_routing.py 
+29	followup	ff11c1f48ec7	keep	23/36/26	108	205	8	95.81	followup: add single-turn syntactic slot clarification plugin | Change: Add bot/lanes/followup/single_clarify_slots.py g
+30	reasoning	209d610fc4e3	keep	26/36/26	114	211	7	69.11	reasoning: add multi-turn duration summation and voucher-offset calculation plugin | Change: Add bot/lanes/reasoning/sum
+31	formatting	8dcd595a3cba	keep	26/40/26	118	215	8	129.54	formatting: consolidate self-checked structured record transformation candidate | Change: Update bot/lanes/formatting/re
+32	answer_routing	bc105078739a	keep	26/40/30	122	224	8	99.47	answer_routing: consolidate self-checked single-turn writing and greeting candidate | Change: Update bot/answer_routing.
+33	knowledge	bc105078739a	crash	0/0/0	-	-	8	65.97	knowledge: no candidate commit | Uncommitted workspace changes: bot/knowledge.py
+34	dialogue_state	bf5262f4fe21	keep	27/40/30	124	226	8	145.27	dialogue_state: consolidate self-checked multi-turn revision tracking candidate | Change: Update bot/lanes/dialogue_stat
+35	followup	dfa1e66d6036	keep	29/40/30	130	233	8	129.26	followup: consolidate self-checked multi-turn routing band candidate | Change: Update bot/lanes/followup/route_bands.py 

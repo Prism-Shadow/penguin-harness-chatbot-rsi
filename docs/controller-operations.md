@@ -68,6 +68,4 @@ Active reservations are not settled request counts. Reconcile them after tasks e
 
 ## Public and private artifacts
 
-`.local/` is ignored and stores reports, raw outputs, temporary bundles and work copies. Never force-add the directory. Keep secrets and hidden answer sheets under their owner accounts. The automatic public branch includes only approved bot snapshots and structured public reports; it has no remote and does not push itself.
-
-The historical [initial controller review](argon-controller-review.md) and [follow-up](argon-controller-follow-up.md) document four repaired issues. They are not a substitute for running the current preflight in the actual environment.
+`.local/` is ignored and stores temporary bundles and scratch copies. Keep API credentials and the evaluator's isolated copy of the validation/test decks under their owner accounts during live runs. The automatic public branch includes only approved bot snapshots and structured public reports; it has no remote and does not push itself. Always run the fake-chain preflight against the exact controller revision and environment you will use.
