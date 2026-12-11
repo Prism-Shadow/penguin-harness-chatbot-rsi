@@ -232,7 +232,7 @@ def preparation(deck):
         246,
         "路径 A · 第 7–19 页",
         "用桌面工作台",
-        "选好聊天用的 AI，试用成品机器人。需要重跑时，按四段提示词让 AI 执行。",
+        "试用成品可直接做第 23 页。完整重跑时先做第 20–24 页，再把终端结果交给桌面助手解释。",
     )
     deck.panel(
         486,
@@ -271,7 +271,7 @@ def desktop_workflow(deck):
         431,
         365,
         51,
-        "第 13 页会把测试题交给另一个账号，并给六个 AI 助手分工。",
+        "完整重跑共用第 20–24 页的准备步骤。操作人员在终端执行，桌面助手读输出。",
         14,
         SECONDARY,
     )
@@ -366,7 +366,7 @@ def desktop_workflow(deck):
     deck.page(
         "A4 · 建立工作区，试跑离线机器人",
         "路径 A · 桌面端",
-        "在「智能体」创建 Chatbot RSI，选一个空工作区。L0 脚本离线运行，通过桌面 Agent 下达请求会调用模型。",
+        "在「智能体」创建 Chatbot RSI，选操作人员的私有工作区。L0 脚本离线运行，通过桌面助手发出请求会调用模型。",
     )
     deck.screenshot("create-agent", 48, 156, 340, 316)
     deck.text(413, 159, 498, 25, "发给 Agent 的请求示例", 13, VIOLET, True)
@@ -383,7 +383,7 @@ def desktop_workflow(deck):
         291,
         499,
         182,
-        "本机实际对话 · 第四轮",
+        "局限性示例 · 鞋柜对话第四轮",
         "用户\u3000想买个超薄鞋柜，怎么跟房东商量？\n机器人\u3000靠墙立个超薄透气翻斗鞋柜，放活性炭盒散味。\n\n用户问怎么跟房东开口，机器人给的却是选鞋柜的建议。",
         14.1,
     )
@@ -396,7 +396,7 @@ def desktop_workflow(deck):
     deck.page(
         "A5 · 先用几道假题跑一遍，确认流程能走通",
         "路径 A · 桌面端",
-        "开始从头重跑时，操作员和开发账号各准备一份 rsi-swarm-v1 起始代码。",
+        "先做第 20–23 页的准备。操作人员在同一个 Bash 终端完成假题检查，将结果写入 PREFLIGHT 指定的文件。",
     )
     deck.picture(ASSETS / "preflight.png", 48, 158, 429, 246)
     deck.text(
@@ -413,16 +413,16 @@ def desktop_workflow(deck):
         158,
         420,
         148,
-        "第 1 步 · 发给工作台里的 AI",
-        "“在起始代码目录检查环境，用假题走一遍写代码、选版本、打分的流程，保存结果文件。”",
+        "把检查结果贴给桌面助手",
+        "“从这份输出看，工具就绪了吗？三组假题各通过几组？改错旧题或再次开测时发生了什么？”",
         15.5,
     )
     deck.label_text(
         492,
         331,
         420,
-        "看到什么就可以继续？",
-        "环境已就绪（ready 为 true），旧题答错的修改被挡住，已经打开的测试题也无法再次打开。",
+        "怎样理解 ready 为 true？",
+        "工具和题库已通过检查。六个助手的模型授权与两个账号的目录权限，在第 13–14 页继续核对。",
         15,
         95,
     )
@@ -462,8 +462,8 @@ def desktop_workflow(deck):
         365,
         864,
         110,
-        "第 1 步 · 分工后再核对",
-        "“列出六个助手各用哪个模型、有没有授权。检查它们能在自己的目录里写代码，却读不到打分账号的题目。”",
+        "操作人员在终端分工并核对",
+        "按配套手册第 24 页注册六个助手，核对模型授权和工作目录。把不含密钥或评测题的检查摘要交给桌面助手解释。",
         15.5,
     )
     deck.source("docs/controller-operations.md", "查看双账号与封存评测配置")
@@ -479,7 +479,7 @@ def desktop_workflow(deck):
     deck.page(
         "A7 · 检查程序能不能启动",
         "路径 A · 桌面端",
-        "在操作人员的代码目录运行 --check-only，检查两个账号、起始版本和四份打分文件。",
+        "在准备账号和目录的同一个 Bash 终端，运行第 24 页的 launch_lab --check-only。",
     )
     deck.steps(
         48,
@@ -533,8 +533,8 @@ def desktop_workflow(deck):
         157,
         864,
         96,
-        "第 2 步 · 请求示例",
-        "“沿用刚核对的配置，切换到 --start-real。保存第一次得分的版本，再让六个助手根据练习题中的错误继续改代码。”",
+        "操作人员在刚做完检查的终端启动",
+        "确认检查通过和本次预算后，执行 launch_lab --start-real。保留这个终端，另开终端按第 25 页看进度。",
         16,
     )
     deck.table(
@@ -560,7 +560,7 @@ def desktop_workflow(deck):
     )
     deck.source("results/run-config.json", "查看本次运行配置")
     deck.note(
-        "仓库命令示例常用 --requests 256。归档运行的 run-config.json 和 dispatch.json 记录上限 264、实际 260。四轮调度和 34 个任务是不同计数，重新运行的停点会变化。",
+        "示例预算 256 次已经包含 B1 引导阶段。归档运行的 run-config.json 和 dispatch.json 记录上限 264、实际 260。四轮调度和 34 个任务是不同计数，重新运行的停点会变化。",
         ["results/run-config.json", "results/dispatch.json", "results/b1-lock.json"],
     )
     # Slide 16
@@ -576,7 +576,7 @@ def desktop_workflow(deck):
         171,
         310,
         "运行中",
-        "让 Agent 用 observe 读取当前运行目录。dispatch.json 记录请求用量和停止原因。",
+        "操作人员按第 25 页以开发账号运行 observe，再把进度摘要贴给桌面助手解释。",
         15,
         89,
     )
@@ -594,7 +594,7 @@ def desktop_workflow(deck):
         473,
         864,
         25,
-        "按每轮保留版本计算，开发题净增：接话 36、格式 26、追问 23、推理 22、状态 14、常识 9。",
+        "按 results.tsv 的保留顺序计算，开发题净增：接话 36、格式 26、追问 23、推理 22、状态 14、常识 9。",
         13.5,
         VIOLET_DARK,
         True,
@@ -646,8 +646,8 @@ def desktop_workflow(deck):
         155,
         864,
         91,
-        "第 3 步 · 请求示例",
-        "“在评测端核对交接包与 final-lock.json 的记录，从本次 test-summary.json 读出答对了多少道、答到了多少个给分要点。”",
+        "操作人员先读结果，再请桌面助手解释",
+        "按第 26 页读取两边的文件，核对运行编号。把最终版的答对题数和给分要点贴给助手，评测题由打分账号保管。",
         15.8,
     )
     deck.table(
@@ -678,7 +678,7 @@ def desktop_workflow(deck):
     )
     # Slide 19
     deck.page(
-        "A12 · 看看新题进步了多少，再生成报告",
+        "A12 · 重建发布版报告，或汇总本次成绩",
         "路径 A · 桌面端",
         "从第 22 轮到最终版，练习题从 80/240 增到 130/240，测试题从 24/96 增到 34/96。",
     )
@@ -695,8 +695,8 @@ def desktop_workflow(deck):
         155,
         285,
         155,
-        "第 4 步 · 请求示例",
-        "“用发布后的逐轮记录比较开发与测试通过率，找出差距扩大的阶段，再编译中英文报告。”",
+        "先选这次要讲的结果",
+        "看发布版时，用归档数据重建报告。看新运行时，用本次锁定版本和评分摘要解释结果。",
         15.3,
     )
     deck.label_text(
@@ -720,10 +720,16 @@ def command_line_workflow(deck):
     deck.page(
         "用命令行做实验",
         "路径 B · 命令行",
-        "安装工具 → 核对已有分数 → 从头重跑。只想试成品，直接跳到第 23 页。",
+        "只试用成品可直接做第 23 页。完整重跑先在 Linux 创建开发、评测两个普通账号，再配置服务和源码。",
     )
     for yy, sec, tag, body, pageid in [
-        (166, "21–22", "安装工具", "在 Linux / WSL 检查沙箱和服务账号。", 21),
+        (
+            166,
+            "21–22",
+            "安装工具",
+            "新装 Ubuntu / Debian 时，按手册第 20 页创建账号并检查两个 UID。",
+            21,
+        ),
         (
             262,
             "23–24",
@@ -738,7 +744,10 @@ def command_line_workflow(deck):
         deck.navigation(168, yy + 18, 340, 35, tag + " →", pageid)
         deck.text(520, yy + 20, 390, 46, body, 15, SECONDARY)
     deck.source("docs/controller-operations.md")
-    deck.note("只想试离线程序，可以直接跳到第 23 页。真实模型任务会产生服务调用。")
+    deck.note(
+        "只试成品可直接到第 23 页。从头重跑时，在操作人员 Bash 终端创建账号并确认看到 Account checks passed，然后在同一终端准备后续变量。以下为 Ubuntu / Debian 示例。\n\n"
+        + (MANUAL / "examples/accounts.sh").read_text(encoding="utf-8").rstrip()
+    )
     # Slide 21
     deck.command_slide(
         "B1 · 安装工具，检查程序能在隔离环境里运行",
@@ -753,8 +762,8 @@ def command_line_workflow(deck):
             "    --ro-bind-try /lib64 /lib64 /usr/bin/true",
         ],
         [
-            "安装 PenguinHarness CLI，记录实际版本。",
-            "准备两个独立非 root 账号，分别运行开发端和评测端。",
+            "切换到开发账号（示例：sudo -iu rsiopt），安装 CLI。",
+            "先确认两个 UID 均大于 0，且彼此不同。完整账号命令见第 20 页备注。",
         ],
         "bwrap 命令应成功退出。检查 Python 版本至少为 3.10。",
         "docs/reproduction-guide.md",
@@ -817,7 +826,7 @@ def command_line_workflow(deck):
     deck.page(
         "B3 · 下载发布版，复算三个版本",
         "路径 B · 命令行",
-        "在 Bash 中运行下面的命令。该提交包含冻结快照、完整题库和报告。",
+        "在操作人员的私有目录运行（L0）。复算看分数是否一致；第 11 页的鞋柜对话能看出程序仍会答偏。",
     )
     deck.code(
         48,
@@ -865,38 +874,25 @@ def command_line_workflow(deck):
     deck.page(
         "B4 · 给助手分工，检查开始前的设置",
         "路径 B · 命令行",
-        "这条示例命令最多问 AI 256 次。第 15 页的 264 次是已发布实验的预算。先按第 13 页分好账号，再执行检查。",
+        "本例预算 256 次，包含 B1 引导。发布那轮上限 264 次、实际使用 260 次。先完成配套手册第 20–24 页的准备。",
     )
     deck.code(
         48,
         154,
         554,
         332,
-        "Bash · 同一终端保留 launch 数组",
-        [
-            "python3 -B controller/setup_repro_env.py",
-            "python3 -B controller/preflight_chain.py \\",
-            "  --out /tmp/rsi-preflight.json",
-            "python3 -B benchmark/verify_corpus.py",
-            "launch=(sudo python3 -B controller/launch_wsl.py",
-            '  --optimizer "$OPT_USER" --evaluator "$EVAL_USER"',
-            '  --source "$OPT_SOURCE" --source-tag rsi-swarm-v1',
-            '  --optimizer-root "$OPT_RUNS" --run-id "$RUN_ID"',
-            '  --evaluation-root "$EVAL_RUNS" --sealed "$SEALED"',
-            '  --token-file "$DEV_TOKEN" --preflight /tmp/rsi-preflight.json',
-            "  --parallel 4 --passes 4 --requests 256)",
-            '"${launch[@]}" --check-only',
-        ],
+        "操作人员 Bash · 在此终端定义并检查",
+        (MANUAL / "examples/launch_lab.sh").read_text(encoding="utf-8").splitlines(),
         11.9,
         21.2,
     )
-    deck.text(623, 156, 285, 23, "启动前填好这些变量", 14, VIOLET, True)
+    deck.text(623, 156, 285, 23, "运行前先准备", 14, VIOLET, True)
     deck.text(
         623,
         188,
         285,
         157,
-        "OPT_USER、EVAL_USER 填各自的账号。OPT_SOURCE 是开发源码。两侧的 RUNS 目录须已存在且分别归相应账号所有。\n\nSEALED 填评测账号的封存目录。RUN_ID 取一个未用过的名称。",
+        "按手册第 24 页准备两份起始代码，保存假题检查结果，注册助手。\n\n沿用同一终端的账号、目录、令牌文件路径和运行编号。",
         13.7,
     )
     deck.hint(
@@ -905,7 +901,7 @@ def command_line_workflow(deck):
         292,
         133,
         "核对输出",
-        "核对六个助手各用什么模型、是否已授权。启动检查应返回 started: false，并确认四份封存文件通过校验。",
+        "假题的 ready 只说明工具和题库通过。正式启动检查应返回 started: false，且四份封存文件通过校验。",
         13.6,
     )
     deck.link_text(
@@ -927,32 +923,32 @@ def command_line_workflow(deck):
         10.8,
     )
     deck.note(
-        "注册结果的 model_listed 和 credential_configured 应为 true。"
-        + '先用有模型授权的开发服务注册助手。命令如下：\nsudo runuser -u "$OPT_USER" -- python3 -B "$OPT_SOURCE/penguin/configure.py" development --server http://localhost:49736 --token-file "$DEV_TOKEN" --workspace "$OPT_SOURCE" --apply\nOPT_RUNS 与 EVAL_RUNS 是分别属于各账号的运行根目录。SEALED 在评测账号的 home 下，权限为 0700。RUN_ID 选未使用的名字。开发源码请使用不含封存题、发布答案、成品程序的起始标签。仅开发集模式见仓库文档。',
+        '在设置完手册第 20–23 页的账号、目录与模型服务后，在同一操作人员 Bash 终端依次执行以下两段命令，再执行本页的启动检查。\n\nREPO=https://github.com/Prism-Shadow/penguin-harness-chatbot-rsi.git\nsudo git clone --depth 1 -b "$RSI_TAG" --single-branch \\\n  "$REPO" "$CONTROL_SOURCE"\nsudo runuser -u "$OPT_USER" -- git clone --depth 1 \\\n  -b "$RSI_TAG" --single-branch "$REPO" "$OPT_SOURCE"\ncd "$CONTROL_SOURCE"\nexport PATH="$PATH:/usr/sbin"\npython3 -B controller/setup_repro_env.py\npython3 -B controller/preflight_chain.py --out "$PREFLIGHT"\n\nfor f in validation validation-robustness test test-robustness; do\n  sudo install -m 0600 -o "$EVAL_USER" \\\n    "$DATA_SOURCE/benchmark/$f.json" "$SEALED/$f.json"\ndone\nsudo runuser -u "$OPT_USER" -- python3 -B \\\n  "$OPT_SOURCE/penguin/configure.py" development \\\n  --server http://127.0.0.1:49736 --token-file "$DEV_TOKEN" \\\n  --workspace "$OPT_SOURCE" --apply',
         ["docs/controller-operations.md", "penguin/configure.py"],
     )
     # Slide 25
     deck.page(
         "B5 · 开始改代码，查看运行进度",
         "路径 B · 命令行",
-        "第 24 页的检查通过后，在同一 Bash 会话中启动。另开终端观察同一个运行 ID。",
+        "第 24 页检查通过后，在原终端启动并保持窗口开启。另开操作人员终端，填入同一组运行变量后查看进度。",
     )
     deck.code(
         48,
         155,
         557,
         307,
-        "命令示例 · 第二个终端使用相同的路径变量",
+        "操作人员的两个终端 · 使用同一运行编号",
         [
             "# 终端 1：开始真实模型调用",
-            '"${launch[@]}" --start-real',
+            "launch_lab --start-real",
             "",
-            "# 终端 2：以开发账号查看进度",
+            "# 终端 2：填入同一组变量后，以开发账号查看",
+            'cd "$CONTROL_SOURCE"',
             'sudo runuser -u "$OPT_USER" -- python3 -B \\',
-            '  "$OPT_SOURCE/controller/main.py" observe \\',
+            "  controller/main.py observe \\",
             '  --run-dir "$OPT_RUNS/$RUN_ID"',
             'sudo runuser -u "$OPT_USER" -- python3 -B \\',
-            '  "$OPT_SOURCE/controller/report_run.py" \\',
+            "  controller/report_run.py \\",
             '  --run-dir "$OPT_RUNS/$RUN_ID"',
         ],
         12.5,
@@ -985,7 +981,7 @@ def command_line_workflow(deck):
     deck.page(
         "B6 · 确认最后测的是哪个版本，再打开成绩文件",
         "路径 B · 命令行",
-        "在这次运行的评测目录里，先读 final-lock.json，再读 test-summary.json。",
+        "操作人员先核对两侧的运行编号，再分别以开发账号和评测账号读取交接与成绩文件。",
     )
     deck.panel(
         48,
@@ -994,7 +990,7 @@ def command_line_workflow(deck):
         281,
         "新运行的评测目录",
         "核对锁定版本",
-        "检查交接包与 SHA-256。查看 final-lock.json 的获选提交，再从 test-summary.json 读取一次盲测成绩。",
+        "开发账号读取 handoff.json。评测账号核对 final-lock.json 的获选版本，再读 test-summary.json。只分享得分摘要。",
     )
     deck.code(
         486,
@@ -1088,7 +1084,7 @@ def results_and_resources(deck):
     )
     deck.source("report/trajectory_full.json", "查看各快照的开发、验证与测试轨迹")
     deck.note(
-        "R22 数据取自 35 个快照的事后回放。B0、B1、Final 的三套通过数另经本机 L0 复算。Final 还通过了 21 段开发对话的全部 45 个检查点。按相邻保留版本的通过题数差值归集，接话、格式、追问、推理、状态和常识助手分别净增 36、26、23、22、14、9 道开发题。共派发 34 个编码任务，形成 33 个有效候选，32 个被接受。",
+        "R22 数据取自 35 个快照的事后回放。B0、B1、Final 的三套通过数另经本机 L0 复算。Final 还通过了 21 段开发对话的全部 45 个检查点。按 results.tsv 的保留顺序归集相邻版本的通过题数差值，接话、格式、追问、推理、状态和常识助手分别净增 36、26、23、22、14、9 道开发题。共派发 34 个编码任务，形成 33 个有效候选，32 个被接受。",
         ["results/summary.json", "report/trajectory_full.json", "results/summary.md"],
     )
     # Slide 28
