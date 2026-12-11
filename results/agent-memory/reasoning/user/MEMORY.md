@@ -1,0 +1,1 @@
+- [Autoresearch RSI State](rsi-state.md) — Material and calculations kept 6/6 rounds (single/material=8/15, single/math=3/15, pair/combine=14/20; fact_error=2, detail_missing=22, action_mismatch=2); last R30=accepted

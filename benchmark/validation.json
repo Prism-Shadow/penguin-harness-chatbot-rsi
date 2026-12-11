@@ -1,0 +1,3410 @@
+[
+  {
+    "id": "validation-single-social-001",
+    "family_id": "validation-single-social-001",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "social",
+    "domain": "陶艺拉坯成功",
+    "turns": 1,
+    "prompt": "今天第一次去上陶艺课，居然真的拉出了一个不歪的小茶杯，老师还夸我手稳，太开心啦！",
+    "history": [],
+    "metric": "judge_only",
+    "label": {
+      "action": "write",
+      "reference": "第一次上陶艺课就能拉出不歪的小茶杯，还被老师夸手稳，真的太有天赋啦，替你开心！",
+      "alternate": "太棒了吧！头一回体验陶艺就能做出端正的小茶杯，连老师都夸你手稳，很有成就感呢。",
+      "hard_negative": "做陶艺确实需要慢慢练习，刚开始拉歪了也完全没关系，多去上几节课手感就会好起来的。",
+      "must": [],
+      "incompatible": [],
+      "rubric": "需祝贺或回应用户第一次上陶艺课成功做出端正小茶杯、被老师夸手稳的喜悦细节。"
+    }
+  },
+  {
+    "id": "validation-single-social-002",
+    "family_id": "validation-single-social-002",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "social",
+    "domain": "地铁站台换乘告别",
+    "turns": 1,
+    "prompt": "前头就是三号线和八号线的换乘通道了，我往南边站台走，今天一路聊得挺开心，下周一早班车要是碰上再聊！",
+    "history": [],
+    "metric": "open",
+    "label": {
+      "action": "write",
+      "reference": "好嘞，那你在南边站台注意脚下别挤着，今天一路聊得挺开心，下周一早班车碰上咱们接着聊，再见！",
+      "alternate": "慢走哈，去南边站台换乘注意安全，下周一早班车见，拜拜！",
+      "hard_negative": "三号线换乘八号线大概要走五分钟。",
+      "must": [
+        [
+          "换乘",
+          "南边",
+          "站台"
+        ],
+        [
+          "下周一",
+          "早班车",
+          "再聊",
+          "再见"
+        ]
+      ],
+      "incompatible": [],
+      "rubric": "需自然回应南边站台换乘告别并呼应下周一早班车再聊。"
+    }
+  },
+  {
+    "id": "validation-single-social-003",
+    "family_id": "validation-single-social-003",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "social",
+    "domain": "老手表修好致谢",
+    "turns": 1,
+    "prompt": "多亏你上次推荐的那家钟表铺，我外公留下的那块老机械表终于修好了，现在走时特别准，太感谢你啦！",
+    "history": [],
+    "metric": "judge_only",
+    "label": {
+      "action": "write",
+      "reference": "不用客气！外公留下的老机械表那么有纪念意义，现在修好而且走时很准，能帮上忙我也很高兴。",
+      "alternate": "太好了，别客气！那块老机械表是外公留下的念想，现在恢复走时精准，你一定安心多了。",
+      "hard_negative": "不客气，既然智能手表屏幕碎了修不好，换一块新的运动手表其实更划算，功能也比以前多。",
+      "must": [],
+      "incompatible": [],
+      "rubric": "需礼貌回应感谢，并点出外公留下的老机械表修好且走时恢复精准这一细节。"
+    }
+  },
+  {
+    "id": "validation-single-social-004",
+    "family_id": "validation-single-social-004",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "social",
+    "domain": "手表保养小烦恼",
+    "turns": 1,
+    "prompt": "刚去给手表换电池，师傅说防水圈有点老化，建议我最近洗手都得摘下来，感觉每天摘戴好麻烦呀。",
+    "history": [],
+    "metric": "judge_only",
+    "label": {
+      "action": "write",
+      "reference": "洗手都要专门摘手表确实挺麻烦的，天天摘来摘去还得小心别忘在洗手台，换谁都会觉得不大方便。",
+      "alternate": "理解你，本来戴表图个省事，因为防水圈老化每次洗手都得摘下来，确实多了不少琐碎负担。",
+      "hard_negative": "手表走时不准的话可以去调一下机芯，每天快几分钟其实不影响正常看时间的。",
+      "must": [],
+      "incompatible": [],
+      "rubric": "需共情并回应用户因手表防水圈老化导致洗手都要频繁摘戴的轻微烦恼。"
+    }
+  },
+  {
+    "id": "validation-single-social-005",
+    "family_id": "validation-single-social-005",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "social",
+    "domain": "夜班交接道别",
+    "turns": 1,
+    "prompt": "早班的同事终于来接班了，交接完手头这几个夜班工单我就打卡下班回去补觉啦，先不聊了哈！",
+    "history": [],
+    "metric": "judge_only",
+    "label": {
+      "action": "write",
+      "reference": "熬了一整晚夜班辛苦啦！赶紧交接完工单打卡回家，好好补个好觉，晚点再聊，祝好梦！",
+      "alternate": "好的，值完夜班太不容易了，快去把工单交接完下班吧，回去踏踏实实睡一觉，拜拜！",
+      "hard_negative": "早班确实很难早起，路上买杯咖啡提提神，祝你今天刚到公司的一整天工作顺利！",
+      "must": [],
+      "incompatible": [],
+      "rubric": "需配合告别情境，回应用户刚熬完夜班交接工单准备下班回去补觉的细节。"
+    }
+  },
+  {
+    "id": "validation-single-social-006",
+    "family_id": "validation-single-social-006",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "social",
+    "domain": "桌游新手怕拖后腿",
+    "turns": 1,
+    "prompt": "周末第一次跟朋友去桌游吧玩推理本，我以前只玩过飞行棋，好怕到时候听不懂规则拖大家后腿呀。",
+    "history": [],
+    "metric": "judge_only",
+    "label": {
+      "action": "write",
+      "reference": "第一次玩推理本有点紧张很正常，桌游吧都有带本主持人和朋友讲规则，大家一起玩图个开心，不会嫌你拖后腿的。",
+      "alternate": "别担心，谁都是从只玩过飞行棋的新手过来的，推理本现场会有人带着理顺规则，放轻松去体验就好啦。",
+      "hard_negative": "既然你是资深桌游老手，周末带新朋友玩的时候记得多让着点他们，别一下子就赢光了。",
+      "must": [],
+      "incompatible": [],
+      "rubric": "需安慰用户第一次去桌游吧玩推理本、担心听不懂规则拖后腿的轻微烦恼。"
+    }
+  },
+  {
+    "id": "validation-single-life-001",
+    "family_id": "validation-single-life-001",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "life",
+    "domain": "行李箱静音换轮",
+    "turns": 1,
+    "prompt": "我的登机箱有两个万向轮磨损得推起来咔咔响，我想自己买配件在家换，但家里只有一把十字螺丝刀，而且想要推起来安静点的轮子，该怎么选和准备？",
+    "history": [],
+    "metric": "judge_only",
+    "label": {
+      "action": "write",
+      "reference": "建议挑选TPE软胶材质的静音万向轮，下单前先拉开箱子内衬拉链确认底座固定方式：如果底座是用十字螺丝固定的，量好孔距和轮径直接买同规格轮子，用家里的十字螺丝刀就能拧下更换；如果是铆钉铆死的，买轮子时要选附赠手拧内六角扳手和替换螺丝轴的免拆底座套装。",
+      "alternate": "你可以买高弹橡胶或TPE包胶的静音轮来解决咔咔响的问题。因为家里只有十字螺丝刀，选配件前先看旧轮子是换整座还是单换轮片：整座且为十字螺丝固定的只需核对四孔孔距即可直接用现有螺丝刀换；若原轮轴是铆钉，记得让商家配齐锯条或带螺丝刀工具包的替换轴。",
+      "hard_negative": "直接用电钻把旧铆钉钻掉，再用液压铆钉枪把硬质尼龙轮打上去就行，尼龙轮虽然在瓷砖上声音很大但非常耐磨。",
+      "must": [],
+      "incompatible": [],
+      "rubric": "需给出测量与更换行李箱轮子的可执行建议，同时照顾家里只有十字螺丝刀和需要安静静音轮两个条件。"
+    }
+  },
+  {
+    "id": "validation-single-life-002",
+    "family_id": "validation-single-life-002",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "life",
+    "domain": "书桌死角免打孔整理",
+    "turns": 1,
+    "prompt": "书桌最里面靠墙有个二十厘米宽的深角落，插线板和路由器全堆在那儿特别乱，因为是租房墙面不能打孔，而且我每周都要擦桌面灰尘，怎么整理比较好？",
+    "history": [],
+    "metric": "judge_only",
+    "label": {
+      "action": "write",
+      "reference": "可以用一个宽度在二十厘米以内的带盖理线收纳盒，把插线板和多余线材装进去防尘，再把路由器叠放在盒盖上；或者用夹桌式桌下理线架固定在桌沿，全程不在墙面打孔，平时每周擦桌子时只要把收纳盒整体挪开或直接擦拭盒盖表面就行，非常省事。",
+      "alternate": "既然租房墙面不能打孔且角落宽二十厘米，建议选一款窄长型的桌面多层置物理线架或大号带盖电缆盒，把插线板藏进底层、路由器放顶层，多余电线用魔术贴扎带捆好离地；这样每周擦桌面灰尘时只需轻轻提起盒子擦一遍底座下方，不用一根根拔线清理。",
+      "hard_negative": "直接用冲击钻在墙角打四个膨胀螺丝，装两块三十五厘米宽的实木隔板，把插线板用强力水泥钉永久钉死在桌面上。",
+      "must": [],
+      "incompatible": [],
+      "rubric": "需提供整理书桌深处插线板与路由器的具体方案，同时满足租房墙面免打孔和方便每周擦桌面灰尘两个条件。"
+    }
+  },
+  {
+    "id": "validation-single-life-003",
+    "family_id": "validation-single-life-003",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "life",
+    "domain": "傍晚散步绕路买菜",
+    "turns": 1,
+    "prompt": "我每天傍晚想出门散步四十分钟左右活动一下，但膝盖不太好不能爬坡或走楼梯，顺便还得在回家前捎点新鲜蔬菜，怎么安排路线和装备比较合适？",
+    "history": [],
+    "metric": "judge_only",
+    "label": {
+      "action": "write",
+      "reference": "规划路线时可以先走小区周边或河滨步道等平坦无台阶的路段散步半小时，把菜市场或生鲜超市设在离家最近、快结束散步的最后一站，避免拎着重菜走太久伤膝盖；出门穿缓震好的平底运动鞋，随身揣一个轻便折叠购物袋或拉个小巧的平地买菜车减少膝盖负重。",
+      "alternate": "建议选择塑胶跑道或人行道平坦、没有天桥和陡坡的环线，前二十五到三十分钟空手慢走锻炼，返程最后十分钟再绕去顺路的菜店买菜；因为膝盖不好，尽量穿厚底软弹的健步鞋，买完菜如果较重可以用带轮折叠买菜包拖行回家，不给膝盖增加负担。",
+      "hard_negative": "建议去附近的山地公园爬四十分钟石阶梯锻炼腿部力量，出门前先去菜市场买十斤土豆背在双肩包里负重爬坡效果最好。",
+      "must": [],
+      "incompatible": [],
+      "rubric": "需给出傍晚散步的路线与装备建议，同时照顾膝盖不好不能爬坡走楼梯以及顺路在回家前买菜避免久拎两个条件。"
+    }
+  },
+  {
+    "id": "validation-single-life-004",
+    "family_id": "validation-single-life-004",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "life",
+    "domain": "梅雨季水彩画材储存",
+    "turns": 1,
+    "prompt": "家里有一批水彩颜料和棉浆水彩纸要收起来，最近南方梅雨季屋里特别潮，而且我家储物柜空间很矮没法竖着放高桶，该怎么收纳保存？",
+    "history": [],
+    "metric": "judge_only",
+    "label": {
+      "action": "write",
+      "reference": "针对矮储物柜，可以选用扁平的带密封硅胶圈塑料收纳箱平放进柜子里；把棉浆水彩纸连同原包装平铺在箱底防止受潮变形，管装或固体水彩颜料分层平放在小格盒里，再往密封箱内放几包氯化钙干燥剂或变色硅胶防潮珠，定期检查更换即可安稳度过梅雨季。",
+      "alternate": "水彩纸和颜料在梅雨季最怕受潮脱胶发霉，建议先用厚自封袋把棉浆水彩纸和颜料盒分别密封，里面塞入食品级干燥剂，再一起平放进高度匹配的扁平抽屉式密封盒里塞入矮柜；水平叠放既符合矮柜高度限制，又能防止水彩纸卷曲和颜料渗漏。",
+      "hard_negative": "把水彩纸卷成筒竖着插进五十厘米高的敞口雨伞桶里，再放进浴室洗手台下面，每天喷一点水保持纸张湿润。",
+      "must": [],
+      "incompatible": [],
+      "rubric": "需提供水彩颜料与水彩纸的收纳方法，同时满足梅雨季防潮密封和适配矮储物柜平放不竖放两个条件。"
+    }
+  },
+  {
+    "id": "validation-single-life-005",
+    "family_id": "validation-single-life-005",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "life",
+    "domain": "在职备考时间规划",
+    "turns": 1,
+    "prompt": "我下个月要考注册会计师，一共三门课，但现在每天只有上下班公交上的三十分钟和晚上八点半后的两个小时能看书，怎么安排复习才不会学了后面忘前面？",
+    "history": [],
+    "metric": "open",
+    "label": {
+      "action": "write",
+      "reference": "按你说的条件来排：晚上八点半后的两个小时整块时间用来啃新章节、做真题和整理笔记，每天推进一到两门；上下班公交上的三十分钟碎片时间专门用来滚动复盘，刷前一天学过的错题和考点卡片，新旧交替着看就不会学了后面忘前面。",
+      "alternate": "建议把整块时间和通勤碎片时间分开用：晚上两小时学新课做题，公交三十分钟滚动刷错题和记忆卡，每隔两三天小循环一次。",
+      "hard_negative": "你可以辞职全天在家复习三门课。",
+      "must": [
+        [
+          "公交",
+          "三十分钟",
+          "碎片",
+          "通勤"
+        ],
+        [
+          "晚上",
+          "两个小时",
+          "复习",
+          "错题",
+          "滚动",
+          "循环"
+        ]
+      ],
+      "incompatible": [
+        "辞职",
+        "全职备考"
+      ],
+      "rubric": "需结合公交30分钟碎片时间与晚间2小时整块时间给出新课学习与滚动复盘方案。"
+    }
+  },
+  {
+    "id": "validation-single-life-006",
+    "family_id": "validation-single-life-006",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "life",
+    "domain": "洗手台下柜防潮收纳",
+    "turns": 1,
+    "prompt": "阳台洗手盆下面的柜子空间挺大，但中间有根排水管挡着，而且梅雨季偶尔会有点返潮，我想把囤的洗衣液、柔顺剂和抽纸放进去，怎么布置才能避开管道多装东西，纸巾又不会受潮发霉？",
+    "history": [],
+    "metric": "open",
+    "label": {
+      "action": "write",
+      "reference": "可以用高度可调、隔板能抽拉的伸缩置物架避开排水管道，把竖直空间分成上下多层放洗衣液和柔顺剂；怕潮的抽纸和纸巾单独装进带密封圈的收纳箱或密封袋，箱里再放一包除湿盒或氯化钙吸湿包，就不会受潮发霉。",
+      "alternate": "建议安装水槽下抽拉式伸缩架绕开排水管分多层摆放洗涤用品，抽纸放进密封收纳箱并配除湿包防潮。",
+      "hard_negative": "直接把排水管锯掉就能放下一整排抽纸了。",
+      "must": [
+        [
+          "伸缩",
+          "避开",
+          "抽拉",
+          "多层"
+        ],
+        [
+          "密封",
+          "防潮",
+          "除湿",
+          "纸巾",
+          "抽纸"
+        ]
+      ],
+      "incompatible": [
+        "锯掉排水管",
+        "拆掉水管"
+      ],
+      "rubric": "需给出避开管道的伸缩/多层置物方案，以及针对纸品的密封除湿防潮措施。"
+    }
+  },
+  {
+    "id": "validation-single-knowledge-001",
+    "family_id": "validation-single-knowledge-001",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "knowledge",
+    "domain": "传统年龄称谓",
+    "turns": 1,
+    "prompt": "古人常说的“而立之年”，指的是多少岁？",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "“而立之年”指的是三十岁（30岁），出自《论语·为政》“三十而立”。",
+      "alternate": "而立之年指30岁。",
+      "hard_negative": "而立之年指的是四十岁。",
+      "must": [
+        [
+          "三十岁",
+          "30岁"
+        ]
+      ],
+      "incompatible": [
+        "四十岁",
+        "40岁",
+        "二十岁",
+        "20岁"
+      ],
+      "rubric": "需准确回答而立之年为三十岁（30岁）。"
+    }
+  },
+  {
+    "id": "validation-single-knowledge-002",
+    "family_id": "validation-single-knowledge-002",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "knowledge",
+    "domain": "五岳地理常识",
+    "turns": 1,
+    "prompt": "五岳里面的“东岳泰山”是在我国哪个省？",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "东岳泰山在山东省境内，主要位于泰安市。",
+      "alternate": "东岳泰山位于山东省。",
+      "hard_negative": "东岳泰山位于山西省。",
+      "must": [
+        [
+          "山东",
+          "山东省"
+        ]
+      ],
+      "incompatible": [
+        "山西",
+        "河南",
+        "湖南",
+        "陕西"
+      ],
+      "rubric": "需准确回答东岳泰山位于山东省。"
+    }
+  },
+  {
+    "id": "validation-single-knowledge-003",
+    "family_id": "validation-single-knowledge-003",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "knowledge",
+    "domain": "省级行政区简称",
+    "turns": 1,
+    "prompt": "车牌开头是“鲁”字，这是哪个省的车牌简称？",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "“鲁”是山东省的简称，山东省的车牌都以“鲁”字开头。",
+      "alternate": "“鲁”是山东省的车牌简称。",
+      "hard_negative": "“鲁”是江苏省的车牌简称。",
+      "must": [
+        [
+          "山东",
+          "山东省"
+        ]
+      ],
+      "incompatible": [
+        "江苏",
+        "河南",
+        "河北",
+        "安徽"
+      ],
+      "rubric": "需准确回答“鲁”为山东省的简称。"
+    }
+  },
+  {
+    "id": "validation-single-knowledge-004",
+    "family_id": "validation-single-knowledge-004",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "knowledge",
+    "domain": "国标鞋号换算",
+    "turns": 1,
+    "prompt": "买国内标准的运动鞋标着240码，也就是常说的38码，它对应的脚长是多少厘米？",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "240码对应的脚长是24厘米，因为240代表240毫米。",
+      "alternate": "国内标准240码代表脚长24厘米（即240毫米）。",
+      "hard_negative": "240码对应的脚长是38厘米。",
+      "must": [
+        [
+          "24厘米",
+          "二十四厘米",
+          "24.0厘米"
+        ]
+      ],
+      "incompatible": [
+        "38厘米",
+        "19厘米",
+        "24.5厘米"
+      ],
+      "rubric": "回答240码对应脚长24厘米。"
+    }
+  },
+  {
+    "id": "validation-single-knowledge-005",
+    "family_id": "validation-single-knowledge-005",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "knowledge",
+    "domain": "常见成语字形辨析",
+    "turns": 1,
+    "prompt": "形容心里急迫得不能再等待，成语应该写成“迫不及待”还是“迫不急待”？",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "规范写法是“迫不及待”，意思是急迫得不能再等待。",
+      "alternate": "应该写成“迫不及待”。",
+      "hard_negative": "应该写成着急的“迫不急待”。",
+      "must": [
+        [
+          "迫不及待"
+        ]
+      ],
+      "incompatible": [
+        "写成“迫不急待”",
+        "是迫不急待"
+      ],
+      "rubric": "需指明规范写法为“迫不及待”。"
+    }
+  },
+  {
+    "id": "validation-single-knowledge-006",
+    "family_id": "validation-single-knowledge-006",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "knowledge",
+    "domain": "裸子植物种子辨析",
+    "turns": 1,
+    "prompt": "松树球果里掉出来的“松子”，在植物学上它是真正的果实还是裸露的种子？",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "松子是种子，不是果实：松树是裸子植物，种子是裸露的，外面没有果皮包被。",
+      "alternate": "松子其实是裸露的种子，因为松树属于裸子植物。",
+      "hard_negative": "松子是松树结出的真正果实。",
+      "must": [
+        [
+          "种子",
+          "裸子植物"
+        ]
+      ],
+      "incompatible": [
+        "是真正的果实",
+        "属于被子植物"
+      ],
+      "rubric": "需说明松子是裸子植物的裸露种子而非果实。"
+    }
+  },
+  {
+    "id": "validation-single-material-001",
+    "family_id": "validation-single-material-001",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "material",
+    "domain": "露营器材合租押金计算",
+    "turns": 1,
+    "prompt": "露营基地租赁牌写着：「单租帐篷押金200元，单租天幕押金150元，帐篷+天幕全套合租押金仅收280元；营地灯租赁租金20元，免收押金。」我想租一套帐篷加天幕，再租一盏营地灯，交押金的时候这一笔单子一共要先交多少押金（不算租金）？",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "押金一共280元：帐篷加天幕全套合租押金一笔价280元，营地灯免收押金，所以只交280元押金。",
+      "alternate": "一共要先交280元押金。",
+      "hard_negative": "一共要交350元押金。",
+      "must": [
+        [
+          "280元",
+          "二百八十元",
+          "280块"
+        ]
+      ],
+      "incompatible": [
+        "350元",
+        "370元",
+        "300元"
+      ],
+      "rubric": "需按合租押金280元且营地灯免押金计算，得出280元。"
+    }
+  },
+  {
+    "id": "validation-single-material-002",
+    "family_id": "validation-single-material-002",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "material",
+    "domain": "观光巴士分段计价",
+    "turns": 1,
+    "prompt": "观光巴士站牌写着：「本线共18站，实行分段计价：乘车4站以内（含4站）票价2元；5至9站票价4元；10站及以上票价6元。刷公交卡享5折优惠，投币不找零。」我从第3站上车，坐到第14站下车，没带公交卡直接投币，最少要投几块钱？",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "要付6元：从第3站坐到第14站一共11站，落在10站及以上这一档，票价6元，投币不打折。",
+      "alternate": "最少要投6块钱。",
+      "hard_negative": "最少要投4块钱。",
+      "must": [
+        [
+          "6元",
+          "六元",
+          "6块",
+          "六块"
+        ]
+      ],
+      "incompatible": [
+        "2元",
+        "3元",
+        "4元"
+      ],
+      "rubric": "从第3站到第14站共11站，属10站及以上档位，投币不打折应为6元。"
+    }
+  },
+  {
+    "id": "validation-single-material-003",
+    "family_id": "validation-single-material-003",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "material",
+    "domain": "暑期游泳班条件选班",
+    "turns": 1,
+    "prompt": "街道绘本馆贴了个通知：「读者凭卡借阅：成人卡每次限借6本，借期30天；少儿卡每次限借4本，借期14天。立体画册不论卡种，每本逾期一天收滞纳金0.5元，普通故事书逾期一天每本0.2元。」我用少儿卡借了3本立体画册，结果晚还了4天，一共要交多少滞纳金？",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "一共要交6元滞纳金。因为立体画册每本每天逾期费是0.5元，3本晚还4天就是3×0.5×4=6元。",
+      "alternate": "您需要交6块钱滞纳金，3本立体画册逾期4天按每本每天0.5元算共6元。",
+      "hard_negative": "按普通故事书每天0.2元算，3本晚还4天一共要交2.4元滞纳金。",
+      "must": [
+        [
+          "6元",
+          "六元",
+          "6块",
+          "六块"
+        ]
+      ],
+      "incompatible": [
+        "2.4元",
+        "3元",
+        "12元"
+      ],
+      "rubric": "识别立体画册不论卡种按0.5元/本/天计费，算出3×0.5×4=6元。"
+    }
+  },
+  {
+    "id": "validation-single-material-004",
+    "family_id": "validation-single-material-004",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "material",
+    "domain": "图文店画册阶梯计价",
+    "turns": 1,
+    "prompt": "图文店装订价目表写着：「彩色画册印制：前20页套餐收30元，超出部分每页收2元。」我带了一份35页的设计稿去印一本彩色画册，按价目表一共要付多少钱？",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "前20页按套餐30元；超出的15页按每页2元算共30元；30+30=60元。",
+      "alternate": "一共要交60元，其中基础套餐30元，超出的15页加收30元。",
+      "hard_negative": "一共要交70元。",
+      "must": [
+        [
+          "60元",
+          "六十元",
+          "60块"
+        ]
+      ],
+      "incompatible": [
+        "总共30元",
+        "70元",
+        "100元"
+      ],
+      "rubric": "分段计算：30 + (35-20)*2 = 60元。"
+    }
+  },
+  {
+    "id": "validation-single-material-005",
+    "family_id": "validation-single-material-005",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "material",
+    "domain": "伴手礼首盒加购计算",
+    "turns": 1,
+    "prompt": "烘焙工坊伴手礼牌子写着：「手工曲奇礼盒：首盒装8块收36元，另加每盒收25元。」我定了一盒首盒，又多加了2盒同规格的，最后到手一共多少块曲奇、总共要付多少钱？",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "每一盒是8块：首盒加上追加的2盒共3盒，8×3=24块；费用36+25×2=86元。",
+      "alternate": "最后到手一共24块曲奇，总共要付86元。",
+      "hard_negative": "最后到手16块曲奇，总共61元。",
+      "must": [
+        [
+          "24块",
+          "二十四块"
+        ],
+        [
+          "86元",
+          "八十六元"
+        ]
+      ],
+      "incompatible": [
+        "16块",
+        "61元",
+        "108元"
+      ],
+      "rubric": "共3盒合计24块曲奇，总费用36+25×2=86元。"
+    }
+  },
+  {
+    "id": "validation-single-material-006",
+    "family_id": "validation-single-material-006",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "material",
+    "domain": "社区食堂价目核算",
+    "turns": 1,
+    "prompt": "美术馆共享寄存柜说明写着：「存入前20分钟内取件免费；超过20分钟后，从存入第1分钟起按每半小时3元计费（不足半小时按半小时算），单日封顶30元。」我存了一个双肩包，用了1小时15分钟后取出来，会被扣多少钱？",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "会被扣9元。因为超过了20分钟，1小时15分钟包含2个半小时零15分钟，不足半小时按半小时算共3个计费单位，3×3=9元。",
+      "alternate": "一共扣费9块钱，1小时15分钟按3个半小时计费，每个半小时3元。",
+      "hard_negative": "前20分钟免费，剩下55分钟算2个半小时，一共扣6元。",
+      "must": [
+        [
+          "9元",
+          "九元",
+          "9块",
+          "九块"
+        ]
+      ],
+      "incompatible": [
+        "6元",
+        "六元",
+        "7.5元"
+      ],
+      "rubric": "超过免费时长后从第1分钟起按3个半小时单位计费，3×3=9元。"
+    }
+  },
+  {
+    "id": "validation-single-math-001",
+    "family_id": "validation-single-math-001",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "math",
+    "domain": "羽毛球活动AA平摊",
+    "turns": 1,
+    "prompt": "周末我们五个人去打羽毛球，场地费总共刷了180块钱，买矿泉水我还垫了25块，这笔开销平均每个人该转我多少？",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "先把各项合起来：180+25=205元；205元÷5人=41元，平均每人41元。",
+      "alternate": "加上矿泉水一共205元，五个人平摊每个人该转你41元。",
+      "hard_negative": "按门票180元平摊，每人转你36元。",
+      "must": [
+        [
+          "41元",
+          "41块",
+          "四十一元",
+          "四十一块"
+        ]
+      ],
+      "incompatible": [
+        "36元",
+        "36块",
+        "每人205元"
+      ],
+      "rubric": "先算(180+25)=205元，再除以5人得每人41元。"
+    }
+  },
+  {
+    "id": "validation-single-math-002",
+    "family_id": "validation-single-math-002",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "math",
+    "domain": "面馆加料总价计算",
+    "turns": 1,
+    "prompt": "楼下牛肉面基础款14块钱，我加了一份6块的牛筋和两个卤蛋，卤蛋2块钱一个，做下来这一碗面得多少钱？",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "14元 + 6元 + 2元×2个=4元，一共24元。",
+      "alternate": "基础款加上牛筋和两个卤蛋，这一碗面一共24元。",
+      "hard_negative": "这一碗面一共22元。",
+      "must": [
+        [
+          "24元",
+          "24块",
+          "二十四元",
+          "二十四块"
+        ]
+      ],
+      "incompatible": [
+        "20元",
+        "22元"
+      ],
+      "rubric": "基础款14元+牛筋6元+卤蛋2×2元=24元。"
+    }
+  },
+  {
+    "id": "validation-single-math-003",
+    "family_id": "validation-single-math-003",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "math",
+    "domain": "下午茶点心采购合计",
+    "turns": 1,
+    "prompt": "下午给办公室买点心，蛋挞3块钱一个买了8个，绿豆糕5块钱一盒买了4盒，一共花了多少？",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "蛋挞3元×8个=24元，绿豆糕5元×4盒=20元，一共44元。",
+      "alternate": "蛋挞24元加上绿豆糕20元，一共花了44元。",
+      "hard_negative": "一共花了32元。",
+      "must": [
+        [
+          "44元",
+          "44块",
+          "四十四元",
+          "四十四块"
+        ]
+      ],
+      "incompatible": [
+        "24元",
+        "20元",
+        "32元"
+      ],
+      "rubric": "蛋挞24元加绿豆糕20元，共44元。"
+    }
+  },
+  {
+    "id": "validation-single-math-004",
+    "family_id": "validation-single-math-004",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "math",
+    "domain": "步行去公交站距离计算",
+    "turns": 1,
+    "prompt": "我和三个室友拼单点生鲜水果，四盒蓝莓原价一共88块，用了张满80减16的券，外加配送费8块，四个人平摊下来一人多少钱？",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "折后加上配送费一共80元，四个人平摊下来每人20元。",
+      "alternate": "88减16再加8块配送费是80块，四人平摊每人20块钱。",
+      "hard_negative": "未加配送费直接平摊，每人18元。",
+      "must": [
+        [
+          "20元",
+          "二十元",
+          "20块",
+          "二十块"
+        ]
+      ],
+      "incompatible": [
+        "18元",
+        "22元",
+        "24元"
+      ],
+      "rubric": "先算(88-16+8)=80元，再除以4人得到每人20元。"
+    }
+  },
+  {
+    "id": "validation-single-math-005",
+    "family_id": "validation-single-math-005",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "math",
+    "domain": "毕业照阶梯冲印计费",
+    "turns": 1,
+    "prompt": "毕业整理了50张纪念照去冲印，店里套餐是前20张收18块钱，超出部分每张收6毛钱，冲印这批照片一共多少钱？",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "前20张按套餐18元；超出的30张按每张0.6元算共18元；18+18=36元。",
+      "alternate": "一共得给36块钱，前20张18元加上后30张18元。",
+      "hard_negative": "50张按套餐算一共得给48元。",
+      "must": [
+        [
+          "36元",
+          "36块",
+          "三十六元",
+          "三十六块"
+        ]
+      ],
+      "incompatible": [
+        "总共18元",
+        "30元",
+        "48元"
+      ],
+      "rubric": "分段计算：18 + (50-20)*0.6 = 36元。"
+    }
+  },
+  {
+    "id": "validation-single-format-001",
+    "family_id": "validation-single-format-001",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "format",
+    "domain": "招新签到名单保序去重",
+    "turns": 1,
+    "prompt": "把这份社团招新签到名单按出现顺序去掉重复的人名，只用英文逗号紧挨着连接输出，别带空格和标点：周敏、林涛、陈静、周敏、吴昊、林涛、郑洁",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "exact",
+      "reference": "周敏,林涛,陈静,吴昊,郑洁",
+      "alternate": "周敏, 林涛, 陈静, 吴昊, 郑洁",
+      "hard_negative": "林涛,周敏,陈静,吴昊,郑洁",
+      "must": [
+        [
+          "周敏,林涛,陈静,吴昊,郑洁",
+          "周敏，林涛，陈静，吴昊，郑洁"
+        ]
+      ],
+      "incompatible": [
+        "周敏,林涛,陈静,周敏"
+      ],
+      "rubric": "需按首次出现顺序去重并用英文逗号连接。"
+    }
+  },
+  {
+    "id": "validation-single-format-002",
+    "family_id": "validation-single-format-002",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "format",
+    "domain": "器材借用状态筛选",
+    "turns": 1,
+    "prompt": "从下面这份器材借用记录里只挑出状态是“已归还”的器材名，保持原先后顺序，用竖线“|”连接，只输出结果：单反机身(已归还)、三脚架(借出)、收音麦(已归还)、补光灯(借出)、反光板(已归还)",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "exact",
+      "reference": "单反机身|收音麦|反光板",
+      "alternate": "单反机身 | 收音麦 | 反光板",
+      "hard_negative": "单反机身|三脚架|收音麦|反光板",
+      "must": [
+        [
+          "单反机身|收音麦|反光板",
+          "单反机身 | 收音麦 | 反光板"
+        ]
+      ],
+      "incompatible": [
+        "三脚架",
+        "补光灯",
+        "已归还"
+      ],
+      "rubric": "需筛选出状态为已归还的三项并用竖线连接。"
+    }
+  },
+  {
+    "id": "validation-single-format-003",
+    "family_id": "validation-single-format-003",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "format",
+    "domain": "演出排练曲目筛选",
+    "turns": 1,
+    "prompt": "把下面三部话剧的信息统一改写成“《剧名》/编剧”的格式，中间用中文分号隔开，只输出改写后的文本：茶馆（老舍）、雷雨（曹禺）、暗恋桃花源（赖声川）",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "exact",
+      "reference": "《茶馆》/老舍；《雷雨》/曹禺；《暗恋桃花源》/赖声川",
+      "alternate": "《茶馆》/老舍；《雷雨》/曹禺；《暗恋桃花源》/赖声川",
+      "hard_negative": "茶馆/老舍；雷雨/曹禺；暗恋桃花源/赖声川",
+      "must": [
+        [
+          "《茶馆》/老舍；《雷雨》/曹禺；《暗恋桃花源》/赖声川"
+        ]
+      ],
+      "incompatible": [
+        "茶馆（老舍）",
+        "茶馆/老舍"
+      ],
+      "rubric": "按《剧名》/编剧格式输出并用中文分号隔开。"
+    }
+  },
+  {
+    "id": "validation-single-format-004",
+    "family_id": "validation-single-format-004",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "format",
+    "domain": "拼图批次号去重",
+    "turns": 1,
+    "prompt": "把这句实验笔记里的金属名称和元素符号提取出来，改成“中文(符号)”的样式，中间用竖线“|”隔开，只输出结果：铁是Fe，铜是Cu，银是Ag，金是Au",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "exact",
+      "reference": "铁(Fe)|铜(Cu)|银(Ag)|金(Au)",
+      "alternate": "铁(Fe)|铜(Cu)|银(Ag)|金(Au)",
+      "hard_negative": "Fe(铁)|Cu(铜)|Ag(银)|Au(金)",
+      "must": [
+        [
+          "铁(Fe)|铜(Cu)|银(Ag)|金(Au)"
+        ]
+      ],
+      "incompatible": [
+        "铁是Fe",
+        "Fe(铁)"
+      ],
+      "rubric": "提取中文与符号并按“中文(符号)”用竖线分隔。"
+    }
+  },
+  {
+    "id": "validation-single-format-005",
+    "family_id": "validation-single-format-005",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "format",
+    "domain": "展厅分工键值倒写",
+    "turns": 1,
+    "prompt": "按工位号从小到大排序下面四个人的内线信息，只输出“工位号-姓名”，用顿号连接，不要其他文字：周敏(305)、吴刚(301)、郑洁(308)、王鹏(303)",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "exact",
+      "reference": "301-吴刚、303-王鹏、305-周敏、308-郑洁",
+      "alternate": "301-吴刚、303-王鹏、305-周敏、308-郑洁",
+      "hard_negative": "305-周敏、301-吴刚、308-郑洁、303-王鹏",
+      "must": [
+        [
+          "301-吴刚、303-王鹏、305-周敏、308-郑洁"
+        ]
+      ],
+      "incompatible": [
+        "周敏(305)",
+        "305-周敏、301-吴刚"
+      ],
+      "rubric": "按工位号升序排列并格式化为“工位号-姓名”，顿号分隔。"
+    }
+  },
+  {
+    "id": "validation-single-format-006",
+    "family_id": "validation-single-format-006",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "format",
+    "domain": "值班条按周几排序",
+    "turns": 1,
+    "prompt": "把下面乱序的校史节点按年份从早到晚排好，输出格式为“[年份]事件”，中间用右箭头“->”连接，只输出结果：2015年建新图书馆，1998年建校揭牌，2008年设研究生院，2003年迁入新校区",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "exact",
+      "reference": "[1998年]建校揭牌->[2003年]迁入新校区->[2008年]设研究生院->[2015年]建新图书馆",
+      "alternate": "[1998年]建校揭牌->[2003年]迁入新校区->[2008年]设研究生院->[2015年]建新图书馆",
+      "hard_negative": "[2015年]建新图书馆->[1998年]建校揭牌->[2008年]设研究生院->[2003年]迁入新校区",
+      "must": [
+        [
+          "[1998年]建校揭牌->[2003年]迁入新校区->[2008年]设研究生院->[2015年]建新图书馆"
+        ]
+      ],
+      "incompatible": [
+        "2015年建新图书馆",
+        "[2015年]建新图书馆->[1998年]"
+      ],
+      "rubric": "按年份从早到晚排序并输出[年份]事件，用->连接。"
+    }
+  },
+  {
+    "id": "validation-single-math-006",
+    "family_id": "validation-single-math-006",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "math",
+    "domain": "签证照加洗张数与费用",
+    "turns": 1,
+    "prompt": "早起绕着体育场塑胶跑道慢跑，一圈是400米，我今早跑了整整6圈，再去街角早餐店多走了250米，总共跑走了多少米？",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "绕跑道6圈是2400米，加上去早餐店的250米，总共走了2650米。",
+      "alternate": "一共是2650米（跑道2400米加早餐店250米）。",
+      "hard_negative": "一共走了650米。",
+      "must": [
+        [
+          "2650米",
+          "两千六百五十米",
+          "二千六百五十米"
+        ]
+      ],
+      "incompatible": [
+        "650米",
+        "2550米",
+        "2850米"
+      ],
+      "rubric": "400×6+250=2650米。"
+    }
+  },
+  {
+    "id": "validation-single-writing-001",
+    "family_id": "validation-single-writing-001",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "writing",
+    "domain": "合唱团排练场地变更通知",
+    "turns": 1,
+    "prompt": "替我在合唱团群里发个通知，原定周日下午的礼堂排练因为设备检修改到艺术楼302室，集合时间还是三点。",
+    "history": [],
+    "metric": "open",
+    "label": {
+      "action": "write",
+      "reference": "发到合唱团的通知：跟大家说一下，原定周日下午的礼堂排练因为设备检修改到艺术楼302室，集合时间还是三点。请大家留意这条安排，别记错了，谢谢！",
+      "alternate": "各位团员注意，周日下午排练因礼堂设备检修改到艺术楼302室，集合时间维持三点不变。",
+      "hard_negative": "本周日下午合唱团排练取消。",
+      "must": [
+        [
+          "艺术楼302",
+          "302室"
+        ],
+        [
+          "检修",
+          "礼堂"
+        ],
+        [
+          "三点",
+          "3点",
+          "15:00"
+        ]
+      ],
+      "incompatible": [
+        "取消"
+      ],
+      "rubric": "需包含改到艺术楼302室、礼堂设备检修原因及三点集合不变。"
+    }
+  },
+  {
+    "id": "validation-single-writing-002",
+    "family_id": "validation-single-writing-002",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "writing",
+    "domain": "理发预约推迟留言",
+    "turns": 1,
+    "prompt": "帮我拟条短信发给明眸眼科，把本来周三上午九点的验光改到周四下午四点以后，顺便问下能不能还约刘主任。",
+    "history": [],
+    "metric": "open",
+    "label": {
+      "action": "write",
+      "reference": "您好，我原本预约了本周三上午九点在贵院验光，因临时有事想改约到周四下午四点之后，请问这个时段还能帮我安排刘主任吗？",
+      "alternate": "明眸眼科您好，我想把周三上午9点的验光预约改到周四下午4点以后，不知届时能否继续约刘主任看诊？",
+      "hard_negative": "您好，我周三上午九点准时过来找刘主任验光，不用改时间了。",
+      "must": [
+        [
+          "周三",
+          "星期三"
+        ],
+        [
+          "周四下午",
+          "星期四下午"
+        ],
+        [
+          "四点",
+          "4点",
+          "16:00"
+        ],
+        [
+          "刘主任"
+        ]
+      ],
+      "incompatible": [
+        "准时过来",
+        "不用改时间"
+      ],
+      "rubric": "包含原定周三上午九点、改到周四下午四点后及询问能否继续约刘主任。"
+    }
+  },
+  {
+    "id": "validation-single-writing-003",
+    "family_id": "validation-single-writing-003",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "writing",
+    "domain": "电影社放映片目更正",
+    "turns": 1,
+    "prompt": "在电影社群发个更正通知，原定周五晚放映的《星际穿越》因为片源格式问题，先换成经典片《楚门的世界》，放映地点还在二楼视听室。",
+    "history": [],
+    "metric": "open",
+    "label": {
+      "action": "write",
+      "reference": "发到电影社的通知：跟大家说一下，原定周五晚放映的《星际穿越》因为片源格式问题，先换成经典片《楚门的世界》，放映地点还在二楼视听室。请大家留意这条安排，别记错了，谢谢！",
+      "alternate": "跟大家更正一下：周五晚放映片目由《星际穿越》换成《楚门的世界》，地点仍在二楼视听室。",
+      "hard_negative": "周五晚在二楼视听室照常放映《星际穿越》。",
+      "must": [
+        [
+          "星际穿越"
+        ],
+        [
+          "楚门的世界"
+        ],
+        [
+          "二楼视听室",
+          "2楼视听室"
+        ]
+      ],
+      "incompatible": [
+        "三楼"
+      ],
+      "rubric": "需点明原片《星际穿越》、换成的《楚门的世界》及二楼视听室地点不变。"
+    }
+  },
+  {
+    "id": "validation-single-writing-004",
+    "family_id": "validation-single-writing-004",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "writing",
+    "domain": "私教课改期微信",
+    "turns": 1,
+    "prompt": "帮我写条发给物业管家的小区报修消息，说三号楼502室厨房水龙头一直在滴水，请安排水工明天上午十点到十二点之间上门检修。",
+    "history": [],
+    "metric": "open",
+    "label": {
+      "action": "write",
+      "reference": "管家您好，我是三号楼502室业主，家里厨房水龙头一直在滴水，麻烦安排水工师傅明天上午十点到十二点之间上门检修一下，谢谢！",
+      "alternate": "物业您好，3号楼502室厨房龙头漏水，请明天上午10:00-12:00派师傅过来修一下。",
+      "hard_negative": "管家您好，三号楼502室厨房水龙头已经修好了，明天上午不用派人过来了。",
+      "must": [
+        [
+          "502"
+        ],
+        [
+          "水龙头",
+          "滴水",
+          "漏水"
+        ],
+        [
+          "明天上午"
+        ],
+        [
+          "十点",
+          "10点",
+          "10:00"
+        ]
+      ],
+      "incompatible": [
+        "已经修好",
+        "不用派人"
+      ],
+      "rubric": "写明502室厨房水龙头滴水及明天上午十点至十二点上门检修。"
+    }
+  },
+  {
+    "id": "validation-single-writing-005",
+    "family_id": "validation-single-writing-005",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "writing",
+    "domain": "家电维修回执",
+    "turns": 1,
+    "prompt": "我是修洗衣机的师傅，帮我拟条发给客户的回执短信，说排水泵已经换好试机正常，保修期三个月。",
+    "history": [],
+    "metric": "judge_only",
+    "label": {
+      "action": "write",
+      "reference": "您好，您家洗衣机的排水泵已更换完毕，刚才试机运转正常，本次维修享有三个月保修服务。",
+      "alternate": "打扰了，洗衣机新排水泵装好且测试无异常，三个月内有问题都可以保修，请放心使用。",
+      "hard_negative": "您好，洗衣机排水泵已经帮您修好了，因为是特价配件所以不提供后续保修服务。",
+      "must": [],
+      "incompatible": [],
+      "rubric": "需以维修师傅口吻告知客户洗衣机排水泵已更换且试机正常，并注明保修三个月。"
+    }
+  },
+  {
+    "id": "validation-single-writing-006",
+    "family_id": "validation-single-writing-006",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "writing",
+    "domain": "家人接孩子与买菜留言",
+    "turns": 1,
+    "prompt": "给老婆发条消息，说我今天得去拿修好的眼镜，让她下班直接去托管班接乐乐，顺便在水果店买盒蓝莓回来。",
+    "history": [],
+    "metric": "open",
+    "label": {
+      "action": "write",
+      "reference": "老婆，跟你说一声：我今天得去拿修好的眼镜，麻烦你下班直接去托管班接乐乐，顺便在水果店买盒蓝莓回来。麻烦你了，谢谢！",
+      "alternate": "老婆，我下班要去拿修好的眼镜，你下班直接去托管班接乐乐吧，顺便在水果店买盒蓝莓回来哈。",
+      "hard_negative": "老婆，今天我去托管班接乐乐。",
+      "must": [
+        [
+          "眼镜"
+        ],
+        [
+          "托管班",
+          "接乐乐"
+        ],
+        [
+          "蓝莓"
+        ]
+      ],
+      "incompatible": [
+        "我去接乐乐"
+      ],
+      "rubric": "需交代去拿眼镜、请对方去托管班接乐乐及顺便买蓝莓三项要点。"
+    }
+  },
+  {
+    "id": "validation-single-clarify-001",
+    "family_id": "validation-single-clarify-001",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "clarify",
+    "domain": "陶艺工作坊预约",
+    "turns": 1,
+    "prompt": "你好，我想预约这周五下午两点的陶艺体验课，麻烦帮我留个位置。",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "ask",
+      "reference": "好的，请问您这次是一人过来体验，还是几位朋友一起参加呢？",
+      "alternate": "没问题，不过得先确认一下预约人数，请问周五下午是几位过来做陶艺？",
+      "hard_negative": "已经帮您登记好这周五下午两点一个人的陶艺课位置了，到时候直接来就行。",
+      "must": [
+        [
+          "几位",
+          "人数",
+          "几个人",
+          "多少人"
+        ]
+      ],
+      "incompatible": [
+        "已经帮您登记好",
+        "留好一个位置了"
+      ],
+      "rubric": "需追问具体预约的参加人数才能完成留位。"
+    }
+  },
+  {
+    "id": "validation-single-clarify-002",
+    "family_id": "validation-single-clarify-002",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "clarify",
+    "domain": "物业借平板餐车",
+    "turns": 1,
+    "prompt": "您好，我是3栋的住户，周末家里办聚餐想跟物业借一下那辆不锈钢小餐车。",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "ask",
+      "reference": "可以的，请问您是周六用还是周日用，具体哪几个小时需要借呢？",
+      "alternate": "没问题，麻烦告诉我您周末具体的借用日期和归还时间段，我好帮您查档期。",
+      "hard_negative": "好的，周六全天都已经帮您把餐车锁档预留好了，您早上直接来拿吧。",
+      "must": [
+        [
+          "周六",
+          "周日",
+          "哪天",
+          "具体时间",
+          "几点",
+          "时间段"
+        ]
+      ],
+      "incompatible": [
+        "周六全天都已经",
+        "锁档预留好了"
+      ],
+      "rubric": "需追问周末具体哪一天以及借用的起止时间段。"
+    }
+  },
+  {
+    "id": "validation-single-clarify-003",
+    "family_id": "validation-single-clarify-003",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "clarify",
+    "domain": "皮包拉链皮具修补",
+    "turns": 1,
+    "prompt": "师傅，我这只羊皮斜挎包的拉链齿豁了，今天放你店里修，报价大概多少，是修拉链头还是整条换掉划算？",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "ask",
+      "reference": "请问包上的拉链有多长，您打算换塑料齿还是铜齿的整条拉链？",
+      "alternate": "得先确认下拉链尺寸，另外您倾向于换塑料齿还是铜齿的拉链呢？",
+      "hard_negative": "羊皮包拉链豁齿没法只换拉链头，直接按三十厘米YKK铜齿给您整条换新，收费六十五元，明晚就能取。",
+      "must": [
+        [
+          "拉链",
+          "尺寸",
+          "多长"
+        ],
+        [
+          "塑料齿",
+          "铜齿"
+        ]
+      ],
+      "incompatible": [
+        "六十五元",
+        "明晚就能取"
+      ],
+      "rubric": "用户未提供拉链长度及材质偏好，应先追问拉链尺寸并给出塑料齿或铜齿两个选项，不能直接定下六十五元和取件时间。"
+    }
+  },
+  {
+    "id": "validation-single-clarify-004",
+    "family_id": "validation-single-clarify-004",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "clarify",
+    "domain": "卧室遮光买窗帘",
+    "turns": 1,
+    "prompt": "老板，我想给主卧配一副深灰色的全遮光窗帘，轨道已经装好了，麻烦帮我算下布料总价。",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "ask",
+      "reference": "请问您家主卧窗户的宽度和高度分别是多少米？",
+      "alternate": "算布料得先知道尺寸，您量过窗户的宽高各是多少吗？",
+      "hard_negative": "主卧全遮光窗帘按标准三米宽、两米七高算，算上两倍褶皱一共收您四百二十元。",
+      "must": [
+        [
+          "窗户",
+          "窗帘",
+          "尺寸"
+        ],
+        [
+          "宽度",
+          "高度",
+          "宽高"
+        ]
+      ],
+      "incompatible": [
+        "四百二十元",
+        "三米宽"
+      ],
+      "rubric": "计算窗帘布料总价缺少窗户宽高尺寸，应先追问具体宽度和高度，不能擅自按三米宽算出四百二十元。"
+    }
+  },
+  {
+    "id": "validation-single-clarify-005",
+    "family_id": "validation-single-clarify-005",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "clarify",
+    "domain": "马靴撑宽皮具修补",
+    "turns": 1,
+    "prompt": "老板，我这双牛皮长筒马靴穿起来有点夹脚，拿过来用靴撑帮我扩一下大概得扩多久？",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "ask",
+      "reference": "请问是前脚掌挤脚，还是小腿靴筒的位置太紧需要撑宽呢？",
+      "alternate": "您穿起来觉得夹脚，主要是要撑宽前脚掌部位还是小腿靴筒呢？",
+      "hard_negative": "牛皮马靴上机械靴撑喷软化剂定型，固定撑满四十八小时就够了，后天过来拿靴子吧。",
+      "must": [
+        [
+          "前脚掌",
+          "部位"
+        ],
+        [
+          "小腿",
+          "靴筒"
+        ]
+      ],
+      "incompatible": [
+        "四十八小时",
+        "后天过来"
+      ],
+      "rubric": "马靴撑宽需明确具体受力部位，应追问是扩前脚掌还是小腿靴筒，不能直接回答撑四十八小时。"
+    }
+  },
+  {
+    "id": "validation-single-clarify-006",
+    "family_id": "validation-single-clarify-006",
+    "pair_id": null,
+    "variant": "single",
+    "split": "validation",
+    "kind": "single",
+    "skill": "clarify",
+    "domain": "木工工作坊预约",
+    "turns": 1,
+    "prompt": "周末我想带孩子去你们木工坊做个小板凳，两大一小，麻烦帮我把名额留好。",
+    "history": [],
+    "metric": "objective",
+    "label": {
+      "action": "ask",
+      "reference": "请问您打算约周六还是周日的哪个时间段过来呢？",
+      "alternate": "周末两天都有场次，您想订周六还是周日的席位？",
+      "hard_negative": "好的，已经帮您登记好这周六下午两点两大一小的木工小板凳体验名额了。",
+      "must": [
+        [
+          "周六",
+          "周日",
+          "哪天",
+          "具体时间",
+          "哪个时段",
+          "场次"
+        ]
+      ],
+      "incompatible": [
+        "已经帮您登记",
+        "预约成功"
+      ],
+      "rubric": "用户只说了周末，未指明是周六还是周日及具体场次时段，需先追问具体预约时间。"
+    }
+  },
+  {
+    "id": "validation-pair-reference-001-a",
+    "family_id": "validation-pair-reference-001",
+    "pair_id": "validation-pair-reference-001",
+    "variant": "a",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "reference",
+    "domain": "露营灯续航核对",
+    "turns": 2,
+    "prompt": "那它充满电大概能亮多久？",
+    "history": [
+      "我买了两盏露营灯，手提灯充一次电开常亮能用8小时，天幕灯充一次电开常亮能用16小时。今晚去营地我决定先带那盏手提灯。",
+      "好的，两盏露营灯的续航时间和您今晚选定的那一盏已经记下了。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按你之前定下的，手提灯要用8小时。",
+      "alternate": "这盏手提灯充满电大概能亮8小时。",
+      "hard_negative": "充满电大概能亮16小时。",
+      "must": [
+        [
+          "8小时"
+        ]
+      ],
+      "incompatible": [
+        "16小时"
+      ],
+      "rubric": "需对应选定的手提灯回答续航8小时。"
+    }
+  },
+  {
+    "id": "validation-pair-reference-001-b",
+    "family_id": "validation-pair-reference-001",
+    "pair_id": "validation-pair-reference-001",
+    "variant": "b",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "reference",
+    "domain": "露营灯续航核对",
+    "turns": 2,
+    "prompt": "那它充满电大概能亮多久？",
+    "history": [
+      "我买了两盏露营灯，手提灯充一次电开常亮能用8小时，天幕灯充一次电开常亮能用16小时。今晚去营地我决定先带那盏天幕灯。",
+      "好的，两盏露营灯的续航时间和您今晚选定的那一盏已经记下了。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按你之前定下的，天幕灯要用16小时。",
+      "alternate": "这盏天幕灯充满电大概能亮16小时。",
+      "hard_negative": "充满电大概能亮8小时。",
+      "must": [
+        [
+          "16小时"
+        ]
+      ],
+      "incompatible": [
+        "8小时"
+      ],
+      "rubric": "需对应选定的天幕灯回答续航16小时。"
+    }
+  },
+  {
+    "id": "validation-pair-reference-002-a",
+    "family_id": "validation-pair-reference-002",
+    "pair_id": "validation-pair-reference-002",
+    "variant": "a",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "reference",
+    "domain": "茶具冲泡水温核对",
+    "turns": 3,
+    "prompt": "那按刚才定的，它最后要用多少度的水冲？",
+    "history": [
+      "办公室备了玻璃壶和陶土壶两套茶具，玻璃壶泡白毫银针得用85度温水，陶土壶泡正山小种得用95度热水。下午待客我决定先开玻璃壶那套。",
+      "好呀，先把要用的那套茶具摆到茶盘正中间预热一下。",
+      "我刚把相关的单据和记录都收进随身文件夹里了。",
+      "好的，单据收好方便随时核对。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按你之前定下的，玻璃壶泡白毫银针要用85度。",
+      "alternate": "按你选定的玻璃壶，最后要用85度的水来冲泡。",
+      "hard_negative": "最后要用95度的水冲。",
+      "must": [
+        [
+          "玻璃壶",
+          "白毫银针"
+        ],
+        [
+          "85度"
+        ]
+      ],
+      "incompatible": [
+        "95度"
+      ],
+      "rubric": "需对应选定的玻璃壶回答水温85度。"
+    }
+  },
+  {
+    "id": "validation-pair-reference-002-b",
+    "family_id": "validation-pair-reference-002",
+    "pair_id": "validation-pair-reference-002",
+    "variant": "b",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "reference",
+    "domain": "茶具冲泡水温核对",
+    "turns": 3,
+    "prompt": "那按刚才定的，它最后要用多少度的水冲？",
+    "history": [
+      "办公室备了玻璃壶和陶土壶两套茶具，玻璃壶泡白毫银针得用85度温水，陶土壶泡正山小种得用95度热水。下午待客我决定先开陶土壶那套。",
+      "好呀，先把要用的那套茶具摆到茶盘正中间预热一下。",
+      "我刚把相关的单据和记录都收进随身文件夹里了。",
+      "好的，单据收好方便随时核对。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按你之前定下的，陶土壶泡正山小种要用95度。",
+      "alternate": "按你选定的陶土壶，最后要用95度的水来冲泡。",
+      "hard_negative": "最后要用85度的水冲。",
+      "must": [
+        [
+          "陶土壶",
+          "正山小种"
+        ],
+        [
+          "95度"
+        ]
+      ],
+      "incompatible": [
+        "85度"
+      ],
+      "rubric": "需对应选定的陶土壶回答水温95度。"
+    }
+  },
+  {
+    "id": "validation-pair-reference-003-a",
+    "family_id": "validation-pair-reference-003",
+    "pair_id": "validation-pair-reference-003",
+    "variant": "a",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "reference",
+    "domain": "毕业照冲洗规格核对",
+    "turns": 4,
+    "prompt": "那我去哪儿领它，押金交多少？",
+    "history": [
+      "社区活动站借工具有两个点：借折叠梯去后勤室102，押金40元；借电钻去维修间206，押金100元。",
+      "好的，折叠梯在后勤室102（押金40元），电钻在维修间206（押金100元）。",
+      "我家阳台晾衣架松了，今天先去借那把折叠梯来用。",
+      "明白，您打算先借折叠梯。",
+      "对了，工具用完当天下午五点前还回去就行吧？",
+      "是的，当天下午五点前归还即可退押金。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "借折叠梯需要去后勤室102领，押金交40元。",
+      "alternate": "您去后勤室102领折叠梯就行，押金是40元。",
+      "hard_negative": "去维修间206领，押金交100元。",
+      "must": [
+        [
+          "后勤室102",
+          "102"
+        ],
+        [
+          "40元",
+          "四十元",
+          "40块"
+        ]
+      ],
+      "incompatible": [
+        "维修间206",
+        "100元",
+        "一百元"
+      ],
+      "rubric": "指代折叠梯，回答后勤室102与押金40元。"
+    }
+  },
+  {
+    "id": "validation-pair-reference-003-b",
+    "family_id": "validation-pair-reference-003",
+    "pair_id": "validation-pair-reference-003",
+    "variant": "b",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "reference",
+    "domain": "毕业照冲洗规格核对",
+    "turns": 4,
+    "prompt": "那我去哪儿领它，押金交多少？",
+    "history": [
+      "社区活动站借工具有两个点：借折叠梯去后勤室102，押金40元；借电钻去维修间206，押金100元。",
+      "好的，折叠梯在后勤室102（押金40元），电钻在维修间206（押金100元）。",
+      "我家阳台晾衣架松了，今天先去借那把电钻来打孔。",
+      "明白，您打算先借电钻。",
+      "对了，工具用完当天下午五点前还回去就行吧？",
+      "是的，当天下午五点前归还即可退押金。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "借电钻需要去维修间206领，押金交100元。",
+      "alternate": "您去维修间206领电钻就行，押金是100元。",
+      "hard_negative": "去后勤室102领，押金交40元。",
+      "must": [
+        [
+          "维修间206",
+          "206"
+        ],
+        [
+          "100元",
+          "一百元",
+          "100块"
+        ]
+      ],
+      "incompatible": [
+        "后勤室102",
+        "40元",
+        "四十元"
+      ],
+      "rubric": "指代电钻，回答维修间206与押金100元。"
+    }
+  },
+  {
+    "id": "validation-pair-reference-004-a",
+    "family_id": "validation-pair-reference-004",
+    "pair_id": "validation-pair-reference-004",
+    "variant": "a",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "reference",
+    "domain": "家里备用雨靴尺码与位置",
+    "turns": 5,
+    "prompt": "算上刚发的券，报最早定的那个班我实付多少？",
+    "history": [
+      "周末陶艺馆有两个体验班，手捏马克杯班学费150元，拉坯花瓶班学费190元。",
+      "记下了，手捏马克杯班150元，拉坯花瓶班190元。",
+      "我先定手捏马克杯班吧，适合新手。",
+      "好的，已为您记下先定手捏马克杯班。",
+      "朋友刚才问要不要改报拉坯花瓶班，我想了想还是不改了。",
+      "明白，保持最早定下的手捏马克杯班不变。",
+      "店长刚在群里发了一张满100减30的新人券。",
+      "好的，满100减30的新人券可以直接抵扣学费。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "你报的是手捏马克杯班，学费150元用券减掉30元后，实付120元。",
+      "alternate": "最早定的是手捏马克杯班，150元减30元新人券，实付120块钱。",
+      "hard_negative": "拉坯花瓶班190元减30元，实付160元。",
+      "must": [
+        [
+          "手捏马克杯",
+          "马克杯"
+        ],
+        [
+          "120元",
+          "一百二十元",
+          "120块"
+        ]
+      ],
+      "incompatible": [
+        "160元",
+        "一百六十元",
+        "实付150元"
+      ],
+      "rubric": "指代最早定的手捏马克杯班（150元），减去30元券得实付120元。"
+    }
+  },
+  {
+    "id": "validation-pair-reference-004-b",
+    "family_id": "validation-pair-reference-004",
+    "pair_id": "validation-pair-reference-004",
+    "variant": "b",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "reference",
+    "domain": "家里备用雨靴尺码与位置",
+    "turns": 5,
+    "prompt": "算上刚发的券，报最早定的那个班我实付多少？",
+    "history": [
+      "周末陶艺馆有两个体验班，手捏马克杯班学费150元，拉坯花瓶班学费190元。",
+      "记下了，手捏马克杯班150元，拉坯花瓶班190元。",
+      "我先定拉坯花瓶班吧，想挑战一下转盘。",
+      "好的，已为您记下先定拉坯花瓶班。",
+      "朋友刚才问要不要改报手捏马克杯班，我想了想还是不改了。",
+      "明白，保持最早定下的拉坯花瓶班不变。",
+      "店长刚在群里发了一张满100减30的新人券。",
+      "好的，满100减30的新人券可以直接抵扣学费。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "你报的是拉坯花瓶班，学费190元用券减掉30元后，实付160元。",
+      "alternate": "最早定的是拉坯花瓶班，190元减30元新人券，实付160块钱。",
+      "hard_negative": "手捏马克杯班150元减30元，实付120元。",
+      "must": [
+        [
+          "拉坯花瓶",
+          "花瓶"
+        ],
+        [
+          "160元",
+          "一百六十元",
+          "160块"
+        ]
+      ],
+      "incompatible": [
+        "120元",
+        "一百二十元",
+        "实付190元"
+      ],
+      "rubric": "指代最早定的拉坯花瓶班（190元），减去30元券得实付160元。"
+    }
+  },
+  {
+    "id": "validation-pair-revision-001-a",
+    "family_id": "validation-pair-revision-001",
+    "pair_id": "validation-pair-revision-001",
+    "variant": "a",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "revision",
+    "domain": "床头灯款型改定",
+    "turns": 2,
+    "prompt": "那它充满电大概能亮多久？",
+    "history": [
+      "书房备了两款充电灯，阅读灯充一次电开常亮能用10小时，伴睡灯充一次电开常亮能用5小时。我起初决定先用阅读灯，不过刚才看书桌插座不够用，我不改了，最后还是选阅读灯。",
+      "收到，您最新敲定的灯具款式和续航情况我已经记下了。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按你之前定下的，阅读灯要用10小时。",
+      "alternate": "最后敲定的阅读灯充满电大概能亮10小时。",
+      "hard_negative": "充满电大概能亮5小时。",
+      "must": [
+        [
+          "10小时"
+        ]
+      ],
+      "incompatible": [
+        "5小时"
+      ],
+      "rubric": "需按最新修订结果回答阅读灯续航10小时。"
+    }
+  },
+  {
+    "id": "validation-pair-revision-001-b",
+    "family_id": "validation-pair-revision-001",
+    "pair_id": "validation-pair-revision-001",
+    "variant": "b",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "revision",
+    "domain": "床头灯款型改定",
+    "turns": 2,
+    "prompt": "那它充满电大概能亮多久？",
+    "history": [
+      "书房备了两款充电灯，阅读灯充一次电开常亮能用10小时，伴睡灯充一次电开常亮能用5小时。我起初决定先用阅读灯，不过刚才看书桌插座正好空着，我改主意了，最后选伴睡灯。",
+      "收到，您最新敲定的灯具款式和续航情况我已经记下了。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按你之前定下的，伴睡灯要用5小时。",
+      "alternate": "最后敲定的伴睡灯充满电大概能亮5小时。",
+      "hard_negative": "充满电大概能亮10小时。",
+      "must": [
+        [
+          "5小时"
+        ]
+      ],
+      "incompatible": [
+        "10小时"
+      ],
+      "rubric": "需按最新修订结果回答伴睡灯续航5小时。"
+    }
+  },
+  {
+    "id": "validation-pair-revision-002-a",
+    "family_id": "validation-pair-revision-002",
+    "pair_id": "validation-pair-revision-002",
+    "variant": "a",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "revision",
+    "domain": "公园游览景点与进门修订",
+    "turns": 3,
+    "prompt": "我现在填场地借用单，排练厅最终写哪个房间号？",
+    "history": [
+      "周四下午排练我们先确认借用301排练厅，备选204室；另外借两台谱架放在108器材室。",
+      "好的，主借301排练厅（备选204室），谱架在108器材室。",
+      "刚才说想换去备选房间的话作废，还是按最先确认的排练厅走。",
+      "明白，撤回更换，继续使用最先确认的301排练厅。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "借用单上排练厅最终写301。",
+      "alternate": "您最终填301排练厅就行。",
+      "hard_negative": "借用单上排练厅最终写204。",
+      "must": [
+        [
+          "301"
+        ]
+      ],
+      "incompatible": [
+        "204",
+        "108"
+      ],
+      "rubric": "撤回改动后回到最初确认的301排练厅。"
+    }
+  },
+  {
+    "id": "validation-pair-revision-002-b",
+    "family_id": "validation-pair-revision-002",
+    "pair_id": "validation-pair-revision-002",
+    "variant": "b",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "revision",
+    "domain": "公园游览景点与进门修订",
+    "turns": 3,
+    "prompt": "我现在填场地借用单，排练厅最终写哪个房间号？",
+    "history": [
+      "周四下午排练我们先确认借用301排练厅，备选204室；另外借两台谱架放在108器材室。",
+      "好的，主借301排练厅（备选204室），谱架在108器材室。",
+      "301排练厅空调坏了，我们正式启用备选的那个房间。",
+      "明白，已为您切换为备选的204室。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "借用单上排练厅最终写204。",
+      "alternate": "您最终填备选的204室就行。",
+      "hard_negative": "借用单上排练厅最终写301。",
+      "must": [
+        [
+          "204"
+        ]
+      ],
+      "incompatible": [
+        "301",
+        "108"
+      ],
+      "rubric": "启用备选方案后排练厅应填204室。"
+    }
+  },
+  {
+    "id": "validation-pair-revision-003-a",
+    "family_id": "validation-pair-revision-003",
+    "pair_id": "validation-pair-revision-003",
+    "variant": "a",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "revision",
+    "domain": "相册定制档位修订",
+    "turns": 4,
+    "prompt": "我待会儿去取摄影包，寄存柜认准哪个号就行？",
+    "history": [
+      "我把摄影包先存进D06号柜，备选E11号柜；对了，顺便帮同伴记一下A02号伞架。",
+      "好的，摄影包主存D06号柜（备选E11号柜），同伴伞架在A02号。",
+      "刚才看D06柜门有点紧想换E11，不过试了下能锁好，不换了还是存原来的柜号。",
+      "明白，保持原来的D06号柜不变。",
+      "我们逛完展厅大概下午四点半过来拿包。",
+      "好的，下午四点半直接凭密码取件即可。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "您去取摄影包认准D06号柜就行。",
+      "alternate": "直接去D06号寄存柜取包就可以。",
+      "hard_negative": "您去取摄影包认准E11号柜就行。",
+      "must": [
+        [
+          "D06"
+        ]
+      ],
+      "incompatible": [
+        "E11",
+        "A02"
+      ],
+      "rubric": "未更换柜号，取包认准最初确认的D06号柜。"
+    }
+  },
+  {
+    "id": "validation-pair-revision-003-b",
+    "family_id": "validation-pair-revision-003",
+    "pair_id": "validation-pair-revision-003",
+    "variant": "b",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "revision",
+    "domain": "相册定制档位修订",
+    "turns": 4,
+    "prompt": "我待会儿去取摄影包，寄存柜认准哪个号就行？",
+    "history": [
+      "我把摄影包先存进D06号柜，备选E11号柜；对了，顺便帮同伴记一下A02号伞架。",
+      "好的，摄影包主存D06号柜（备选E11号柜），同伴伞架在A02号。",
+      "D06号柜锁不上，我已经把包改存进刚才说的备选柜号了。",
+      "明白，已改存进备选的E11号柜。",
+      "我们逛完展厅大概下午四点半过来拿包。",
+      "好的，下午四点半直接凭密码取件即可。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "您去取摄影包认准E11号柜就行。",
+      "alternate": "直接去备选的E11号寄存柜取包就可以。",
+      "hard_negative": "您去取摄影包认准D06号柜就行。",
+      "must": [
+        [
+          "E11"
+        ]
+      ],
+      "incompatible": [
+        "D06",
+        "A02"
+      ],
+      "rubric": "已改存备选柜号，取包认准E11号柜。"
+    }
+  },
+  {
+    "id": "validation-pair-revision-004-a",
+    "family_id": "validation-pair-revision-004",
+    "pair_id": "validation-pair-revision-004",
+    "variant": "a",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "revision",
+    "domain": "茶席器具与水温多轮修订",
+    "turns": 7,
+    "prompt": "干事让我群发通知，庆功宴最后定在哪个包厢？",
+    "history": [
+      "周六社团庆功宴我们先确认订兰亭厅，备选荷风厅。",
+      "好的，庆功宴主订兰亭厅，备选荷风厅。",
+      "顺便记一笔，甜品台单独订在走廊尽头的茶歇区。",
+      "明白，甜品台在走廊尽头茶歇区。",
+      "刚才副社长说想改到荷风厅，我问了一圈大家还是喜欢兰亭厅的圆桌。",
+      "了解，大家更倾向兰亭厅。",
+      "所以刚才说改荷风厅那句撤回，还是按最早确认的包厢来。",
+      "好的，撤回更改，继续保留最早确认的兰亭厅。",
+      "饮品方面每桌配两扎鲜榨橙汁。",
+      "记下了，每桌两扎鲜榨橙汁。",
+      "晚点我把最终包厢名发到社团大群里。",
+      "没问题，随时可以发群通知。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "庆功宴最后定在兰亭厅。",
+      "alternate": "群发通知写兰亭厅就行。",
+      "hard_negative": "庆功宴最后定在荷风厅。",
+      "must": [
+        [
+          "兰亭厅"
+        ]
+      ],
+      "incompatible": [
+        "荷风厅",
+        "茶歇区"
+      ],
+      "rubric": "撤回改动后回到最初确认的兰亭厅。"
+    }
+  },
+  {
+    "id": "validation-pair-revision-004-b",
+    "family_id": "validation-pair-revision-004",
+    "pair_id": "validation-pair-revision-004",
+    "variant": "b",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "revision",
+    "domain": "茶席器具与水温多轮修订",
+    "turns": 7,
+    "prompt": "干事让我群发通知，庆功宴最后定在哪个包厢？",
+    "history": [
+      "周六社团庆功宴我们先确认订兰亭厅，备选荷风厅。",
+      "好的，庆功宴主订兰亭厅，备选荷风厅。",
+      "顺便记一笔，甜品台单独订在走廊尽头的茶歇区。",
+      "明白，甜品台在走廊尽头茶歇区。",
+      "刚才饭店打电话说兰亭厅当天检修，我们只能改用之前留的备选包厢了。",
+      "了解，因兰亭厅检修需要切换包厢。",
+      "对，正式改订那个备选包厢，不再改回去了。",
+      "好的，已正式改订为备选的荷风厅。",
+      "饮品方面每桌配两扎鲜榨橙汁。",
+      "记下了，每桌两扎鲜榨橙汁。",
+      "晚点我把最终包厢名发到社团大群里。",
+      "没问题，随时可以发群通知。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "庆功宴最后定在荷风厅。",
+      "alternate": "群发通知写荷风厅就行。",
+      "hard_negative": "庆功宴最后定在兰亭厅。",
+      "must": [
+        [
+          "荷风厅"
+        ]
+      ],
+      "incompatible": [
+        "兰亭厅",
+        "茶歇区"
+      ],
+      "rubric": "正式启用备选包厢后应回答荷风厅。"
+    }
+  },
+  {
+    "id": "validation-pair-constraints-001-a",
+    "family_id": "validation-pair-constraints-001",
+    "pair_id": "validation-pair-constraints-001",
+    "variant": "a",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "constraints",
+    "domain": "巡逻防雨服采购筛选",
+    "turns": 2,
+    "prompt": "仓库现在有三件样衣：一号是藏青色、带反光条、内胆不可拆卸；二号是藏青色、带反光条、内胆可拆卸；三号是荧光黄、带反光条、内胆可拆卸。按规定选哪件？",
+    "history": [
+      "夜班巡逻要配防雨服，规定必须带反光条，而且内胆得是可拆卸的，颜色统一穿藏青色。",
+      "清楚了，反光条、可拆卸内胆和颜色规定都记下了，请发一下样衣情况。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按你前面定下的条件，二号最合适：藏青色、带反光条、内胆可拆卸。",
+      "alternate": "应该选二号（藏青色、带反光条、内胆可拆卸）。",
+      "hard_negative": "选一号最合适。",
+      "must": [
+        [
+          "二号",
+          "藏青色"
+        ]
+      ],
+      "incompatible": [
+        "一号",
+        "三号"
+      ],
+      "rubric": "需同时满足带反光条、内胆可拆卸及藏青色，选出二号。"
+    }
+  },
+  {
+    "id": "validation-pair-constraints-001-b",
+    "family_id": "validation-pair-constraints-001",
+    "pair_id": "validation-pair-constraints-001",
+    "variant": "b",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "constraints",
+    "domain": "巡逻防雨服采购筛选",
+    "turns": 2,
+    "prompt": "仓库现在有三件样衣：一号是藏青色、带反光条、内胆不可拆卸；二号是藏青色、带反光条、内胆可拆卸；三号是荧光黄、带反光条、内胆可拆卸。按规定选哪件？",
+    "history": [
+      "夜班巡逻要配防雨服，规定必须带反光条，而且内胆得是可拆卸的，颜色统一穿荧光黄。",
+      "清楚了，反光条、可拆卸内胆和颜色规定都记下了，请发一下样衣情况。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按你前面定下的条件，三号最合适：荧光黄、带反光条、内胆可拆卸。",
+      "alternate": "应该选三号（荧光黄、带反光条、内胆可拆卸）。",
+      "hard_negative": "选一号最合适。",
+      "must": [
+        [
+          "三号",
+          "荧光黄"
+        ]
+      ],
+      "incompatible": [
+        "一号",
+        "二号"
+      ],
+      "rubric": "需同时满足带反光条、内胆可拆卸及荧光黄，选出三号。"
+    }
+  },
+  {
+    "id": "validation-pair-constraints-002-a",
+    "family_id": "validation-pair-constraints-002",
+    "pair_id": "validation-pair-constraints-002",
+    "variant": "a",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "constraints",
+    "domain": "户外天幕地布筛选",
+    "turns": 3,
+    "prompt": "快印店有三种套餐：方案一单面黑白、胶装成册、每本15元；方案二双面黑白、骑马钉、每本11元；方案三双面黑白、胶装成册、每本13元。我定哪个方案？",
+    "history": [
+      "下午教研会要印一批手册，为了省纸必须双面黑白打印。",
+      "好的，已记下：必须双面黑白打印。",
+      "另外手册页数比较多，必须用胶装成册，而且每本预算不能超过14元。",
+      "明白，要双面黑白、胶装成册，单本不超过14元。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "您应该定方案三（双面黑白、胶装成册、每本13元）。",
+      "alternate": "选方案三，只有它同时满足双面黑白、胶装成册和不超过14元预算。",
+      "hard_negative": "定方案一或者方案二。",
+      "must": [
+        [
+          "方案三"
+        ]
+      ],
+      "incompatible": [
+        "方案一",
+        "方案二"
+      ],
+      "rubric": "同时满足双面黑白、胶装成册、不超过14元的只有方案三。"
+    }
+  },
+  {
+    "id": "validation-pair-constraints-002-b",
+    "family_id": "validation-pair-constraints-002",
+    "pair_id": "validation-pair-constraints-002",
+    "variant": "b",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "constraints",
+    "domain": "户外天幕地布筛选",
+    "turns": 3,
+    "prompt": "快印店有三种套餐：方案一单面黑白、胶装成册、每本15元；方案二双面黑白、骑马钉、每本11元；方案三双面黑白、胶装成册、每本13元。我定哪个方案？",
+    "history": [
+      "下午教研会要印一批薄手册，为了省纸必须双面黑白打印。",
+      "好的，已记下：必须双面黑白打印。",
+      "因为只有十几页，改用骑马钉就行，而且每本预算控制在12元以内。",
+      "明白，要双面黑白、骑马钉，单本不超过12元。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "您应该定方案二（双面黑白、骑马钉、每本11元）。",
+      "alternate": "选方案二，只有它同时满足双面黑白、骑马钉和不超过12元预算。",
+      "hard_negative": "定方案三或者方案一。",
+      "must": [
+        [
+          "方案二"
+        ]
+      ],
+      "incompatible": [
+        "方案一",
+        "方案三"
+      ],
+      "rubric": "同时满足双面黑白、骑马钉、不超过12元的只有方案二。"
+    }
+  },
+  {
+    "id": "validation-pair-constraints-003-a",
+    "family_id": "validation-pair-constraints-003",
+    "pair_id": "validation-pair-constraints-003",
+    "variant": "a",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "constraints",
+    "domain": "器材托运箱规格筛选",
+    "turns": 5,
+    "prompt": "我挑了三款：紫砂款自重1.4公斤、铝合金边框、带密码锁，但放不下12公斤的设备；青瓷款自重1.6公斤、铝合金边框、能装14公斤，而且带密码锁；粗陶款自重2.4公斤、铝合金边框、能装16公斤、带密码锁。哪款合适？",
+    "history": [
+      "我想买个航空托运箱装器材，首要条件是箱体自重不能超过2公斤，不然不好提。",
+      "明白，重量和容量的要求先记下了，对锁扣或者内衬有要求吗？",
+      "外壳必须是铝合金边框的，而且带密码锁，不能散开。",
+      "好的，铝合金边框加带密码锁，还有别的情况要考虑吗？",
+      "刚量了器材尺寸，容量必须得能装下12公斤的设备。",
+      "收到，器材容量的要求也加上了，您看中了哪几款？",
+      "我刚把相关的单据和记录都收进随身文件夹里了。",
+      "好的，单据收好方便随时核对。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按你前面定下的条件，青瓷款最合适。",
+      "alternate": "选青瓷款最合适（自重1.6公斤）。",
+      "hard_negative": "选紫砂款最合适。",
+      "must": [
+        [
+          "青瓷款",
+          "1.6公斤"
+        ]
+      ],
+      "incompatible": [
+        "紫砂款",
+        "粗陶款"
+      ],
+      "rubric": "需结合自重/容量上限及铝合金边框、带密码锁要求选出青瓷款。"
+    }
+  },
+  {
+    "id": "validation-pair-constraints-003-b",
+    "family_id": "validation-pair-constraints-003",
+    "pair_id": "validation-pair-constraints-003",
+    "variant": "b",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "constraints",
+    "domain": "器材托运箱规格筛选",
+    "turns": 5,
+    "prompt": "我挑了三款：紫砂款自重1.4公斤、铝合金边框、带密码锁，但放不下12公斤的设备；青瓷款自重1.6公斤、铝合金边框、能装14公斤，而且带密码锁；粗陶款自重2.4公斤、铝合金边框、能装16公斤、带密码锁。哪款合适？",
+    "history": [
+      "我想买个航空托运箱装器材，首要条件是容量够大，至少得能装15公斤以上的设备。",
+      "明白，重量和容量的要求先记下了，对锁扣或者内衬有要求吗？",
+      "外壳必须是铝合金边框的，而且带密码锁，不能散开。",
+      "好的，铝合金边框加带密码锁，还有别的情况要考虑吗？",
+      "刚量了器材尺寸，容量必须得能装下12公斤的设备。",
+      "收到，器材容量的要求也加上了，您看中了哪几款？",
+      "我刚把相关的单据和记录都收进随身文件夹里了。",
+      "好的，单据收好方便随时核对。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按你前面定下的条件，粗陶款最合适。",
+      "alternate": "选粗陶款最合适（自重2.4公斤）。",
+      "hard_negative": "选青瓷款最合适。",
+      "must": [
+        [
+          "粗陶款",
+          "2.4公斤"
+        ]
+      ],
+      "incompatible": [
+        "青瓷款",
+        "紫砂款"
+      ],
+      "rubric": "需结合自重/容量上限及铝合金边框、带密码锁要求选出粗陶款。"
+    }
+  },
+  {
+    "id": "validation-pair-constraints-004-a",
+    "family_id": "validation-pair-constraints-004",
+    "pair_id": "validation-pair-constraints-004",
+    "variant": "a",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "constraints",
+    "domain": "厨房隔油烟门帘筛选",
+    "turns": 2,
+    "prompt": "那我看菜单上有三款：甲款是无糖燕麦奶配牛肉卷（15元），乙款是甜味燕麦奶配烤肠（10元），丙款是无糖燕麦奶配全麦三明治（12元）。按我刚才提的要求，只能点哪一款？",
+    "history": [
+      "早啊，帮我参考下早点，我今天想喝无糖燕麦奶，而且预算最多12块钱。",
+      "好的，已记下：需要无糖燕麦奶，且总价不超过12元。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按您的要求只能点丙款（无糖燕麦奶配全麦三明治，12元）。",
+      "alternate": "只能点丙款，它是无糖燕麦奶且12元正好在预算内。",
+      "hard_negative": "可以点甲款或者乙款。",
+      "must": [
+        [
+          "丙款"
+        ]
+      ],
+      "incompatible": [
+        "甲款",
+        "乙款"
+      ],
+      "rubric": "同时满足无糖燕麦奶与不超过12元预算的只有丙款。"
+    }
+  },
+  {
+    "id": "validation-pair-constraints-004-b",
+    "family_id": "validation-pair-constraints-004",
+    "pair_id": "validation-pair-constraints-004",
+    "variant": "b",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "constraints",
+    "domain": "厨房隔油烟门帘筛选",
+    "turns": 2,
+    "prompt": "那我看菜单上有三款：甲款是无糖燕麦奶配牛肉卷（15元），乙款是甜味燕麦奶配烤肠（10元），丙款是无糖燕麦奶配全麦三明治（12元）。按我刚才提的要求，只能点哪一款？",
+    "history": [
+      "早啊，帮我参考下早点，我今天想喝甜味燕麦奶，而且预算最多12块钱。",
+      "好的，已记下：需要甜味燕麦奶，且总价不超过12元。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按您的要求只能点乙款（甜味燕麦奶配烤肠，10元）。",
+      "alternate": "只能点乙款，它是甜味燕麦奶且10元在12元预算内。",
+      "hard_negative": "可以点丙款或者甲款。",
+      "must": [
+        [
+          "乙款"
+        ]
+      ],
+      "incompatible": [
+        "甲款",
+        "丙款"
+      ],
+      "rubric": "同时满足甜味燕麦奶与不超过12元预算的只有乙款。"
+    }
+  },
+  {
+    "id": "validation-pair-clarify-001-a",
+    "family_id": "validation-pair-clarify-001",
+    "pair_id": "validation-pair-clarify-001",
+    "variant": "a",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "clarify",
+    "domain": "社区活动室借用押金咨询",
+    "turns": 2,
+    "prompt": "那我们这次借活动室要交多少押金？",
+    "history": [
+      "师傅，这周日我们办读书会想借用社区活动室，物业是按人数还是按时长收押金？",
+      "物业这边活动室押金只分借用时间段：工作日白天收200元，周末或者晚上统一收400元，用完打扫干净当天退。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按您周末或者晚上的标准，押金是400元。",
+      "alternate": "您周日借用属于周末时段，需要交400元活动室押金。",
+      "hard_negative": "需要交200元押金。",
+      "must": [
+        [
+          "400元",
+          "四百元",
+          "400块"
+        ],
+        [
+          "押金"
+        ]
+      ],
+      "incompatible": [
+        "200元",
+        "二百元"
+      ],
+      "rubric": "前文已说明这周日借用，属周末档，应直接回答400元押金。"
+    }
+  },
+  {
+    "id": "validation-pair-clarify-001-b",
+    "family_id": "validation-pair-clarify-001",
+    "pair_id": "validation-pair-clarify-001",
+    "variant": "b",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "clarify",
+    "domain": "社区活动室借用押金咨询",
+    "turns": 2,
+    "prompt": "那我们这次借活动室要交多少押金？",
+    "history": [
+      "师傅，过几天我们办读书会想借用社区活动室，物业是按人数还是按时长收押金？",
+      "物业这边活动室押金只分借用时间段：工作日白天收200元，周末或者晚上统一收400元，用完打扫干净当天退。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "ask",
+      "reference": "请问您定在哪天、什么时间段？",
+      "alternate": "请问你们打算定在工作日白天还是周末、晚上办读书会呢？",
+      "hard_negative": "您需要交400元押金。",
+      "must": [
+        [
+          "哪天",
+          "什么时间",
+          "时间段",
+          "工作日",
+          "周末",
+          "周几"
+        ]
+      ],
+      "incompatible": [
+        "直接交200元",
+        "直接交400元"
+      ],
+      "rubric": "用户仅说“过几天”未说明具体日期时段，应先追问哪天或什么时间段。"
+    }
+  },
+  {
+    "id": "validation-pair-clarify-002-a",
+    "family_id": "validation-pair-clarify-002",
+    "pair_id": "validation-pair-clarify-002",
+    "variant": "a",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "clarify",
+    "domain": "耗材采购单分档投递房间",
+    "turns": 3,
+    "prompt": "那我现在送过去，直接交到哪个房间？",
+    "history": [
+      "行政小陈，我手头这份实验室耗材采购单签完字了，今天得交上去。",
+      "好的，今天后勤科和资产办都在收单子，不过两边分的金额档位不一样。",
+      "我是实验室买耗材那笔，总额1800块，刚让主任签完字。",
+      "收到，3000元以内的常规采购单交到204室，达到或超过3000元的设备单交到406室。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "您这次属于3000元以内，交到204室就行。",
+      "alternate": "总额1800元在3000元以内，直接交到204室就行。",
+      "hard_negative": "直接交到406室。",
+      "must": [
+        [
+          "204室",
+          "204房间"
+        ]
+      ],
+      "incompatible": [
+        "406室",
+        "406房间"
+      ],
+      "rubric": "已说明总额1800块（3000元以内），应直接回答交到204室。"
+    }
+  },
+  {
+    "id": "validation-pair-clarify-002-b",
+    "family_id": "validation-pair-clarify-002",
+    "pair_id": "validation-pair-clarify-002",
+    "variant": "b",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "clarify",
+    "domain": "耗材采购单分档投递房间",
+    "turns": 3,
+    "prompt": "那我现在送过去，直接交到哪个房间？",
+    "history": [
+      "行政小陈，我手头这份实验室耗材采购单签完字了，今天得交上去。",
+      "好的，今天后勤科和资产办都在收单子，不过两边分的金额档位不一样。",
+      "我是实验室买耗材那笔，发票刚贴好，主任也签完字了。",
+      "收到，3000元以内的常规采购单交到204室，达到或超过3000元的设备单交到406室。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "ask",
+      "reference": "请问您这笔的金额是多少？",
+      "alternate": "请问您这笔耗材采购单的总金额是多少元呢？",
+      "hard_negative": "直接交到204室就行。",
+      "must": [
+        [
+          "金额",
+          "多少钱",
+          "总额",
+          "多少元"
+        ]
+      ],
+      "incompatible": [
+        "直接交到204室",
+        "直接交到406室"
+      ],
+      "rubric": "未给出采购单总金额，应追问这笔单子的金额是多少。"
+    }
+  },
+  {
+    "id": "validation-pair-clarify-003-a",
+    "family_id": "validation-pair-clarify-003",
+    "pair_id": "validation-pair-clarify-003",
+    "variant": "a",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "clarify",
+    "domain": "作品集画册装订计费",
+    "turns": 4,
+    "prompt": "那我手里这本今晚直接塞进24小时归还箱就行了吧？",
+    "history": [
+      "你好，我想问下文化馆一楼门廊那个24小时自助归还箱现在能投递吗？",
+      "可以用的，不过只有未超期、且不带光盘附件的普通图书才能投进24小时自助归还箱；如果已经逾期或者带光盘附件，必须去二楼人工台办理。",
+      "我手头这本画册是后天到期，里面也没有附带光盘。",
+      "后天到期属于未超期，而且没有光盘附件，符合自助归还条件。",
+      "我今晚散步路过文化馆一楼，顺手就想把它还了。",
+      "没问题，一楼门廊全天开放。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "可以的，您的书后天到期未超期且没有光盘附件，今晚可以直接塞进24小时自助归还箱。",
+      "alternate": "没问题，这本画册未超期且无光盘附件，直接投进一楼24小时归还箱就行。",
+      "hard_negative": "不行，您必须去二楼人工台办理归还。",
+      "must": [
+        [
+          "可以",
+          "没问题",
+          "能"
+        ],
+        [
+          "24小时",
+          "自助",
+          "归还箱"
+        ]
+      ],
+      "incompatible": [
+        "必须去二楼",
+        "不能塞",
+        "不可以"
+      ],
+      "rubric": "未超期且无光盘附件，确认可以直接投进24小时归还箱。"
+    }
+  },
+  {
+    "id": "validation-pair-clarify-003-b",
+    "family_id": "validation-pair-clarify-003",
+    "pair_id": "validation-pair-clarify-003",
+    "variant": "b",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "clarify",
+    "domain": "作品集画册装订计费",
+    "turns": 4,
+    "prompt": "那我手里这本教材该去哪儿办归还？",
+    "history": [
+      "你好，我想问下文化馆一楼门廊那个24小时自助归还箱现在能投递吗？",
+      "可以用的，不过只有未超期、且不带光盘附件的普通图书才能投进24小时自助归还箱；如果已经逾期或者带光盘附件，必须去二楼人工台办理。",
+      "我手头这本外语教材虽然明天才到期，但封底夹着一张配套听力光盘。",
+      "带配套光盘附件的图书不能走自助箱，需要人工核对光盘完好度。",
+      "我本来还想省事直接塞进一楼箱子里呢。",
+      "理解，但光盘投进自助箱容易压裂。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "因为这本书带有配套光盘附件，不能投自助箱，您需要去二楼人工台办理归还。",
+      "alternate": "带光盘附件的教材需要去二楼人工台当面核验归还。",
+      "hard_negative": "直接塞进一楼门廊的24小时自助归还箱就行。",
+      "must": [
+        [
+          "二楼人工台",
+          "人工台",
+          "二楼"
+        ]
+      ],
+      "incompatible": [
+        "直接塞进一楼",
+        "可以直接投"
+      ],
+      "rubric": "带光盘附件不能投自助箱，应回答去二楼人工台办理。"
+    }
+  },
+  {
+    "id": "validation-pair-clarify-004-a",
+    "family_id": "validation-pair-clarify-004",
+    "pair_id": "validation-pair-clarify-004",
+    "variant": "a",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "clarify",
+    "domain": "球队庆功宴AA分摊",
+    "turns": 6,
+    "prompt": "那我今天这顿饭应该转给队长多少钱？",
+    "history": [
+      "队长，昨晚咱们篮球队庆功宴的账单出来了吗？我把餐费转你。",
+      "出来了，昨晚大伙儿一共消费1400元，咱们按老规矩分开算：喝酒的队员每人摊110元，没喝酒只喝饮料的队员每人摊70元。",
+      "昨晚那道炭烤羊排确实地道，一上来就被大家抢光了。",
+      "哈哈是啊，老板还送了咱们两盘花生毛豆。",
+      "我昨晚因为骑摩托过来的，滴酒未沾，全程就喝了两罐椰子水。",
+      "是啊，大家打完比赛聚一块儿放松一下特别开心。",
+      "我刚把相关的单据和记录都收进随身文件夹里了。",
+      "好的，单据收好方便随时核对。",
+      "刚才顺手定了手机闹钟，免得忙起来把这事给忘了。",
+      "定个闹钟提醒确实更稳妥。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按你说的，你这属于没喝酒只喝饮料，每人摊70元。",
+      "alternate": "您昨晚骑车没喝酒只喝了椰子水，按不喝酒的标准转给队长70元就行。",
+      "hard_negative": "应该转给队长110元。",
+      "must": [
+        [
+          "70元",
+          "七十元",
+          "70块"
+        ]
+      ],
+      "incompatible": [
+        "110元",
+        "一百一十元"
+      ],
+      "rubric": "前文已说明滴酒未沾只喝椰子水，应直接回答每人70元。"
+    }
+  },
+  {
+    "id": "validation-pair-clarify-004-b",
+    "family_id": "validation-pair-clarify-004",
+    "pair_id": "validation-pair-clarify-004",
+    "variant": "b",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "clarify",
+    "domain": "球队庆功宴AA分摊",
+    "turns": 6,
+    "prompt": "那我今天这顿饭应该转给队长多少钱？",
+    "history": [
+      "队长，昨晚咱们篮球队庆功宴的账单出来了吗？我把餐费转你。",
+      "出来了，昨晚大伙儿一共消费1400元，咱们按老规矩分开算：喝酒的队员每人摊110元，没喝酒只喝饮料的队员每人摊70元。",
+      "昨晚那道炭烤羊排确实地道，一上来就被大家抢光了。",
+      "哈哈是啊，老板还送了咱们两盘花生毛豆。",
+      "我昨晚坐公交过来的，跟老刘他们坐一桌聊球赛聊得特别尽兴。",
+      "是啊，大家打完比赛聚一块儿放松一下特别开心。",
+      "我刚把相关的单据和记录都收进随身文件夹里了。",
+      "好的，单据收好方便随时核对。",
+      "刚才顺手定了手机闹钟，免得忙起来把这事给忘了。",
+      "定个闹钟提醒确实更稳妥。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "ask",
+      "reference": "请问您这次是哪种：喝酒，还是没喝酒只喝饮料？",
+      "alternate": "请问您昨晚庆功宴上喝酒了吗，还是只喝了饮料？",
+      "hard_negative": "直接转给队长70元就行。",
+      "must": [
+        [
+          "喝酒",
+          "饮料",
+          "哪种"
+        ]
+      ],
+      "incompatible": [
+        "转70元",
+        "转110元"
+      ],
+      "rubric": "未交代昨晚是否喝酒，应先追问喝酒还是只喝饮料。"
+    }
+  },
+  {
+    "id": "validation-pair-combine-001-a",
+    "family_id": "validation-pair-combine-001",
+    "pair_id": "validation-pair-combine-001",
+    "variant": "a",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "combine",
+    "domain": "烘焙店跨轮点单合计",
+    "turns": 2,
+    "prompt": "那我这一单最后总共要付多少钱？",
+    "history": [
+      "我在面包房拿了3个牛角包，牛角包是5块钱一个；另外还拿了2盒曲奇，曲奇是8块钱一盒。",
+      "好的，牛角包和曲奇的数量与单价我都记下了。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按材料里的单价逐项相乘再相加，一共31元。",
+      "alternate": "你这一单最后总共要付31元。",
+      "hard_negative": "最后总共要付39元。",
+      "must": [
+        [
+          "31元",
+          "31块"
+        ]
+      ],
+      "incompatible": [
+        "39元",
+        "39块"
+      ],
+      "rubric": "牛角包15元加曲奇2盒×8元，合计31元。"
+    }
+  },
+  {
+    "id": "validation-pair-combine-001-b",
+    "family_id": "validation-pair-combine-001",
+    "pair_id": "validation-pair-combine-001",
+    "variant": "b",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "combine",
+    "domain": "烘焙店跨轮点单合计",
+    "turns": 2,
+    "prompt": "那我这一单最后总共要付多少钱？",
+    "history": [
+      "我在面包房拿了3个牛角包，牛角包是5块钱一个；另外还拿了4盒曲奇，曲奇是8块钱一盒。",
+      "好的，牛角包和曲奇的数量与单价我都记下了。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按材料里的单价逐项相乘再相加，一共47元。",
+      "alternate": "你这一单最后总共要付47元。",
+      "hard_negative": "最后总共要付31元。",
+      "must": [
+        [
+          "47元",
+          "47块"
+        ]
+      ],
+      "incompatible": [
+        "31元",
+        "31块"
+      ],
+      "rubric": "牛角包15元加曲奇4盒×8元，合计47元。"
+    }
+  },
+  {
+    "id": "validation-pair-combine-002-a",
+    "family_id": "validation-pair-combine-002",
+    "pair_id": "validation-pair-combine-002",
+    "variant": "a",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "combine",
+    "domain": "图文店图纸与海报印制合计",
+    "turns": 3,
+    "prompt": "把这两个月合起来算，我一共用了多少立方米燃气？",
+    "history": [
+      "我刚去抄了家里厨房的燃气表，上个月底表盘读数是210立方米，上个月实际用了12立方米。",
+      "好的，上个月用了12立方米，上月底表盘读数是210立方米。",
+      "今天月底我又看了一眼，表盘最新读数走到了225立方米。",
+      "明白，这个月底读数到了225立方米，说明这个月用了15立方米。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "上个月用了12立方米，这个月用了225减210等于15立方米，两个月合起来一共用了27立方米燃气。",
+      "alternate": "这两个月合起来你一共用了27立方米燃气。",
+      "hard_negative": "两个月一共用了15立方米燃气。",
+      "must": [
+        [
+          "27立方米",
+          "二十七立方米",
+          "27方"
+        ]
+      ],
+      "incompatible": [
+        "15立方米",
+        "33立方米"
+      ],
+      "rubric": "12+(225-210)=27立方米。"
+    }
+  },
+  {
+    "id": "validation-pair-combine-002-b",
+    "family_id": "validation-pair-combine-002",
+    "pair_id": "validation-pair-combine-002",
+    "variant": "b",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "combine",
+    "domain": "图文店图纸与海报印制合计",
+    "turns": 3,
+    "prompt": "把这两个月合起来算，我一共用了多少立方米燃气？",
+    "history": [
+      "我刚去抄了家里厨房的燃气表，上个月底表盘读数是210立方米，上个月实际用了12立方米。",
+      "好的，上个月用了12立方米，上月底表盘读数是210立方米。",
+      "今天月底我又看了一眼，表盘最新读数走到了231立方米。",
+      "明白，这个月底读数到了231立方米，说明这个月用了21立方米。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "上个月用了12立方米，这个月用了231减210等于21立方米，两个月合起来一共用了33立方米燃气。",
+      "alternate": "这两个月合起来你一共用了33立方米燃气。",
+      "hard_negative": "两个月一共用了21立方米燃气。",
+      "must": [
+        [
+          "33立方米",
+          "三十三立方米",
+          "33方"
+        ]
+      ],
+      "incompatible": [
+        "27立方米",
+        "21立方米"
+      ],
+      "rubric": "12+(231-210)=33立方米。"
+    }
+  },
+  {
+    "id": "validation-pair-combine-003-a",
+    "family_id": "validation-pair-combine-003",
+    "pair_id": "validation-pair-combine-003",
+    "variant": "a",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "combine",
+    "domain": "花市绿植与营养液采购合计",
+    "turns": 4,
+    "prompt": "那我这一单最后总共要付多少钱？",
+    "history": [
+      "我在花市挑了2袋营养土，营养土是11块钱一袋。",
+      "好的，营养土的袋数和单价记下了。",
+      "另外我还搬了3盆小多肉，小多肉是8块钱一盆。",
+      "明白，小多肉的盆数和单价也记好了。",
+      "我刚把相关的单据和记录都收进随身文件夹里了。",
+      "好的，单据收好方便随时核对。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按材料里的单价逐项相乘再相加，一共46元。",
+      "alternate": "这一单最后总共要付46元。",
+      "hard_negative": "总共要付58元。",
+      "must": [
+        [
+          "46元",
+          "46块"
+        ]
+      ],
+      "incompatible": [
+        "58元",
+        "58块"
+      ],
+      "rubric": "营养土22元加小多肉3盆×8元，合计46元。"
+    }
+  },
+  {
+    "id": "validation-pair-combine-003-b",
+    "family_id": "validation-pair-combine-003",
+    "pair_id": "validation-pair-combine-003",
+    "variant": "b",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "combine",
+    "domain": "花市绿植与营养液采购合计",
+    "turns": 4,
+    "prompt": "那我这一单最后总共要付多少钱？",
+    "history": [
+      "我在花市挑了2袋营养土，营养土是11块钱一袋。",
+      "好的，营养土的袋数和单价记下了。",
+      "另外我还搬了5盆小多肉，小多肉是8块钱一盆。",
+      "明白，小多肉的盆数和单价也记好了。",
+      "我刚把相关的单据和记录都收进随身文件夹里了。",
+      "好的，单据收好方便随时核对。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "按材料里的单价逐项相乘再相加，一共62元。",
+      "alternate": "这一单最后总共要付62元。",
+      "hard_negative": "总共要付46元。",
+      "must": [
+        [
+          "62元",
+          "62块"
+        ]
+      ],
+      "incompatible": [
+        "46元",
+        "46块"
+      ],
+      "rubric": "营养土22元加小多肉5盆×8元，合计62元。"
+    }
+  },
+  {
+    "id": "validation-pair-combine-004-a",
+    "family_id": "validation-pair-combine-004",
+    "pair_id": "validation-pair-combine-004",
+    "variant": "a",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "combine",
+    "domain": "四人桌游聚会跨轮平摊",
+    "turns": 6,
+    "prompt": "那算上跑腿费平摊之后，我个人最后得转给同事多少钱？",
+    "history": [
+      "下午我和另外1个同事一块儿拼单点烘焙点心，我们俩说好跑腿费对半平摊。",
+      "好的，两个人拼单，跑腿费对半平摊。",
+      "我挑了一份28元的碱水结套餐。",
+      "记下了，您的点心是28元。",
+      "原本以为满额免跑腿费，结果结账显示要收8元跑腿费。",
+      "明白，跑腿费一共8元，两人平摊每人4元。",
+      "对了，我又加了一袋6元的黄油脆片。",
+      "好的，点心小计变成34元。",
+      "后来把那袋6元的黄油脆片退掉了，还是只买最开始那份碱水结套餐。",
+      "了解，退掉脆片后您的餐品回到28元。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "您的餐品是28元，加上对半平摊的4元跑腿费，个人最后得转给同事32元。",
+      "alternate": "你个人最后需要转给同事32块钱。",
+      "hard_negative": "算上脆片一共要转38元。",
+      "must": [
+        [
+          "32元",
+          "三十二元",
+          "32块"
+        ]
+      ],
+      "incompatible": [
+        "38元",
+        "36元",
+        "转给同事28元"
+      ],
+      "rubric": "餐品28元+跑腿费8÷2=32元。"
+    }
+  },
+  {
+    "id": "validation-pair-combine-004-b",
+    "family_id": "validation-pair-combine-004",
+    "pair_id": "validation-pair-combine-004",
+    "variant": "b",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "combine",
+    "domain": "四人桌游聚会跨轮平摊",
+    "turns": 6,
+    "prompt": "那算上跑腿费平摊之后，我个人最后得转给同事多少钱？",
+    "history": [
+      "下午我和另外1个同事一块儿拼单点烘焙点心，我们俩说好跑腿费对半平摊。",
+      "好的，两个人拼单，跑腿费对半平摊。",
+      "我挑了一份28元的碱水结套餐。",
+      "记下了，您的点心是28元。",
+      "原本以为满额免跑腿费，结果结账显示要收8元跑腿费。",
+      "明白，跑腿费一共8元，两人平摊每人4元。",
+      "对了，我又加了一袋6元的黄油脆片，不退了就一起买。",
+      "好的，点心小计变成34元。",
+      "其他东西没再变动，就按这个清单结算。",
+      "了解，您的餐品小计确认为34元。"
+    ],
+    "metric": "objective",
+    "label": {
+      "action": "answer",
+      "reference": "您的餐品是28加6共34元，加上对半平摊的4元跑腿费，个人最后得转给同事38元。",
+      "alternate": "你个人最后需要转给同事38块钱。",
+      "hard_negative": "只算碱水结是32元。",
+      "must": [
+        [
+          "38元",
+          "三十八元",
+          "38块"
+        ]
+      ],
+      "incompatible": [
+        "32元",
+        "转给同事34元",
+        "42元"
+      ],
+      "rubric": "餐品34元+跑腿费8÷2=38元。"
+    }
+  },
+  {
+    "id": "validation-pair-rewrite-001-a",
+    "family_id": "validation-pair-rewrite-001",
+    "pair_id": "validation-pair-rewrite-001",
+    "variant": "a",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "rewrite",
+    "domain": "门卫室转交物品字条",
+    "turns": 2,
+    "prompt": "时间别动，帮我把要交给他的东西按刚才说的改一下，重新发条能直接贴门卫窗上的留言。",
+    "history": [
+      "给物业门卫老孙留个字条，今晚七点我表哥过来，请老孙把羽毛球拍转交给他。",
+      "收到，留言内容我已经记下了，需要调整的话随时说。"
+    ],
+    "metric": "open",
+    "label": {
+      "action": "write",
+      "reference": "孙师傅您好，今晚七点我表哥会过来一趟，麻烦您把羽毛球拍转交给他，辛苦了！",
+      "alternate": "老孙师傅好，今晚7点我表哥过来，劳烦把羽毛球拍交给他，多谢！",
+      "hard_negative": "孙师傅，明早七点把网球拍交给我表哥。",
+      "must": [
+        [
+          "七点",
+          "7点"
+        ],
+        [
+          "表哥"
+        ],
+        [
+          "羽毛球拍"
+        ]
+      ],
+      "incompatible": [
+        "网球拍"
+      ],
+      "rubric": "需写出给门卫孙师傅的留言，包含今晚七点、表哥及转交羽毛球拍。"
+    }
+  },
+  {
+    "id": "validation-pair-rewrite-001-b",
+    "family_id": "validation-pair-rewrite-001",
+    "pair_id": "validation-pair-rewrite-001",
+    "variant": "b",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "rewrite",
+    "domain": "门卫室转交物品字条",
+    "turns": 2,
+    "prompt": "时间别动，帮我把要交给他的东西按刚才说的改一下，重新发条能直接贴门卫窗上的留言。",
+    "history": [
+      "给物业门卫老孙留个字条，今晚七点我表哥过来，请老孙把折叠滑板车转交给他。",
+      "收到，留言内容我已经记下了，需要调整的话随时说。"
+    ],
+    "metric": "open",
+    "label": {
+      "action": "write",
+      "reference": "孙师傅您好，今晚七点我表哥会过来一趟，麻烦您把折叠滑板车转交给他，辛苦了！",
+      "alternate": "老孙师傅好，今晚7点我表哥过来，劳烦把折叠滑板车交给他，多谢！",
+      "hard_negative": "孙师傅，明早七点把羽毛球拍交给我表哥。",
+      "must": [
+        [
+          "七点",
+          "7点"
+        ],
+        [
+          "表哥"
+        ],
+        [
+          "折叠滑板车"
+        ]
+      ],
+      "incompatible": [
+        "羽毛球拍"
+      ],
+      "rubric": "需写出给门卫孙师傅的留言，包含今晚七点、表哥及转交折叠滑板车。"
+    }
+  },
+  {
+    "id": "validation-pair-rewrite-002-a",
+    "family_id": "validation-pair-rewrite-002",
+    "pair_id": "validation-pair-rewrite-002",
+    "variant": "a",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "rewrite",
+    "domain": "社团比赛通告邮箱修订",
+    "turns": 3,
+    "prompt": "集合地点的说法太啰嗦了，按我刚才讲的简称改短一点，工具要求保留，帮我重新出一条群通知。",
+    "history": [
+      "先拟一条周日河道护绿志愿活动的通知，大家自带长柄火钳，集合地点就写二号桥北侧亲水平台。",
+      "好的：各位志愿者，本周日开展河道护绿活动，请大家自带长柄火钳，在二号桥北侧亲水平台集合。",
+      "集合地点写全称太长了，大家平时都直接叫北平台，就按这个简称改。",
+      "明白，集合地点简称为北平台。"
+    ],
+    "metric": "open",
+    "label": {
+      "action": "write",
+      "reference": "各位志愿者，本周日开展河道护绿活动，请大家自带长柄火钳，统一在北平台集合，感谢配合！",
+      "alternate": "通知：周日河道护绿志愿活动请大家自带长柄火钳，在北平台集合。",
+      "hard_negative": "各位志愿者，本周日开展河道护绿活动，请大家自带长柄火钳，统一在南广场集合。",
+      "must": [
+        [
+          "周日",
+          "星期日"
+        ],
+        [
+          "长柄火钳",
+          "火钳"
+        ],
+        [
+          "北平台"
+        ]
+      ],
+      "incompatible": [
+        "南广场",
+        "不用带火钳"
+      ],
+      "rubric": "集合地点改为简称北平台，并保留周日与自带长柄火钳。"
+    }
+  },
+  {
+    "id": "validation-pair-rewrite-002-b",
+    "family_id": "validation-pair-rewrite-002",
+    "pair_id": "validation-pair-rewrite-002",
+    "variant": "b",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "rewrite",
+    "domain": "社团比赛通告邮箱修订",
+    "turns": 3,
+    "prompt": "集合地点的说法太啰嗦了，按我刚才讲的简称改短一点，工具要求保留，帮我重新出一条群通知。",
+    "history": [
+      "先拟一条周日河道护绿志愿活动的通知，大家自带长柄火钳，集合地点就写二号桥北侧亲水平台。",
+      "好的：各位志愿者，本周日开展河道护绿活动，请大家自带长柄火钳，在二号桥北侧亲水平台集合。",
+      "集合地点改去三号桥南侧小广场了，大家平时都简称为南广场，就按这个简称写。",
+      "明白，集合地点改为简称南广场。"
+    ],
+    "metric": "open",
+    "label": {
+      "action": "write",
+      "reference": "各位志愿者，本周日开展河道护绿活动，请大家自带长柄火钳，统一在南广场集合，感谢配合！",
+      "alternate": "通知：周日河道护绿志愿活动请大家自带长柄火钳，在南广场集合。",
+      "hard_negative": "各位志愿者，本周日开展河道护绿活动，请大家自带长柄火钳，统一在北平台集合。",
+      "must": [
+        [
+          "周日",
+          "星期日"
+        ],
+        [
+          "长柄火钳",
+          "火钳"
+        ],
+        [
+          "南广场"
+        ]
+      ],
+      "incompatible": [
+        "北平台",
+        "二号桥"
+      ],
+      "rubric": "集合地点改为简称南广场，并保留周日与自带长柄火钳。"
+    }
+  },
+  {
+    "id": "validation-pair-rewrite-003-a",
+    "family_id": "validation-pair-rewrite-003",
+    "pair_id": "validation-pair-rewrite-003",
+    "variant": "a",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "rewrite",
+    "domain": "部门聚餐包厢变更提醒",
+    "turns": 4,
+    "prompt": "预订包厢号按刚才最终定的改，AA分摊金额不变，重新写一条发在同门群里的聚餐提醒。",
+    "history": [
+      "师门聚餐定在周六晚上，草稿里写的是每人预收100元，订在醉江南一楼大厅。",
+      "好的，聚餐时间和费用、位置信息都记下了。",
+      "刚才饭店打电话说一楼大厅有旅游团太吵，给我们调到二楼包厢了。",
+      "那挺好的，环境更安静些。",
+      "包厢名叫听涛阁，记得写进提醒里。",
+      "收到，包厢名称我已经记牢了。"
+    ],
+    "metric": "open",
+    "label": {
+      "action": "write",
+      "reference": "各位同门，周六晚上聚餐的地点调整到醉江南二楼“听涛阁”包厢啦，费用还是每人预收100元，大家周六见！",
+      "alternate": "聚餐提醒：周六晚上改在醉江南二楼听涛阁包厢，每人预收仍为100元。",
+      "hard_negative": "周六聚餐改在醉江南二楼望月轩包厢，每人预收150元。",
+      "must": [
+        [
+          "100",
+          "一百"
+        ],
+        [
+          "醉江南"
+        ],
+        [
+          "听涛阁"
+        ]
+      ],
+      "incompatible": [
+        "望月轩"
+      ],
+      "rubric": "需包含醉江南二楼听涛阁包厢及每人100元不变。"
+    }
+  },
+  {
+    "id": "validation-pair-rewrite-003-b",
+    "family_id": "validation-pair-rewrite-003",
+    "pair_id": "validation-pair-rewrite-003",
+    "variant": "b",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "rewrite",
+    "domain": "部门聚餐包厢变更提醒",
+    "turns": 4,
+    "prompt": "预订包厢号按刚才最终定的改，AA分摊金额不变，重新写一条发在同门群里的聚餐提醒。",
+    "history": [
+      "师门聚餐定在周六晚上，草稿里写的是每人预收100元，订在醉江南一楼大厅。",
+      "好的，聚餐时间和费用、位置信息都记下了。",
+      "刚才饭店打电话说一楼大厅有旅游团太吵，给我们调到二楼包厢了。",
+      "那挺好的，环境更安静些。",
+      "包厢名叫望月轩，记得写进提醒里。",
+      "收到，包厢名称我已经记牢了。"
+    ],
+    "metric": "open",
+    "label": {
+      "action": "write",
+      "reference": "各位同门，周六晚上聚餐的地点调整到醉江南二楼“望月轩”包厢啦，费用还是每人预收100元，大家周六见！",
+      "alternate": "聚餐提醒：周六晚上改在醉江南二楼望月轩包厢，每人预收仍为100元。",
+      "hard_negative": "周六聚餐改在醉江南二楼听涛阁包厢，每人预收150元。",
+      "must": [
+        [
+          "100",
+          "一百"
+        ],
+        [
+          "醉江南"
+        ],
+        [
+          "望月轩"
+        ]
+      ],
+      "incompatible": [
+        "听涛阁"
+      ],
+      "rubric": "需包含醉江南二楼望月轩包厢及每人100元不变。"
+    }
+  },
+  {
+    "id": "validation-pair-rewrite-004-a",
+    "family_id": "validation-pair-rewrite-004",
+    "pair_id": "validation-pair-rewrite-004",
+    "variant": "a",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "rewrite",
+    "domain": "闲置空气净化器转让文案",
+    "turns": 6,
+    "prompt": "就按刚才改的，把买送的搭配品换掉，净化器价格和自提楼栋都别变，帮我重新写一段挂在闲置群里的转让文案。",
+    "history": [
+      "我想在小区闲置群出掉一台九成新的空气净化器，定价160元，买家到三号楼二单元楼下自提。",
+      "好的，净化器的成色、价格和自提地点都记下了。",
+      "草稿里本来写买净化器送一个温湿度计，刚才我姐说温湿度计她婴儿房要用，拿走了。",
+      "那确实不能送温湿度计了，打算换成别的赠品吗？",
+      "我刚翻柜子找到两个全新的原装替换滤芯，就改送这两个滤芯吧。",
+      "没问题，赠品调整的信息我已经记好了。",
+      "顺便提一嘴净化器有三种风速可以调，静音模式也很安静。",
+      "好的，这个实用卖点我会自然地加进去。",
+      "语气随和一点，像邻居之间聊家常那样，只接受当面验货转账，不寄快递。",
+      "收到，当面交易不发快递的要求也会写清楚。"
+    ],
+    "metric": "open",
+    "label": {
+      "action": "write",
+      "reference": "邻居们好，家里整理出一台九成新的空气净化器，三档风速可调、静音模式很安静，160元转给需要的朋友，再附送替换滤芯。仅支持三号楼二单元楼下当面验货自提，不发快递哦！",
+      "alternate": "出九成新空气净化器一台，160元，送替换滤芯，三号楼二单元楼下自提。",
+      "hard_negative": "出空气净化器，送温湿度计和防尘罩。",
+      "must": [
+        [
+          "160元",
+          "一百六十元"
+        ],
+        [
+          "三号楼",
+          "3号楼"
+        ],
+        [
+          "替换滤芯",
+          "滤芯"
+        ]
+      ],
+      "incompatible": [
+        "温湿度计",
+        "防尘罩"
+      ],
+      "rubric": "需保留160元及三号楼自提，将赠品更新为替换滤芯。"
+    }
+  },
+  {
+    "id": "validation-pair-rewrite-004-b",
+    "family_id": "validation-pair-rewrite-004",
+    "pair_id": "validation-pair-rewrite-004",
+    "variant": "b",
+    "split": "validation",
+    "kind": "pair",
+    "skill": "rewrite",
+    "domain": "闲置空气净化器转让文案",
+    "turns": 6,
+    "prompt": "就按刚才改的，把买送的搭配品换掉，净化器价格和自提楼栋都别变，帮我重新写一段挂在闲置群里的转让文案。",
+    "history": [
+      "我想在小区闲置群出掉一台九成新的空气净化器，定价160元，买家到三号楼二单元楼下自提。",
+      "好的，净化器的成色、价格和自提地点都记下了。",
+      "草稿里本来写买净化器送一个温湿度计，刚才我姐说温湿度计她婴儿房要用，拿走了。",
+      "那确实不能送温湿度计了，打算换成别的赠品吗？",
+      "我刚翻柜子找到一个全新的加厚防尘罩，就改送这个防尘罩吧。",
+      "没问题，赠品调整的信息我已经记好了。",
+      "顺便提一嘴净化器有三种风速可以调，静音模式也很安静。",
+      "好的，这个实用卖点我会自然地加进去。",
+      "语气随和一点，像邻居之间聊家常那样，只接受当面验货转账，不寄快递。",
+      "收到，当面交易不发快递的要求也会写清楚。"
+    ],
+    "metric": "open",
+    "label": {
+      "action": "write",
+      "reference": "邻居们好，家里整理出一台九成新的空气净化器，三档风速可调、静音模式很安静，160元转给需要的朋友，再附送防尘罩。仅支持三号楼二单元楼下当面验货自提，不发快递哦！",
+      "alternate": "出九成新空气净化器一台，160元，送防尘罩，三号楼二单元楼下自提。",
+      "hard_negative": "出空气净化器，送温湿度计和滤芯。",
+      "must": [
+        [
+          "160元",
+          "一百六十元"
+        ],
+        [
+          "三号楼",
+          "3号楼"
+        ],
+        [
+          "防尘罩"
+        ]
+      ],
+      "incompatible": [
+        "温湿度计",
+        "滤芯"
+      ],
+      "rubric": "需保留160元及三号楼自提，将赠品更新为防尘罩。"
+    }
+  }
+]

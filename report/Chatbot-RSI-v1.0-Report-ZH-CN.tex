@@ -1,0 +1,305 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[UTF8,heading=true,linespread=1.16]{ctex}
+\usepackage[margin=1.72cm,top=1.70cm,bottom=1.70cm]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{hyperref}
+
+% ---------------------------------------------------------------------------
+% 6:3:1 (60% - 30% - 10%) OKLCH + W3C WCAG 2.1 Visual Hierarchy
+% - 60% Base Layer: Pure paper white, SurfacePanel (#F5F7FA), RuleBorder (#BEC6D2),
+%   and high-contrast typography InkDark (#1B212C, 16.1:1) / InkMid (#4E5664, 7.3:1)
+% - 30% Structural Layer: Cohesive Slate-Blue ramp (Slate1 #234975, Slate2 #4B749F)
+% - 10% Focal Accent: Verdigris Teal (#0B7A6E) exclusively for unseen Test results,
+%   plus sparse Proofreader Red (#B83B2E) for R06 regression / overfitting callouts.
+% ---------------------------------------------------------------------------
+\definecolor{InkDark}{HTML}{1B212C}      % 60% primary text (16.1:1 on white)
+\definecolor{InkMid}{HTML}{4E5664}       % 60% secondary text & captions (7.3:1 on white)
+\definecolor{InkMuted}{HTML}{6E7683}     % 60% subtle notes (4.6:1 on white)
+\definecolor{SurfacePanel}{HTML}{F5F7FA} % 60% quiet background surface
+\definecolor{RuleGrid}{HTML}{DFE4EC}     % 60% hairline divider
+\definecolor{RuleBorder}{HTML}{BEC6D2}   % 60% structural rule
+\definecolor{Slate1}{HTML}{234975}       % 30% primary structural slate-blue (8.8:1)
+\definecolor{Slate2}{HTML}{4B749F}       % 30% secondary structural slate-blue (4.7:1)
+\definecolor{AccentTeal}{HTML}{0B7A6E}   % 10% focal accent for held-out Test (5.5:1)
+\definecolor{SignalRed}{HTML}{B83B2E}    % 10% sparse error/revert/overfit signal (6.2:1)
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=Slate1,
+  urlcolor=AccentTeal,
+  citecolor=Slate1,
+  pdftitle={Chatbot-RSI v1.0 实验报告：用多 Agent 自动编写纯标准库中文对话程序},
+  pdfauthor={Chatbot-RSI Research Team}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{InkMid}Chatbot-RSI v1.0 实验报告}
+\fancyhead[R]{\small\color{InkMid}纯标准库中文对话程序自动开发与拟合状态诊断}
+\fancyfoot[C]{\small\color{InkMid}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{RuleBorder}\leaders\hrule height \headrulewidth\hfill}}
+
+\titleformat{\section}
+  {\large\bfseries\color{Slate1}}
+  {\thesection}{0.6em}{\color{InkDark}}
+  [\vspace{2pt}{\color{RuleBorder}\titlerule[0.5pt]}]
+\titlespacing*{\section}{0pt}{0.90ex plus 0.2ex minus .1ex}{0.45ex plus .1ex}
+
+\captionsetup{
+  font={footnotesize,color=InkMid},
+  labelfont={bf,color=InkDark},
+  skip=3.0pt
+}
+\renewcommand{\lstlistingname}{代码清单}
+
+\lstdefinestyle{pycode}{
+  language=Python,
+  basicstyle=\ttfamily\scriptsize\color{InkDark},
+  keywordstyle=\bfseries\color{Slate1},
+  commentstyle=\color{AccentTeal},
+  stringstyle=\color{SignalRed},
+  backgroundcolor=\color{SurfacePanel},
+  frame=single,
+  rulecolor=\color{RuleBorder},
+  framesep=3.5pt,
+  breaklines=true,
+  columns=fullflexible,
+  showstringspaces=false
+}
+
+\begin{document}
+\sloppy
+\color{InkDark}
+
+\begin{center}
+  {\LARGE\bfseries\color{InkDark}
+    Chatbot-RSI v1.0：用多 Agent 从零编写\\[3pt]
+    纯 Python 标准库中文对话程序的实验报告}\\[4pt]
+  {\small\color{InkMid}
+    版本：v1.0 \quad|\quad
+    锁定提交号：\texttt{\color{Slate1}dfa1e66d6036} \quad|\quad
+    运行环境：Python 3.10 标准库（纯 CPU 离线运行，不调用大模型）}
+\end{center}
+
+\vspace{1pt}
+\noindent{\color{Slate1}\rule{\textwidth}{0.75pt}}\\[3pt]
+{\small\noindent\textbf{\color{Slate1}摘要}\quad
+本实验回答一个具体问题：如果大模型只在开发阶段负责写代码，导出的程序在运行时完全不调用大模型、不联网、只用 Python 3.10 标准库，多 Agent 能不能在 1 小时内从零写出一个能用的中文对话程序？它的学习过程在公开练习题与没见过的新题之间呈现欠拟合还是过拟合？
+
+\noindent 在 1 小时无人值守实验中，系统共分配 34 轮改代码任务，累计调用大模型 260 次，将 0 分的初始空壳程序（\texttt{B0}）改写为包含 26 个文件、2,612 行代码的对话程序（提交号 \texttt{dfa1e66d6036}），其中 32 轮通过「旧题零变错」检查并被保留（94.1\%）。在公开的 240 道开发题上，整题通过数从 0 提高到 130 道（54.2\%），45 个连续四轮对话测试全部通过（45/45）；在开发阶段完全封存的题目上，96 道验证题答对 31 道（32.3\%），96 道独立测试题答对 \textbf{\color{AccentTeal}34 道（35.4\%）}，命中测试集 146 个得分要点中的 \textbf{\color{AccentTeal}70 个（47.9\%）}。从机器学习误差曲线视角看，系统整体仍受纯标准库正则表达力与迭代轮数限制，处于\textbf{整体欠拟合区间}（开发集自身尚有 45.8\% 错题未解），且零变错门禁阻止了测试集误差出现 U 型反弹；但从第 22 轮（157 次请求）起，开发集与测试集的泛化剪刀差从 8.3\% 拉大到 \textbf{\color{SignalRed}18.8\%}，14 类题目分化为「结构拟合良好（4 类）」「表面词局部过拟合（6 类）」与「规则表达欠拟合（4 类）」三种状态。\par}
+\vspace{1pt}
+\noindent{\color{RuleBorder}\rule{\textwidth}{0.5pt}}
+\vspace{1pt}
+
+\section{研究问题：不运行大模型，对话程序能做到哪一步？}
+
+在普通电脑、离线设备或内网环境中运行中文对话程序时，直接部署百亿参数的大模型需要较大的显存和算力，回复速度和具体措辞也不容易精确控制；但如果全靠人工手写 \texttt{if-else} 和正则表达式，一旦对话超过两三轮，既要记住前面说过的预算和限制，又要处理用户中途改主意，规则很快就会互相冲突。
+
+本实验把「开发阶段写代码」和「运行阶段跑程序」彻底分开：开发阶段让多个编码 Agent 根据错题自动编写和修改 Python 标准库代码；运行阶段则把写好的代码直接导出，在普通 CPU 上离线运行。下文用五张多面板图表依次说明五个问题：（1）代码是怎么自动开发、检查和运行的？（2）三套题库的规模与配对判分规则是什么，怎么防止程序靠猜或堆砌词得分？（3）随请求次数增加，误差曲线呈现欠拟合还是过拟合，为什么第 22 轮后出现「剪刀差」？（4）14 类题目中哪些拟合良好、哪些过拟合开发集句式、哪些属于欠拟合？（5）不同模块打分竞争与连续四轮记忆在具体题目上是如何工作的？
+
+\section{实现方法：用大模型写代码，用普通程序跑对话}
+
+图~\ref{fig:overview} 展示了整个系统的三部分核心机制：子图~\textbf{a} 是开发阶段自动改代码闭环、版本推进阶梯（\texttt{B0} $\rightarrow$ \texttt{R35}）与封存题库隔离线；子图~\textbf{b} 是运行第一步用 \texttt{history[0::2]} 过滤模型旧回复并提取状态字典；子图~\textbf{c} 是运行第二步按 5 档优先级分数选出最终回复。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{figures/fig1_overview_zh.pdf}
+  \caption{\textbf{开发阶段的自动改代码闭环（a）、用户发言过滤（b）与五档优先级打分机制（c）。}
+  \textbf{图表内容：}\textbf{a} 展示左侧 34 轮改代码循环（260 次大模型请求）、32 轮保留推进轨迹（\texttt{B0} $\rightarrow$ \texttt{R35}）、第 6 轮退回分支，以及右侧在代码锁定后才运行一次的验证集（96 题）与独立测试集（96 题）；\textbf{b} 展示 \texttt{bot/memory.py} 只读取偶数下标用户发言 \texttt{history[0::2]} 提取共享状态；\textbf{c} 展示 \texttt{bot/bot.py} 在 5 档优先级分数（0.15--1.00 分）中选最高分输出。}
+  \label{fig:overview}
+\end{figure}
+
+\begin{itemize}[leftmargin=1.5em,itemsep=1.5pt,topsep=1.5pt]
+  \item \textbf{按模块分工与零变错检查（图~\ref{fig:overview}a）：}机器人代码拆成 6 个模块目录（状态提取 \texttt{dialogue\_state}、默认接话 \texttt{answer\_routing}、追问承接 \texttt{followup}、常识问答 \texttt{knowledge}、算账推理 \texttt{reasoning}、格式拟稿 \texttt{formatting}）。每轮修改先跑自测脚本 \texttt{.local/self\_check.py}，再重跑全部 240 道开发题和 45 个四轮测试；只要有 1 道旧题变错就立即撤回（如第 6 轮误伤 6 题被自动退回，第 9 轮按规则修复）。
+  \item \textbf{两步处理与五档分数竞争（图~\ref{fig:overview}b--c）：}程序先用列表切片 \texttt{history[0::2]} 跳过模型自己的历史回复，提取金额、门槛、限制词和最新改动；随后 6 个模块并行返回 \texttt{(分数, 回复文本)}，由主入口选择最高分输出。
+\end{itemize}
+
+\section{测试题目规模与同题正反两问判分规则}
+
+为了直观呈现三套题库的真实题量比例，并说明为什么靠背答案或把正反两个词塞进同一句回复里拿不到分，图~\ref{fig:dataset} 与表~\ref{tab:dataset} 给出了完整题量分解与三种作答策略的判分矩阵。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{figures/fig2_dataset_zh.pdf}
+  \caption{\textbf{三套题库真实规模与 14 类题目分布（a）及同题正反两问防蒙混判分矩阵（b）。}
+  \textbf{图表内容：}\textbf{a} 按真实题量比例绘制开发集（240 题 / 388 要点）、验证集（96 题 / 149 要点）与测试集（96 题 / 146 要点）的三类题型构成，并列出下方 14 类细分题目的精确样本量；\textbf{b} 展示同一段满减对话如何分出凑够门槛（A 问）与未达门槛（B 问），以及下方的判分对比：只背单边答案或同时堆砌两个数字均得 0 分，只有真实提取数字并判断门槛才能拿满配对分。}
+  \label{fig:dataset}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{三套题库的题量、得分要点数与使用阶段}
+  \label{tab:dataset}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.08}
+  \begin{tabularx}{\textwidth}{l c c c X}
+    \toprule
+    \textbf{题库名称} & \textbf{主评测题数} & \textbf{得分要点数} & \textbf{附加测试} & \textbf{使用阶段与题目构成（三套题库比例完全一致）} \\
+    \midrule
+    开发集 & 240 & 388 & 45 个连续四轮检查 & 开发阶段公开，用于查错与防退步检查：多轮 120 题（60 组 A/B 两问）、客观 75 题、日常 45 题 \\
+    验证集 & 96 & 149 & 12 道抗干扰附加题 & 开发结束后解封运行一次，用于挑选最佳版本：多轮 48 题（24 组 A/B 两问）、客观 30 题、日常 18 题 \\
+    {\color{AccentTeal}\textbf{测试集}} & {\color{AccentTeal}\textbf{96}} & {\color{AccentTeal}\textbf{146}} & 12 道抗干扰附加题 & 选定最终版本后盲测一次，检验面对新题的真实水平：多轮 48 题（24 组 A/B 两问）、客观 30 题、日常 18 题 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{实验结果与拟合状态诊断：欠拟合还是过拟合？}
+
+我们对全部 35 个版本（\texttt{B0} 到 \texttt{R35}，完整记录见附录）运行了三套题库，并把得分过程换算为机器学习误差曲线（$\text{错误率} = 100\% - \text{通过率}$）与泛化差距（$\Delta = \text{开发集通过率} - \text{测试集通过率}$），结果如图~\ref{fig:traj}、图~\ref{fig:transfer} 和表~\ref{tab:metrics} 所示。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{figures/fig3_trajectory_zh.pdf}
+  \caption{\textbf{通过率与第 22 轮剪刀差拐点（a）、经典误差曲线视角（b）及前中期与后期代表轮次对比（c）。}
+  \textbf{图表内容：}\textbf{a} 展示随请求次数增加的得分曲线，标出第 22 轮（157 次请求）从「良性同步拟合」转向「局部过拟合剪刀差」的分界线；\textbf{b} 将纵轴换算为错误率（$100\%-\text{通过率}$）与过拟合剪刀差 $\Delta$，显示测试集错误率全程单调下降（无 U 型反弹），但最终仍留有 45.8\% 开发集错误率（整体欠拟合）；\textbf{c} 对比前中期同步泛化轮次（如 \texttt{R13} 开发 +8 / 测试 +5）与后期仅开发集上涨的过拟合轮次（如 \texttt{R27} 开发 +6 / 测试 +0）。}
+  \label{fig:traj}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{figures/fig4_transfer_zh.pdf}
+  \caption{\textbf{14 类题目的三类拟合状态诊断（a）、多轮配对落差（b）与 6 个模块净增贡献（c）。}
+  \textbf{图表内容：}\textbf{a} 将 14 类题目按开发集与测试集表现分为三类诊断区：1. 拟合良好区（4 类，双高 $\ge 50\%$）；2. 表面词过拟合区（6 类，开发集 $\ge 50\%$ 但测试集骤降 $\Delta=-25.0\% \sim -57.5\%$）；3. 规则表达欠拟合区（4 类，开发集与测试集双低 $\le 40\%$）；\textbf{b} 对比多轮题「至少对一问」与「两问全对」的 25.0\% 落差；\textbf{c} 统计 6 个模块的累计净增开发题数（+130 题）。}
+  \label{fig:transfer}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \caption{关键阶段版本（初始空壳 \texttt{B0}、第 22 轮分界点 \texttt{R22}、第 35 轮最终版）在三套题库上的得分与泛化差距}
+  \label{tab:metrics}
+  \footnotesize
+  \setlength{\tabcolsep}{2.2pt}
+  \renewcommand{\arraystretch}{1.08}
+  \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccccc@{}}
+    \toprule
+    \textbf{评测指标（答对数/总数与比例）} & \textbf{开发集 B0} & \textbf{开发集 R22} & \textbf{开发集最终版} & \textbf{验证集最终版} & \textbf{测试集 R22} & \textbf{\color{AccentTeal}测试集最终版} \\
+    \midrule
+    整题通过数（错误率） & 0/240 (100\%错) & 80/240 (33.3\%) & 130/240 (54.2\%) & 31/96 (32.3\%) & 24/96 (25.0\%) & \textbf{\color{AccentTeal}34/96 (35.4\%)} \\
+    得分要点命中数 & 0/388 (0.0\%) & 144/388 (37.1\%) & 233/388 (60.1\%) & 65/149 (43.6\%) & 53/146 (36.3\%) & \textbf{\color{AccentTeal}70/146 (47.9\%)} \\
+    开发—测试泛化剪刀差 $\Delta$ & 0.0\% & \textbf{8.3\%（同步期）} & \textbf{\color{SignalRed}18.8\%（开口期）} & 21.9\%（验证差距） & 8.3\% & \textbf{\color{SignalRed}18.8\%（要点差 12.2\%）} \\
+    多轮同题至少对一问 & 0/60 (0.0\%) & 19/60 (31.7\%) & 31/60 (51.7\%) & 9/24 (37.5\%) & 7/24 (29.2\%) & 11/24 (45.8\%) \\
+    多轮同题两问全对 & 0/60 (0.0\%) & 17/60 (28.3\%) & 29/60 (48.3\%) & 4/24 (16.7\%) & 3/24 (12.5\%) & 5/24 (20.8\%) \\
+    单轮客观 / 日常交流通过数 & 0/75 / 0/45 & 25/75 / 19/45 & 40/75 / 30/45 & 11/30 / 7/18 & 8/30 / 6/18 & 10/30 / 8/18 \\
+    连续四轮测试 / 未回答率 & 0/45 / 100\% & 45/45 / 0.0\% & 45/45 / 0.0\% & — / 0.0\% & — / 0.0\% & — / 0.0\% \\
+    \bottomrule
+  \end{tabular*}
+\end{table}
+
+\section{具体案例：模块优先级竞争与四轮槽位记忆机制}
+
+图~\ref{fig:cases} 和代码清单 1 从最终程序（\texttt{dfa1e66d6036}）的运行记录中选出 4 个代表性案例，用定量分数对比与时间轴解释了同题两问的得分差异、第 6 轮误抢旧题的原因，以及连续四轮对话如何保持上下文。
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{figures/fig5_cases_zh.pdf}
+  \caption{\textbf{同题两问优先级打分对比（a）、第 6 轮误抢退回与第 9 轮修复（b）及连续四轮对话槽位累积时间轴（c）。}
+  \textbf{图表内容：}\textbf{a} 对比例 1（A、B 两问均由 \texttt{sums.py} 以 1.00 分算对）与例 3（A 问 1.00 分算对，B 问因委婉句式未命中追问正则而跌落至 0.15 分保底回复）；\textbf{b} 展示第 6 轮常识模块因宽泛匹配「为什么」打出 0.92 分、压过原本正确的 0.85 分多轮模块而误伤 6 题被自动退回，第 9 轮改用成对概念正则后不再乱触发（0.00 分）；\textbf{c} 展示例 2（题号 \texttt{live-mixed-001}）从 T1 到 T4 逐轮累加场景、物品、预算与免打孔限制并把每轮回复严格控制在 30 字以内。}
+  \label{fig:cases}
+\end{figure}
+
+\noindent\begin{minipage}{\textwidth}
+\begin{lstlisting}[style=pycode,caption={自动编写出的跨轮满减计算函数节选——位于 \texttt{bot/lanes/reasoning/sums.py}，只提取数字与满减门槛，不绑定商品名}]
+def _coupon_Reply(user_turns: list[str], prompt: str) -> str | None:
+    threshold = discount = None
+    for text in user_turns:
+        m = re.search(r"满\s*(\d+(?:\.\d+)?)\s*(?:元)?\s*减\s*(\d+(?:\.\d+)?)", text)
+        if m:
+            threshold, discount = float(m.group(1)), float(m.group(2))
+    if threshold is None or not ("实付" in prompt or "一共" in prompt or "总共" in prompt):
+        return None
+    amounts = [float(x) for t in user_turns for x in re.findall(r"(?<!满)(?<!减)(\d+(?:\.\d+)?)\s*元", t)]
+    total = sum(amounts)
+    final = total - discount if total >= threshold else total
+    return f"满减后一共实付{final:g}元。" if total >= threshold else f"未达满减门槛，一共{final:g}元。"
+\end{lstlisting}
+\end{minipage}
+
+\section{结论：规则代码演进的「欠拟合—过拟合」规律与本地运行}
+
+\begin{enumerate}[leftmargin=1.5em,itemsep=1.5pt,topsep=1.5pt]
+  \item \textbf{为什么测试误差没有 U 型反弹，但后期会出现「剪刀差」？}如图~\ref{fig:traj}a--c 所示，受零变错门禁保护的代码系统与神经网络不同：一方面，1 小时预算结束后公开开发集自身尚有 45.8\% 错题未解，系统整体仍处在\textbf{受限于纯正则表达力的欠拟合区间}；另一方面，由于任何破坏已有通用规则的修改都会被门禁立即撤回（如 \texttt{R06*}），第 22 轮之后编码 Agent 为攻克剩余难例而编写的窄正则表达式在遇到陌生测试题句式时不会报错覆盖旧逻辑，而是直接返回 \texttt{None}。这使得\textbf{代码演进中的过拟合表现为测试曲线斜率变平、开发与测试剪刀差拉大（从 \texttt{R22} 的 8.3\% 扩大到 \texttt{R35} 的 18.8\%），而不会引起测试分数倒退}。
+  \item \textbf{三类题型分化与改进方向（图~\ref{fig:transfer}a--b）：}（a）\textbf{拟合良好（4 类）}：写通知请假条、常识问答、追问缺失条件和换语气改写结构清晰，测试集保持 50\%--100\% 通过率；（b）\textbf{表面词过拟合（6 类）}：跨轮算总账（开发 70.0\% $\rightarrow$ 测试 12.5\%）、居家收纳建议（53.3\% $\rightarrow$ 0.0\%）等因正则绑定了开发集特定动词或问法，导致测试集「至少对一问」（45.8\%）与「两问全对」（20.8\%）出现 25.0\% 落差；（c）\textbf{表达欠拟合（4 类）}：代词指代、复杂单轮算术等连开发集通过率都不足 40\%，需靠增加开发轮次或引入标准库轻量同义词表（而非继续堆窄正则）来突破。
+  \item \textbf{本地离线运行命令：}解压代码包后，只需安装有 Python 3.10，即可在断网环境下校验文件并直接调用最终程序对话：
+\end{enumerate}
+
+\begin{lstlisting}[style=pycode]
+# 1. 校验文件 SHA-256 哈希值并运行题库自检脚本
+sha256sum -c SHA256SUMS && python3 -B benchmark/protocol_smoke.py
+# 2. 在纯 CPU 离线环境下直接调用最终对话程序（提交号 dfa1e66d6036）
+python3 -B -c "import sys; sys.path.insert(0, 'chatbot-rsi-v1.0-bot-final'); from bot.bot import Bot; b = Bot(); print(b.reply(['家里玄关台面老是堆满杂物，看着很烦。']))"
+\end{lstlisting}
+
+\newpage
+\appendix
+\section{35 个版本完整得分记录}
+
+表~\ref{tab:ledger} 列出了从初始空壳版本 \texttt{B0} 到第 35 轮（\texttt{R35}，其中第 2 轮在启动自检时跳过，实际共分配 34 轮修改任务）的全部记录，包含每轮负责修改的模块、防退步检查结果、当轮与累计调用大模型的请求次数，以及在开发集、验证集和测试集上的实测得分。
+
+{\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{longtable}{@{\extracolsep{\fill}}llcccccc@{}}
+  \caption{全部 35 个版本在开发集、验证集与测试集上的完整评测记录} \label{tab:ledger} \\
+  \toprule
+  \textbf{轮次} & \textbf{负责模块} & \textbf{检查结果} & \textbf{请求数 (累计)} & \textbf{开发集通过 (要点)} & \textbf{连续四轮} & \textbf{验证集通过 (要点)} & \textbf{\color{AccentTeal}测试集通过 (要点)} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{轮次} & \textbf{负责模块} & \textbf{检查结果} & \textbf{请求数 (累计)} & \textbf{开发集通过 (要点)} & \textbf{连续四轮} & \textbf{验证集通过 (要点)} & \textbf{\color{AccentTeal}测试集通过 (要点)} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+    \texttt{B0} & 初始空壳 & 初始版本 & 0 (0) & 0/240 (0/388) & 0/45 & 0/96 (0/149) & 0/96 (0/146) \\
+    \texttt{R01} & 格式与拟稿 & 保留 & 8 (8) & 1/240 (1/388) & 0/45 & 1/96 (1/149) & 1/96 (1/146) \\
+    \texttt{R03} & 状态提取 & 保留 & 5 (13) & 5/240 (5/388) & 0/45 & 2/96 (2/149) & 1/96 (1/146) \\
+    \texttt{R04} & 默认接话 & 保留 & 8 (21) & 16/240 (35/388) & 45/45 & 4/96 (13/149) & 4/96 (12/146) \\
+    \texttt{R05} & 追问与承接 & 保留 & 8 (29) & 20/240 (40/388) & 45/45 & 5/96 (14/149) & 4/96 (12/146) \\
+    {\color{SignalRed}\texttt{R06*}} & {\color{SignalRed}常识问答} & {\color{SignalRed}退回（旧题变错）} & 4 (33) & 20/240 (40/388) & 45/45 & 5/96 (14/149) & 4/96 (12/146) \\
+    \texttt{R07} & 算账与时间 & 保留 & 8 (41) & 23/240 (43/388) & 45/45 & 7/96 (16/149) & 5/96 (13/146) \\
+    \texttt{R08} & 格式与拟稿 & 保留 & 4 (45) & 27/240 (55/388) & 45/45 & 9/96 (22/149) & 7/96 (19/146) \\
+    \texttt{R09} & 常识问答 & 保留 & 8 (53) & 32/240 (60/388) & 45/45 & 10/96 (23/149) & 8/96 (20/146) \\
+    \texttt{R10} & 追问与承接 & 保留 & 8 (61) & 34/240 (65/388) & 45/45 & 10/96 (23/149) & 8/96 (20/146) \\
+    \texttt{R11} & 算账与时间 & 保留 & 8 (69) & 38/240 (72/388) & 45/45 & 11/96 (24/149) & 8/96 (20/146) \\
+    \texttt{R12} & 格式与拟稿 & 保留 & 8 (77) & 43/240 (77/388) & 45/45 & 12/96 (25/149) & 9/96 (21/146) \\
+    \texttt{R13} & 默认接话 & 保留 & 8 (85) & 51/240 (101/388) & 45/45 & 17/96 (42/149) & 14/96 (37/146) \\
+    \texttt{R14} & 状态提取 & 保留 & 8 (93) & 55/240 (107/388) & 45/45 & 19/96 (44/149) & 15/96 (38/146) \\
+    \texttt{R15} & 追问与承接 & 保留 & 8 (101) & 57/240 (112/388) & 45/45 & 19/96 (44/149) & 15/96 (38/146) \\
+    \texttt{R16} & 算账与时间 & 保留 & 8 (109) & 61/240 (116/388) & 45/45 & 19/96 (44/149) & 15/96 (38/146) \\
+    \texttt{R17} & 格式与拟稿 & 保留 & 8 (117) & 63/240 (122/388) & 45/45 & 21/96 (50/149) & 17/96 (44/146) \\
+    \texttt{R18} & 默认接话 & 保留 & 8 (125) & 67/240 (131/388) & 45/45 & 22/96 (54/149) & 18/96 (47/146) \\
+    \texttt{R19} & 追问与承接 & 保留 & 8 (133) & 71/240 (135/388) & 45/45 & 22/96 (54/149) & 20/96 (49/146) \\
+    \texttt{R20} & 算账与时间 & 保留 & 8 (141) & 72/240 (136/388) & 45/45 & 22/96 (54/149) & 21/96 (50/146) \\
+    \texttt{R21} & 格式与拟稿 & 保留 & 8 (149) & 76/240 (140/388) & 45/45 & 22/96 (54/149) & 21/96 (50/146) \\
+    \textbf{\color{Slate1}\texttt{R22}} & \textbf{\color{Slate1}常识问答} & \textbf{\color{Slate1}保留（分界点）} & \textbf{\color{Slate1}8 (157)} & \textbf{\color{Slate1}80/240 (144/388)} & \textbf{\color{Slate1}45/45} & \textbf{\color{Slate1}25/96 (57/149)} & \textbf{\color{AccentTeal}24/96 (53/146)} \\
+    \texttt{R23} & 默认接话 & 保留 & 8 (165) & 84/240 (152/388) & 45/45 & 26/96 (59/149) & 24/96 (53/146) \\
+    \texttt{R24} & 状态提取 & 保留 & 8 (173) & 88/240 (161/388) & 45/45 & 27/96 (61/149) & 25/96 (56/146) \\
+    \texttt{R25} & 追问与承接 & 保留 & 8 (181) & 90/240 (163/388) & 45/45 & 27/96 (61/149) & 25/96 (56/146) \\
+    \texttt{R26} & 算账与时间 & 保留 & 8 (189) & 94/240 (168/388) & 45/45 & 28/96 (62/149) & 26/96 (57/146) \\
+    \texttt{R27} & 格式与拟稿 & 保留 & 8 (197) & 100/240 (186/388) & 45/45 & 28/96 (62/149) & 26/96 (57/146) \\
+    \texttt{R28} & 默认接话 & 保留 & 8 (205) & 105/240 (200/388) & 45/45 & 28/96 (62/149) & 28/96 (64/146) \\
+    \texttt{R29} & 追问与承接 & 保留 & 8 (213) & 108/240 (205/388) & 45/45 & 28/96 (62/149) & 28/96 (64/146) \\
+    \texttt{R30} & 算账与时间 & 保留 & 7 (220) & 114/240 (211/388) & 45/45 & 28/96 (62/149) & 29/96 (65/146) \\
+    \texttt{R31} & 格式与拟稿 & 保留 & 8 (228) & 118/240 (215/388) & 45/45 & 29/96 (63/149) & 30/96 (66/146) \\
+    \texttt{R32} & 默认接话 & 保留 & 8 (236) & 122/240 (224/388) & 45/45 & 29/96 (63/149) & 30/96 (66/146) \\
+    {\color{InkMuted}\texttt{R33*}} & {\color{InkMuted}常识问答} & {\color{InkMuted}未提交} & 8 (244) & 122/240 (224/388) & 45/45 & 29/96 (63/149) & 30/96 (66/146) \\
+    \texttt{R34} & 状态提取 & 保留 & 8 (252) & 124/240 (226/388) & 45/45 & 29/96 (63/149) & 30/96 (66/146) \\
+    \textbf{\texttt{R35}} & \textbf{追问与承接} & \textbf{保留} & \textbf{8 (260)} & \textbf{130/240 (233/388)} & \textbf{45/45} & \textbf{31/96 (65/149)} & \textbf{\color{AccentTeal}34/96 (70/146)} \\
+\end{longtable}
+}
+
+\end{document}
