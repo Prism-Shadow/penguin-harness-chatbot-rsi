@@ -2,7 +2,222 @@
 
 Can coding agents build and iteratively improve a multi-turn Chinese chatbot from a 0-score starter stub (**B0**) when **language models only write code during development** and the exported program runs offline on CPU using only the **Python 3.10 standard library** (zero neural weights, zero third-party packages, zero network calls)?
 
-In a 1-hour unattended run on **PenguinHarness** (`34` coding tasks, `260` `deepseek-flash` requests across `4` parallel waves $\times$ `4` passes), six specialized coding lanes evolved a 0-score starter stub (`B0`, commit `76d4c2281eca`) into a 26-file, 2,612-line standard-library program (`Final`, commit `dfa1e66d6036`), with **32 of 34 rounds passing the zero-regression gate (94.1%)**:
+## Launch in PenguinHarness (Copy & Paste Prompts)
+
+Paste one block into PenguinHarness or another coding agent with workspace access.
+Live runs use paid model requests. To check the published scores offline, [run L0](#reproduce-l0--l1--l2).
+
+在 PenguinHarness 或能访问工作区的编码助手中新建对话，复制下方任一语言的完整提示词。
+正式运行会产生模型费用。只想复核已发表的分数，可直接[运行 L0](#reproduce-l0--l1--l2)。
+
+### 1. One-Shot Prompt · 一次启动完整实验
+
+**English**
+
+```text
+Start at B0 and aim for 34 rounds of multi-agent coding.
+Build an offline Chinese chatbot with six coding agents.
+Run at most four tasks in parallel over four scheduling passes.
+Budget 256 model requests in total and at most eight per task.
+
+Use development failures to guide edits. Self-check before committing.
+Integrate candidates one at a time. Retest 240 development dialogues
+and 45 live checkpoints. Revert any loss of a previous pass and
+send the failure details to the next task.
+
+Freeze the shortlist and select on 96 validation dialogues.
+Lock the winner and test it once on 96 held-out dialogues.
+Only then replay B0 and each retained version across all splits.
+A 34-round run has 35 checkpoints including B0.
+
+Export summary.json, results.tsv and trajectory_full.json.
+If Round 22 exists, compare its development–test gap with the final gap.
+Analyze all 14 skills and produce English and Chinese PDF reports.
+
+Use the current Chatbot-RSI checkout or clone it from
+https://github.com/Prism-Shadow/penguin-harness-chatbot-rsi
+Choose a compatible host. Verify isolation before launching.
+If the budget runs out, report the actual rounds and stop reason.
+```
+
+**中文**
+
+```text
+从 B0 开始，启动多 Agent 代码演进，目标 34 轮，构建离线中文对话机器人。
+6 个 Agent 分工开发，最多 4 路并发，调度 4 轮。
+总预算 256 次模型请求，每项任务最多 8 次。
+
+每轮先根据开发集错题修改代码，提交前自检。
+依次合入候选修改，复测 240 道开发题和 45 个对话检查点。
+若原先通过的任一项失分，撤回修改，将失败原因交给下一轮。
+
+开发结束后冻结候选清单，用 96 道验证题选版。
+锁定最终版本，再用 96 道独立测试题盲测一次。
+盲测后回放 B0 和每轮保留版在三套题库上的得分，完成 34 轮时共 35 个记录点。
+
+导出 summary.json、results.tsv 和 trajectory_full.json。
+若有第 22 轮记录，比较该轮和最终版的开发集与测试集通过率差距。
+分析 14 类任务的拟合情况，生成中英文 PDF 报告。
+
+使用当前工作区的 Chatbot-RSI，缺少仓库时先克隆
+https://github.com/Prism-Shadow/penguin-harness-chatbot-rsi
+按当前系统选择运行环境，预检通过并隔离评测数据后再启动。
+预算不足时记录实际轮数和停止原因，按实测结果报告。
+```
+
+### 2. Step-by-Step Prompts (Four Stages)
+
+Use these prompts in order if you want to inspect each stage. Choose this route **instead of restarting a completed run**.
+The full launcher can proceed directly from development to independent evaluation.
+
+如需逐步查看结果，可在同一对话中依次发送以下四段提示词。完整启动器会自动衔接独立评测，第 3 步先核对运行状态，避免重复盲测。
+
+<details>
+<summary>English · Check → Code → Test → Report</summary>
+
+#### 1. Prepare the data and six coding roles
+
+```text
+Open Chatbot-RSI in the workspace or clone it from
+https://github.com/Prism-Shadow/penguin-harness-chatbot-rsi
+
+Check the host and follow docs/controller-operations.md.
+Verify the service and model, simulate the workflow and check deck hashes.
+Give coding agents access only to development items.
+Keep validation, test and probe files with the isolated evaluator.
+Register all six coding roles and check a fresh run ID.
+Report the host, isolation checks and budget without starting model tasks.
+```
+
+#### 2. Iterate on development feedback
+
+```text
+Use the checked configuration. Target 34 coding rounds from B0.
+Allow four concurrent tasks, four passes and 256 requests in total.
+Limit each task to eight requests. Self-check before every commit.
+
+Integrate each change on the latest retained version.
+Retest 240 development dialogues and 45 live checkpoints.
+Revert any regression. Record the reply, module and reason.
+Save each retained version, score and request count.
+
+Freeze handoff.json. Report the stop reason and acceptances by role.
+If the launcher begins evaluation automatically, monitor the same run.
+```
+
+#### 3. Lock the winner before testing
+
+```text
+Check evaluation status against this run’s frozen handoff.json.
+Read completed results or wait for an active evaluation. Never retest.
+
+If evaluation has not started, have the independent evaluator compare
+B1 and the shortlisted versions on 96 validation dialogues.
+Write the winning commit to final-lock.json.
+Test the locked version once on 96 held-out dialogues.
+Score each split’s 12 additional probes separately.
+
+After testing, replay B0 and all retained versions across the three splits.
+Export summary.json, results.tsv and trajectory_full.json.
+Keep replay results out of the coding loop.
+```
+
+#### 4. Report this run in both languages
+
+```text
+Read this run’s summary.json, results.tsv and trajectory_full.json.
+Plot pass and error rates for all splits. Label retrospective scores.
+If Round 22 exists, compare its development–test gap with the final gap.
+Analyze the 14 skills using actual inputs, code changes and replies.
+
+In a separate directory, update the figures and both report sources.
+Preserve the published results. Check tables and prose against this run.
+Run python3 -B report/build_reports.py and return both PDF paths.
+Identify any missing dependencies or unmeasured results.
+```
+
+</details>
+
+<details>
+<summary>中文 · 预检 → 演进 → 评测 → 报告</summary>
+
+#### 1. 准备题库与六个编码角色
+
+```text
+在当前工作区打开 Chatbot-RSI。若还没有仓库，请先克隆
+https://github.com/Prism-Shadow/penguin-harness-chatbot-rsi
+
+检测当前系统，按 docs/controller-operations.md 选择执行环境。
+核对服务与模型，运行环境检查、模拟流程和题库指纹校验。
+让编码 Agent 只能访问开发题，验证集、测试集及附加题由评测端保管。
+注册六个编码角色，使用新运行编号完成启动前检查。
+返回运行环境、隔离检查结果和预算，先不发起模型调用。
+```
+
+#### 2. 按开发集反馈迭代
+
+```text
+沿用通过预检的配置，从 B0 启动多 Agent 代码演进，目标 34 轮。
+最多 4 路并发，调度 4 轮，总预算 256 次请求，单任务最多 8 次。
+
+每次提交前运行自检。控制器逐个合入候选修改，
+在最新保留版上复测 240 道开发题和 45 个对话检查点。
+旧题失分立即回退，保留错误回复、涉及模块和回退原因。
+按实际完成的任务保存各轮保留版、得分和请求数。
+
+停止时冻结 handoff.json，报告停止原因和各角色的保留次数。
+如果启动器已自动进入独立评测，跟踪同一次运行。
+```
+
+#### 3. 先锁定版本，再做一次盲测
+
+```text
+用本次运行冻结的 handoff.json 核对独立评测进度。
+已有评测记录时读取结果，正在评测时等待完成，不重复盲测。
+
+若尚未启动评测，由独立评测端比较 B1 和入围版本。
+使用 96 道验证题选定最终版，写入 final-lock.json。
+只对锁定版执行一次 96 道独立测试题的盲测。
+两套题库各自的 12 道附加题单列计分。
+
+盲测结束后，再回放 B0 和每轮保留版在三套题库上的得分。
+导出 summary.json、results.tsv 和 trajectory_full.json。
+回放分数只用于分析，不再交给编码 Agent。
+```
+
+#### 4. 用本次数据生成中英文报告
+
+```text
+读取本次运行的 summary.json、results.tsv 和 trajectory_full.json。
+画出三套题库的通过率与错误率曲线，标明验证和测试成绩来自事后回放。
+若有第 22 轮记录，比较该轮和最终版的开发集与测试集通过率差距。
+按 14 类任务分析拟合情况，用真实输入、代码改动和回复解释得失。
+
+在独立目录更新图表和中英文报告源文件，保留仓库原始结果。
+核对表格和正文后运行 python3 -B report/build_reports.py。
+返回两份 PDF 的路径。缺少依赖或数据时说明未完成的部分。
+```
+
+</details>
+
+<details>
+<summary>Host and setup notes · 不同系统如何运行</summary>
+
+**Offline verification.** Run `python -X utf8 -B scripts/reproduce_l0.py` at the repository root with Python 3.10+ on Windows, macOS or Linux. Use `python3` if that is your interpreter name. No model service is required.
+
+**Live development.** The supplied controller uses Linux user namespaces, Bubblewrap and separate development and evaluation accounts. Use a compatible Linux host, WSL on Windows, or a Linux VM or remote host from macOS. Run the full preflight on that host. If the isolation checks fail, stop before any billable work. See [environment setup](docs/reproduction-guide.md) and the [full launcher](docs/controller-operations.md). The PDF build also needs XeLaTeX.
+
+**离线复核。** Windows、macOS 或 Linux 上使用 Python 3.10+，在仓库根目录执行 `python -X utf8 -B scripts/reproduce_l0.py`。若解释器名为 `python3`，请替换命令中的 `python`。无需模型服务。
+
+**重新开发。** 仓库控制器依赖 Linux 用户命名空间、Bubblewrap 和独立的开发及评测账号。Linux 可直接使用满足条件的主机，Windows 可用 WSL，macOS 可连接 Linux 虚拟机或远程主机。在执行端完成[环境准备](docs/reproduction-guide.md)与[完整预检](docs/controller-operations.md)，隔离检查通过后再启动。编译 PDF 还需要 XeLaTeX。
+
+</details>
+
+---
+
+## Main Results (`B0 -> B1 -> R22 -> Final`)
+
+In a 1-hour unattended run on **PenguinHarness** (`34` coding tasks, `260` `deepseek-flash` requests across up to `4` parallel tasks over `4` passes), six specialized coding lanes evolved a 0-score starter stub (`B0`, commit `76d4c2281eca`) into a 26-file, 2,612-line standard-library program (`Final`, commit `dfa1e66d6036`), with **32 of 34 rounds passing the zero-regression gate (94.1%)**:
 
 - **Public Development (`n = 240` + `45` 4-turn live checks):** Passed dialogues rose from `0/240 (0.0%)` to **`130/240 (54.2%)`**, hitting **`233/388 (60.1%)`** keypoints and passing **`45/45 (100%)`** 4-turn live-dialogue checks (`0.0%` fallback abstain rate).
 - **Independent Validation (`n = 96`) & Held-Out Test (`n = 96`):** Passed **`31/96 (32.3%)`** on Validation (`65/149` keypoints) and **`34/96 (35.4%)`** on Test (**`70/146 (47.9%)`** keypoints, `11/24` partial multi-turn pairs, `5/24` strict pairs).
@@ -20,83 +235,7 @@ In a 1-hour unattended run on **PenguinHarness** (`34` coding tasks, `260` `deep
 
 ![Three fitting regimes across all 14 question types split into three side-by-side panels](report/figures/fig5_skill_regimes.svg)
 
----
-
-## Launch in PenguinHarness (Copy & Paste Prompts)
-
-Every prompt below is formatted as a single copy-pasteable block with no line breaks, ready to paste directly into **PenguinHarness** (`penguin chat` or the desktop app).
-
-### 1. One-Shot End-to-End Prompt (From Preflight & Experiment to Bilingual Report)
-
-**English (One-Shot Full Pipeline):**
-
-```text
-Clone https://github.com/Prism-Shadow/penguin-harness-chatbot-rsi into the current workspace and run the complete Chatbot-RSI v1.0 workflow end to end: (1) run python3 -B controller/setup_repro_env.py, python3 -B controller/preflight_chain.py --out /tmp/rsi-preflight.json, and python3 -B benchmark/verify_corpus.py to verify the environment, the fake-chain gates, and all three benchmark splits (development, validation, test); (2) stage benchmark/validation*.json and benchmark/test*.json into the isolated evaluator directory (mode 0700) and remove them from the optimizer checkout so coding agents only see public development data, then register the six coding lanes (dialogue_state, answer_routing, followup, knowledge, reasoning, formatting) with penguin/configure.py --apply; (3) run the 34-round multi-agent RSI optimization loop from B0 (parallel=4, passes=4, requests=256, 8 requests per task) with pre-commit self-check and whole-bot zero-regression gating, then run one-shot validation selection and held-out test evaluation to produce summary.json, results.tsv, and the full 35-snapshot trajectory across Development, Validation, and Test; (4) analyze the learning trajectory and error curves (including the pass-rate gap at Round 22 and the final version, and the 14-skill Good Fit / Phrasing Overfitting / Capacity Underfitting breakdown) and compile the English and Chinese technical reports (report/Chatbot-RSI-v1.0-Report-EN.pdf and report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf) via report/build_reports.py.
-```
-
-**中文（一句话启动从做实验到写报告全流程）：**
-
-```text
-将 https://github.com/Prism-Shadow/penguin-harness-chatbot-rsi 克隆到当前工作区，端到端执行 Chatbot-RSI v1.0 完整实验与报告生成流程：（1）运行 python3 -B controller/setup_repro_env.py、python3 -B controller/preflight_chain.py --out /tmp/rsi-preflight.json 和 python3 -B benchmark/verify_corpus.py，完成环境、假数据全链路门禁及三套题库（开发集 240 题、验证集 96 题、测试集 96 题）指纹校验；（2）将 benchmark/validation*.json 与 benchmark/test*.json 移入独立评测账号的 0700 隔离目录并从开发工作区移除，调用 penguin/configure.py --apply 注册 6 个编码席位（dialogue_state、answer_routing、followup、knowledge、reasoning、formatting）；（3）从初始空壳 B0 启动 34 轮多 Agent 自动代码演进（4 路并发、4 轮调度、256 次模型请求预算、单任务 8 次请求上限，启用提交前自检与整机旧题零变错门禁），结束后在验证集上选出最终版本并在独立测试集上盲测一次，导出 summary.json、results.tsv 及全部 35 个版本在三套题库上的完整得分轨迹 trajectory_full.json；（4）基于实测数据完成误差曲线与拟合状态诊断（第 22 轮与最终版通过率差距的对比及 14 类题目的拟合良好/表面词过拟合/规则表达欠拟合三区划分），运行 python3 -B report/build_reports.py 编译中英文 PDF 实验报告（report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf 与 report/Chatbot-RSI-v1.0-Report-EN.pdf）。
-```
-
----
-
-### 2. Step-by-Step Prompts (Four Stages)
-
-If you prefer to drive the workflow stage by stage in PenguinHarness, paste these four prompts in order:
-
-**Step 1 — Environment, Isolation & Fake-Chain Preflight:**
-
-```text
-In this penguin-harness-chatbot-rsi workspace, run the zero-model preflight checks: execute python3 -B controller/setup_repro_env.py, python3 -B controller/preflight_chain.py --out /tmp/rsi-preflight.json, and python3 -B benchmark/verify_corpus.py. Then stage benchmark/validation.json, benchmark/validation-robustness.json, benchmark/test.json, and benchmark/test-robustness.json into the evaluator account's 0700 sealed directory, remove those four files from the optimizer source checkout, register the development roles with python3 -B penguin/configure.py development --apply, and run controller/launch_wsl.py with --check-only to confirm started: false and sealed_permissions_and_hashes_checked: 4.
-```
-
-**Step 2 — 34-Round Multi-Agent RSI Code Evolution (`B0 -> Final`):**
-
-```text
-Launch the unattended multi-agent RSI optimization run in penguin-harness-chatbot-rsi by running controller/launch_wsl.py with --start-real --parallel 4 --passes 4 --requests 256 (8 model requests per task, pre-commit .local/self_check.py enabled, and whole-bot zero-regression gating on all 240 development dialogues and 45 four-turn live checkpoints). Monitor progress with controller/main.py observe and controller/report_run.py until all passes complete and handoff.json is frozen, then report the B0, B1, and dev_final scores and per-lane acceptance counts.
-```
-
-**Step 3 — Independent Validation Selection, Held-Out Test & Full Trajectory:**
-
-```text
-Using the frozen handoff.json from Step 2, run the isolated evaluator to score B1 and the shortlisted candidates on the 96 validation dialogues and 12 validation robustness probes, lock the winning Final commit, and run the one-shot test evaluation on the 96 held-out test dialogues and 12 test robustness probes. Then evaluate all 35 saved snapshots (B0 through R35) across Development, Validation, and Test to write results/summary.json, results/results.tsv, and report/trajectory_full.json, and verify all milestone numbers with python3 -B scripts/reproduce_l0.py.
-```
-
-**Step 4 — Fitting Regime Analysis & Technical Reports:**
-
-```text
-Using results/summary.json and report/trajectory_full.json, analyze the learning trajectory from a machine-learning error-curve perspective (reporting whether test error rebounds in the retrospective replay, comparing the 8.3-point pass-rate gap at Round 22 (157 requests) with the 18.8-point gap at the final version, and describing how the 14 skills partition into Good Fit, Surface-Phrasing Overfitting, and Capacity Underfitting). Run python3 -B report/build_reports.py to compile the English and Chinese technical reports (report/Chatbot-RSI-v1.0-Report-EN.pdf and report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf).
-```
-
-**中文分步提示词（Step 1 – Step 4）：**
-
-- **第 1 步（环境、双账号隔离与假数据链路预检）：**
-```text
-在当前 penguin-harness-chatbot-rsi 工作区执行零模型预检：依次运行 python3 -B controller/setup_repro_env.py、python3 -B controller/preflight_chain.py --out /tmp/rsi-preflight.json 和 python3 -B benchmark/verify_corpus.py；随后将 benchmark/ 下的 validation*.json 与 test*.json 放入评测账号的 0700 隔离目录并从开发端源码工作区移除，运行 python3 -B penguin/configure.py development --apply 注册 6 个开发席位，并用 controller/launch_wsl.py --check-only 确认 started: false 且 4 个封存题库权限与哈希校验通过。
-```
-
-- **第 2 步（启动 6 模块并发 34 轮 RSI 代码演进）：**
-```text
-使用 controller/launch_wsl.py --start-real --parallel 4 --passes 4 --requests 256 启动 34 轮无人值守多 Agent 代码演进实验（单任务上限 8 次请求，开启提交前 .local/self_check.py 自检及 240 道开发题 + 45 个四轮对话的整机零变错门禁）。在运行结束并冻结 handoff.json 后，用 controller/report_run.py 汇总 B0、B1 与最终开发版得分及 6 个席位的提交接受率。
-```
-
-- **第 3 步（独立验证集选模、测试集盲测与 35 版本全轨迹复算）：**
-```text
-基于冻结的 handoff.json 运行独立评测流程：先在 96 道验证题与 12 道验证鲁棒性探针上对比 B1 与候选快照并锁定最终版本 Final，再在 96 道独立测试题与 12 道测试探针上执行一次性盲测；随后对全部 35 个版本（B0 至 R35）在开发集、验证集和测试集上生成完整轨迹文件 report/trajectory_full.json，并运行 python3 -B scripts/reproduce_l0.py 校验所有里程碑得分。
-```
-
-- **第 4 步（欠拟合/过拟合诊断与实验报告生成）：**
-```text
-读取 results/summary.json 与 report/trajectory_full.json，从机器学习误差曲线视角完成拟合状态诊断（说明事后回放中测试错误率有无反弹，比较第 22 轮（157 次请求）的 8.3 个百分点与最终版的 18.8 个百分点，以及 14 类题目向拟合良好区、表面词过拟合区、规则表达欠拟合区的分化），运行 python3 -B report/build_reports.py 编译中英文技术报告（report/Chatbot-RSI-v1.0-Report-ZH-CN.pdf 与 report/Chatbot-RSI-v1.0-Report-EN.pdf）。
-```
-
----
-
-## Main Results (`B0 -> B1 -> R22 -> Final`)
-
-All numbers below are stored in [`results/summary.json`](results/summary.json) and [`report/trajectory_full.json`](report/trajectory_full.json), and are recomputed from the committed bot code in seconds by `python3 -B scripts/reproduce_l0.py`.
+[Run summary](results/summary.json) · [Retrospective replay](report/trajectory_full.json)
 
 | Metric | Dev `B0` (`76d4c2`) | Dev `B1` (`607b54`) | Dev `R22` (`bc1050`) | Dev `Final` (`dfa1e6`) | Val `Final` (`dfa1e6`) | Test `R22` (`bc1050`) | **Test `Final` (`dfa1e6`)** |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -132,7 +271,7 @@ Three reproduction levels, from instant CPU verification to full dataset regener
 | Level | What it reproduces | Command | Time | Cost |
 | :--- | :--- | :--- | :--- | :--- |
 | **`L0`** | Verify all 3 benchmark splits (`development`, `validation`, `test`), run the evolved `B0`, `B1`, and `Final` bots on CPU, and verify exact match with `results/summary.json` | `python3 -B scripts/reproduce_l0.py` | ~2 s on CPU | None |
-| **`L1`** | Re-run the 34-round multi-agent RSI coding loop from `B0` and evaluate on Validation and Test | See [Reproduction Guide (`docs/reproduction-guide.md`)](docs/reproduction-guide.md) or paste the **One-Shot Prompt** above in PenguinHarness | ~1 hour | 260 `deepseek-flash` requests |
+| **`L1`** | Re-run the 34-round multi-agent RSI coding loop from `B0` and evaluate on Validation and Test | See [Reproduction Guide (`docs/reproduction-guide.md`)](docs/reproduction-guide.md) or paste the **One-Shot Prompt** above in PenguinHarness | ~1 hour in the published run | 260 `deepseek-flash` requests in that run |
 | **`L2`** | Author, perturb, and blind-review the 3-split Chinese dialogue benchmark (`432` main items + `36` robustness probes + `45` 4-turn checks) | Scripts & audit logs in [`benchmark/authoring/`](benchmark/authoring/) | ~2 hours | Model API calls |
 
 ### Quick Interactive Chat with the Evolved Chatbot (`L0`, Pure Python 3.10 Stdlib)
